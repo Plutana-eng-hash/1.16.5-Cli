@@ -294,7 +294,7 @@ r = add_import(renderer.read_text(encoding="utf-8"), "com.plutana.client.Plutana
 # MCP's 1.16.5 mappings rename this routine differently across snapshots.
 # Find the actual method by its distinctive block-shape render call instead
 # of relying on a guessed method name.
-method_pattern = r"(?:private|public|protected)\\s+(?:static\\s+)?void\\s+\\w+\\s*\\([^;{}]*\\)"
+method_pattern = r"(?:private|public|protected)\s+(?:static\s+)?void\s+\w+\s*\([^;{}]*\)"
 candidates = []
 for candidate in re.finditer(method_pattern, r, re.S):
     try:
@@ -310,7 +310,7 @@ if len(candidates) != 1:
 op, cl = candidates[0]
 body = r[op + 1:cl]
 if "PlutanaSettings.blockOutlineEnabled" not in body:
-    body = "\\n        PlutanaSettings.load();\\n        if (!PlutanaSettings.blockOutlineEnabled) return;\\n" + body
+    body = "\n        PlutanaSettings.load();\n        if (!PlutanaSettings.blockOutlineEnabled) return;\n" + body
 body = replace_outline_call(body)
 r = r[:op + 1] + body + r[cl:]
 renderer.write_text(r, encoding="utf-8")

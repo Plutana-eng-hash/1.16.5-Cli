@@ -290,11 +290,28 @@ hud.write_text(h, encoding="utf-8")
 
 renderer = locate("WorldRenderer")
 r = add_import(renderer.read_text(encoding="utf-8"), "com.plutana.client.PlutanaSettings")
-_, op, cl = method_span(r, r"(?:private|public|protected)\s+void\s+(?:renderHitOutline|func_228429_a_)\s*\(", "WorldRenderer.renderHitOutline")
-body = r[op+1:cl]
+
+# MCP's 1.16.5 mappings rename this routine differently across snapshots.
+# Find the actual method by its distinctive block-shape render call instead
+# of relying on a guessed method name.
+method_pattern = r"(?:private|public|protected)\\s+(?:static\\s+)?void\\s+\\w+\\s*\\([^;{}]*\\)"
+candidates = []
+for candidate in re.finditer(method_pattern, r, re.S):
+    try:
+        span = method_span(r, re.escape(candidate.group(0)), "WorldRenderer method")
+    except SystemExit:
+        continue
+    _, body_open, body_close = span
+    body = r[body_open + 1:body_close]
+    if any(token + "(" in body for token in ("renderShape", "renderVoxelShape", "func_228445_a_", "func_228431_a_")):
+        candidates.append((body_open, body_close))
+if len(candidates) != 1:
+    raise SystemExit("Expected one WorldRenderer block-outline method, found " + str(len(candidates)))
+op, cl = candidates[0]
+body = r[op + 1:cl]
 if "PlutanaSettings.blockOutlineEnabled" not in body:
-    body = "\n        PlutanaSettings.load();\n        if (!PlutanaSettings.blockOutlineEnabled) return;\n" + body
+    body = "\\n        PlutanaSettings.load();\\n        if (!PlutanaSettings.blockOutlineEnabled) return;\\n" + body
 body = replace_outline_call(body)
-r = r[:op+1] + body + r[cl:]
+r = r[:op + 1] + body + r[cl:]
 renderer.write_text(r, encoding="utf-8")
 print("Patched IngameMenuScreen, IngameGui, WorldRenderer, and added Plutana client screens/settings.")

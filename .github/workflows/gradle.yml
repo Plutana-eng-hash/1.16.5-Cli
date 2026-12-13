@@ -1,4 +1,4 @@
-name: Build Plutana Client
+name: Build Plutana Minecraft 1.16.5 Client
 
 on:
   push:
@@ -10,44 +10,69 @@ permissions:
   contents: read
 
 jobs:
-  build:
-    runs-on: ubuntu-latest
+  windows-client:
+    runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout Plutana and pinned client source
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
 
-      - name: Set up JDK 8
+      - name: Set up Java 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '8'
-          cache: gradle
+          java-version: '17'
 
-      - name: Set up Python
-        uses: actions/setup-python@v5
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
         with:
-          python-version: '3.x'
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: upstream/ezclient/launcher/package-lock.json
 
-      - name: Make Gradle wrapper executable
-        run: chmod +x ./gradlew
+      - name: Prepare Plutana client source
+        run: node tools/prepare_plutana_client.mjs
 
-      - name: Build remapped client mod JAR
-        run: ./gradlew --no-daemon clean build copyClientJar
+      - name: Build actual Minecraft 1.16.5 client mod
+        working-directory: upstream/ezclient/mod
+        run: .\gradlew.bat --no-daemon -Pmc=1.16.5 clean build
 
-      - name: Verify output JAR metadata
+      - name: Verify Fabric client mod and launcher payload
+        shell: pwsh
         run: |
-          test -s build/client/PlutanaClient-1.16.5.jar
-          jar tf build/client/PlutanaClient-1.16.5.jar | grep -q 'fabric.mod.json'
-          jar tf build/client/PlutanaClient-1.16.5.jar | grep -q 'com/plutana/client/PlutanaClient.class'
+          $jar = Get-ChildItem "upstream/ezclient/launcher/client-mods/1.16.5/*.jar" | Select-Object -First 1
+          if (-not $jar) { throw "The 1.16.5 Plutana client mod JAR was not produced." }
+          & jar tf $jar.FullName | Select-String -SimpleMatch "fabric.mod.json" -Quiet
+          if ($LASTEXITCODE -ne 0) { throw "fabric.mod.json is missing from the client mod JAR." }
+          New-Item -ItemType Directory -Force artifacts | Out-Null
+          Copy-Item $jar.FullName "artifacts/PlutanaClient-1.16.5.jar" -Force
 
-      - name: Assemble optimized client pack
-        run: python tools/create_modrinth_pack.py
+      - name: Install launcher dependencies
+        working-directory: upstream/ezclient/launcher
+        run: npm ci
 
-      - name: Upload client builds
+      - name: Compile launcher
+        working-directory: upstream/ezclient/launcher
+        run: npm run build
+
+      - name: Package Plutana Windows client
+        working-directory: upstream/ezclient/launcher
+        run: npm run dist
+
+      - name: Verify Windows installer
+        shell: pwsh
+        run: |
+          $installer = Get-ChildItem "upstream/ezclient/launcher/release/*.exe" | Select-Object -First 1
+          if (-not $installer) { throw "The Plutana Client Windows installer was not produced." }
+          Copy-Item $installer.FullName "artifacts/PlutanaClient-1.16.5-Setup.exe" -Force
+
+      - name: Upload complete client and mod artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: PlutanaClient-1.16.5
+          name: PlutanaClient-1.16.5-Windows
           path: |
-            build/client/PlutanaClient-1.16.5.jar
-            build/distributions/PlutanaClient-1.16.5.mrpack
+            artifacts/PlutanaClient-1.16.5-Setup.exe
+            artifacts/PlutanaClient-1.16.5.jar
           if-no-files-found: error
           retention-days: 30

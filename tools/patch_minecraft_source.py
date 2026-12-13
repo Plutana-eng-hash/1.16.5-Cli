@@ -237,6 +237,18 @@ import net.minecraft.util.math.BlockPos;
 
 public final class PlutanaHooks {
     private PlutanaHooks() {}
+    private static String fpsText(Minecraft mc) {
+        String[] fields = {"fpsString", "fpsDebugString", "debugFPSString", "debugFPS", "fps"};
+        for (String name : fields) {
+            try {
+                java.lang.reflect.Field f = Minecraft.class.getDeclaredField(name);
+                f.setAccessible(true);
+                Object value = f.get(java.lang.reflect.Modifier.isStatic(f.getModifiers()) ? null : mc);
+                if (value != null) return String.valueOf(value);
+            } catch (Exception ignored) {}
+        }
+        return "n/a";
+    }
     public static void render(MatrixStack stack) {
         PlutanaSettings.load();
         Minecraft mc = Minecraft.getInstance();
@@ -246,7 +258,7 @@ public final class PlutanaHooks {
         if (lines > 0) {
             if (PlutanaSettings.hudBackground) AbstractGui.fill(stack,x-4,y-4,x+150,y+lines*12+2,0x900B1018);
             if (PlutanaSettings.showFps) {
-                mc.fontRenderer.drawStringWithShadow(stack,"FPS  " + Minecraft.getDebugFPS(),x,y,PlutanaSettings.accent()); y += 12;
+                mc.fontRenderer.drawStringWithShadow(stack,"FPS  " + fpsText(mc),x,y,PlutanaSettings.accent()); y += 12;
             }
             if (PlutanaSettings.showMemory) {
                 Runtime rt = Runtime.getRuntime();

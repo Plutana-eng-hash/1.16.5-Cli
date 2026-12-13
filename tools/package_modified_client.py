@@ -41,7 +41,19 @@ def main():
             raise SystemExit("Minecraft assets were not merged into the client JAR")
     base_meta = json.loads(Path(a.metadata).read_text(encoding="utf-8"))
     if base_meta.get("id") != "1.16.5": raise SystemExit("Unexpected Mojang base metadata")
-    custom = {"id":"PlutanaClient-1.16.5","inheritsFrom":"1.16.5","type":"release"}
+    # PojavLauncher reads the selected version JSON directly and expects the
+    # complete Mojang metadata (not a launcher-style inheritsFrom stub).
+    # Preserve libraries, arguments, assetIndex, downloads, Java version and
+    # logging metadata, changing only the selected version's identity.
+    custom = dict(base_meta)
+    custom["id"] = "PlutanaClient-1.16.5"
+    custom["type"] = "release"
+    custom.pop("inheritsFrom", None)
+    for key in ("libraries", "mainClass", "assets", "assetIndex"):
+        if key not in custom or custom[key] is None:
+            raise SystemExit("Mojang metadata missing required launcher field: " + key)
+    if not isinstance(custom["libraries"], list) or not custom["libraries"]:
+        raise SystemExit("Mojang metadata has no usable libraries array")
     json_out = out / "PlutanaClient-1.16.5.json"
     json_out.write_text(json.dumps(custom, indent=2) + "\n", encoding="utf-8")
     zip_out = out / "PlutanaClient-1.16.5.zip"

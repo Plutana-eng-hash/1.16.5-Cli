@@ -92,22 +92,18 @@ public final class PlutanaClient implements ClientModInitializer {
             }
         });
 
-        WorldRenderEvents.LAST.register(context -> {
-            MinecraftClient client = MinecraftClient.getInstance();
-            if (!ClientSettings.blockOutlineEnabled || client.player == null || client.world == null) return;
-            if (!(client.crosshairTarget instanceof BlockHitResult)) return;
-            BlockHitResult hit = (BlockHitResult) client.crosshairTarget;
-            if (hit.getType() != HitResult.Type.BLOCK || context.matrixStack() == null || context.consumers() == null) return;
+        WorldRenderEvents.BLOCK_OUTLINE.register((context, outline) -> {
+            if (!ClientSettings.blockOutlineEnabled || context.matrixStack() == null || context.consumers() == null) return true;
 
             int[] rgb = ClientSettings.outlineRgb();
-            Vec3d camera = context.camera().getPos();
             MatrixStack matrices = context.matrixStack();
             matrices.push();
-            matrices.translate(-camera.x, -camera.y, -camera.z);
+            matrices.translate(-outline.cameraX(), -outline.cameraY(), -outline.cameraZ());
             VertexConsumer lines = context.consumers().getBuffer(RenderLayer.getLines());
-            WorldRenderer.drawBox(matrices, lines, new Box(hit.getBlockPos()).expand(0.002D),
+            WorldRenderer.drawBox(matrices, lines, new Box(outline.blockPos()).expand(0.002D),
                     rgb[0] / 255.0F, rgb[1] / 255.0F, rgb[2] / 255.0F, 1.0F);
             matrices.pop();
+            return false;
         });
     }
 

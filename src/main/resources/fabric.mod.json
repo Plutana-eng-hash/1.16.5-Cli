@@ -3,7 +3,7 @@
   "id": "plutana_client",
   "version": "${version}",
   "name": "Plutana Client",
-  "description": "A lightweight client-side utility mod for Minecraft 1.16.5, with an FPS and memory HUD. Performance optimizations are supplied by the companion Fabric modpack.",
+  "description": "A client-side Minecraft 1.16.5 customization mod with an ImGui-inspired settings panel, visual HUD controls, and configurable block outline colors.",
   "authors": ["Plutana"],
   "contact": {
     "sources": "https://github.com/Plutana-eng-hash/1.16.5-Cli"

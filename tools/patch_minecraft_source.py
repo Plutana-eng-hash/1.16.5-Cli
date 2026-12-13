@@ -294,7 +294,7 @@ r = add_import(renderer.read_text(encoding="utf-8"), "com.plutana.client.Plutana
 # The block-outline routine is identified by its parameter types. Its MCP
 # method name changes between mapping snapshots, but the Entity/BlockPos/
 # BlockState signature is stable for renderHitOutline.
-method_pattern = r"(?:private|public|protected)\\s+(?:static\\s+)?void\\s+\\w+\\s*\\([^;{}]*\\)"
+method_pattern = r"(?:private|public|protected)\s+(?:static\s+)?void\s+\w+\s*\([^;{}]*\)"
 candidates = []
 for candidate in re.finditer(method_pattern, r, re.S):
     signature = candidate.group(0)
@@ -308,15 +308,15 @@ for candidate in re.finditer(method_pattern, r, re.S):
     candidates.append((body_open, body_close))
 if len(candidates) != 1:
     diagnostics = []
-    for m in re.finditer(r"(?m)^\\s*(?:(?:public|protected|private)\\s+)?(?:static\\s+)?[\\w<>.?\\[\\]]+\\s+\\w+\\s*\\([^;{}]*\\)", r):
+    for m in re.finditer(r"(?m)^\s*(?:(?:public|protected|private)\s+)?(?:static\s+)?[\w<>.?\[\]]+\s+\w+\s*\([^;{}]*\)", r):
         sig = m.group(0).strip()
         if any(t in sig for t in ("BlockPos", "Entity", "BlockState", "MatrixStack")):
-            diagnostics.append(sig.replace("\\n", " ")[:500])
+            diagnostics.append(sig.replace("\n", " ")[:500])
     raise SystemExit("Expected one WorldRenderer block-outline method by Entity/BlockPos/BlockState signature, found " + str(len(candidates)) + ". Candidate signatures: " + " || ".join(diagnostics[:80]))
 op, cl = candidates[0]
 body = r[op + 1:cl]
 if "PlutanaSettings.blockOutlineEnabled" not in body:
-    body = "\\n        PlutanaSettings.load();\\n        if (!PlutanaSettings.blockOutlineEnabled) return;\\n" + body
+    body = "\n        PlutanaSettings.load();\n        if (!PlutanaSettings.blockOutlineEnabled) return;\n" + body
 body = replace_outline_call(body)
 r = r[:op + 1] + body + r[cl:]
 renderer.write_text(r, encoding="utf-8")

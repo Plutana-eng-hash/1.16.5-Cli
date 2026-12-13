@@ -2,7 +2,7 @@ package com.plutana.client;
 
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.text.Text;
+import net.minecraft.text.LiteralText;
 
 public final class CustomizationScreen extends Screen {
     private enum Tab { VISUALS, WORLD }
@@ -10,7 +10,7 @@ public final class CustomizationScreen extends Screen {
     private int panelX, panelY, panelW, panelH;
 
     public CustomizationScreen() {
-        super(Text.literal("Plutana Client"));
+        super(new LiteralText("Plutana Client"));
     }
 
     @Override

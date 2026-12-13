@@ -68,7 +68,7 @@ def split_args(text):
     return parts
 
 def replace_outline_call(body):
-    for name in ("renderShape", "renderVoxelShape", "func_228445_a_", "func_228431_a_"):
+    for name in ("drawShape", "renderShape", "renderVoxelShape", "func_228445_a_", "func_228431_a_"):
         pos = body.find(name + "(")
         if pos < 0: continue
         opening, depth, end = body.find("(", pos), 0, -1

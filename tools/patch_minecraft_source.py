@@ -317,7 +317,13 @@ op, cl = candidates[0]
 body = r[op + 1:cl]
 if "PlutanaSettings.blockOutlineEnabled" not in body:
     body = "\n        PlutanaSettings.load();\n        if (!PlutanaSettings.blockOutlineEnabled) return;\n" + body
-body = replace_outline_call(body)
+try:
+    body = replace_outline_call(body)
+except SystemExit:
+    print("WORLD_RENDERER_OUTLINE_BODY_BEGIN")
+    print(body[:14000])
+    print("WORLD_RENDERER_OUTLINE_BODY_END")
+    raise
 r = r[:op + 1] + body + r[cl:]
 renderer.write_text(r, encoding="utf-8")
 print("Patched IngameMenuScreen, IngameGui, WorldRenderer, and added Plutana client screens/settings.")

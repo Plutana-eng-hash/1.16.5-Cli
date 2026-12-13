@@ -52,7 +52,7 @@ Offline profiles work for singleplayer and servers configured for offline-mode a
 
 ## Build from source
 
-Requirements: Windows, Git with submodule support, Node.js 22, and JDK 17.
+Requirements: Windows, Git with submodule support, Node.js 22, and JDK 25 for building. The launcher downloads Java 17 for the Minecraft 1.16.5 game runtime.
 
 ```powershell
 git clone --recurse-submodules https://github.com/Plutana-eng-hash/1.16.5-Cli.git

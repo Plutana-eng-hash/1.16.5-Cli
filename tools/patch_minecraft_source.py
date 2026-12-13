@@ -307,7 +307,12 @@ for candidate in re.finditer(method_pattern, r, re.S):
     _, body_open, body_close = span
     candidates.append((body_open, body_close))
 if len(candidates) != 1:
-    raise SystemExit("Expected one WorldRenderer block-outline method by Entity/BlockPos/BlockState signature, found " + str(len(candidates)))
+    diagnostics = []
+    for m in re.finditer(r"(?m)^\\s*(?:(?:public|protected|private)\\s+)?(?:static\\s+)?[\\w<>.?\\[\\]]+\\s+\\w+\\s*\\([^;{}]*\\)", r):
+        sig = m.group(0).strip()
+        if any(t in sig for t in ("BlockPos", "Entity", "BlockState", "MatrixStack")):
+            diagnostics.append(sig.replace("\\n", " ")[:500])
+    raise SystemExit("Expected one WorldRenderer block-outline method by Entity/BlockPos/BlockState signature, found " + str(len(candidates)) + ". Candidate signatures: " + " || ".join(diagnostics[:80]))
 op, cl = candidates[0]
 body = r[op + 1:cl]
 if "PlutanaSettings.blockOutlineEnabled" not in body:

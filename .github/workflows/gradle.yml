@@ -18,11 +18,11 @@ jobs:
         with:
           submodules: recursive
 
-      - name: Set up Java 17
+      - name: Set up JDK 25 for the Gradle plugin
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '25'
 
       - name: Set up Node.js 22
         uses: actions/setup-node@v4

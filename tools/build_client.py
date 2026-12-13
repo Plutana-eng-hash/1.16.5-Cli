@@ -74,7 +74,8 @@ def main() -> None:
                 f"Mojang SHA-1 mismatch: expected {expected_sha1}, received {digest}"
             )
 
-        main_class = metadata["mainClass"]\n        entries = validate_client(downloaded, main_class)
+        main_class = metadata["mainClass"]
+        entries = validate_client(downloaded, main_class)
         # Copy the verified original bytes; do not strip signatures or rewrite entries.
         output.write_bytes(downloaded.read_bytes())
 

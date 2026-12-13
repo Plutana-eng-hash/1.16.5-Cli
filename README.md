@@ -1,72 +1,76 @@
 # Plutana Client — Minecraft 1.16.5
 
-Plutana Client is a Fabric client-side project for Minecraft Java Edition 1.16.5.
+Plutana Client is a Fabric-based client pack for Minecraft Java Edition 1.16.5.
 
-## What this repository builds
+## What gets built
 
-The build produces **PlutanaClient-1.16.5.jar**, a Fabric client mod JAR. It is not a standalone copy of Minecraft. The official Minecraft game files remain installed by a Minecraft-compatible launcher, which respects Mojang's distribution and account requirements.
+GitHub Actions produces two artifacts:
 
-The custom mod currently provides:
-- An in-game FPS and Java memory HUD.
-- F8 toggle for the HUD.
-- A lightweight client-only implementation targeting Java 8.
+1. **PlutanaClient-1.16.5.jar** — the original Plutana client-side mod. It adds an FPS/memory HUD, toggled with **F8**.
+2. **PlutanaClient-1.16.5.mrpack** — the installable optimized client pack. It contains the Plutana mod and a Modrinth manifest that makes the launcher download compatible performance mods from their official CDN URLs.
 
-## Performance stack
+The pack resolves current listed Fabric releases that explicitly support Minecraft 1.16.5. It includes Sodium, Lithium, Phosphor, FerriteCore, LazyDFU, Entity Culling, Dynamic FPS, Krypton, Memory Leak Fix, and Fabric API (plus any required dependencies reported by Modrinth).
 
-For substantial game-performance improvements, install compatible Fabric optimization mods alongside Plutana Client. Recommended 1.16.5 projects include:
+The pack does **not** rehost third-party mod binaries. It records official download URLs and SHA-1/SHA-512 hashes. Sodium's license does not permit redistribution, so it is fetched by the user's Modrinth-compatible launcher from the official CDN.
 
-- **Sodium** — optimized rendering and reduced frame-time stutter.
-- **Lithium** — game logic and tick optimizations.
-- **Phosphor** — lighting engine optimizations for pre-1.19.
-- **FerriteCore** — reduced memory use.
-- **LazyDFU** — faster startup.
-- **Entity Culling** — skips rendering entities hidden from view.
-- **Dynamic FPS** — reduces resource use while the game is unfocused.
-- **Krypton** — network optimizations.
-- **Memory Leak Fix** — fixes known memory leaks.
+## Performance features
 
-Install only files explicitly marked for Fabric and Minecraft 1.16.5. Some mods have their own licensing and distribution restrictions; download them from their official project pages rather than repackaging their JARs here. Sodium's license in particular does not permit redistribution.
+- **Sodium:** optimized rendering, chunk building, reduced frame-time stutter.
+- **Lithium:** optimized game logic, entity and block ticking.
+- **Phosphor:** optimized lighting engine for pre-1.19 versions.
+- **FerriteCore:** lower memory use.
+- **LazyDFU:** faster startup.
+- **Entity Culling:** avoids rendering hidden entities.
+- **Dynamic FPS:** reduces resource use when the game is unfocused.
+- **Krypton:** network optimizations.
+- **Memory Leak Fix:** fixes known memory leaks.
+- **Plutana HUD:** live FPS and JVM memory display; press F8 to toggle.
+
+Performance varies by hardware, graphics drivers, world, and server. Sodium does not support some Android OpenGL translation layers.
 
 ## Requirements
 
 - Minecraft Java Edition 1.16.5
-- Fabric Loader
 - Java 8 to run Minecraft 1.16.5
+- A Modrinth-compatible launcher (such as Modrinth App or Prism Launcher) to import the `.mrpack`
 - JDK 8 to build this legacy project
 
-## Build
+## Install the optimized client
+
+1. Open the repository's latest successful [GitHub Actions build](https://github.com/Plutana-eng-hash/1.16.5-Cli/actions).
+2. Download the **PlutanaClient-1.16.5** artifact ZIP.
+3. Extract it and import `PlutanaClient-1.16.5.mrpack` into Modrinth App or Prism Launcher.
+4. Let the launcher download Minecraft 1.16.5, Fabric Loader, and the listed performance mods.
+5. Launch the created instance. Press **F8** to toggle the Plutana HUD.
+
+## Build locally
 
 Linux/macOS:
 
 ```bash
 chmod +x ./gradlew
-./gradlew clean build copyClientJar
+./gradlew --no-daemon clean build copyClientJar
+python3 tools/create_modrinth_pack.py
 ```
 
 Windows:
 
 ```bat
-gradlew.bat clean build copyClientJar
+gradlew.bat --no-daemon clean build copyClientJar
+py tools\create_modrinth_pack.py
 ```
 
-The custom client mod JAR is written to:
+Outputs:
 
 ```
 build/client/PlutanaClient-1.16.5.jar
+build/distributions/PlutanaClient-1.16.5.mrpack
 ```
 
-## Install
+## Important distinction: JAR vs complete Minecraft client
 
-1. Install Fabric Loader for Minecraft 1.16.5.
-2. Put `PlutanaClient-1.16.5.jar` in the instance's `mods` folder.
-3. Add the compatible optimization mods listed above to the same `mods` folder.
-4. Launch the Fabric 1.16.5 profile.
-5. Press **F8** to hide or show the Plutana HUD.
+The JAR is a Fabric **client mod**, not a standalone Minecraft game executable. Minecraft's proprietary client JAR, assets, and libraries must be installed by an authorized launcher; this repository does not copy or redistribute them. The `.mrpack` is the complete installable client configuration with the Plutana mod and performance-mod download manifest.
 
-## Automated builds
+## License
 
-Every push to `main` runs the GitHub Actions build and verifies that the output contains Fabric metadata and the compiled Plutana client entrypoint. Download the JAR from the successful workflow's Artifacts section.
-
-## Legal note
-
-This repository contains original client mod code and build configuration. It does not redistribute Minecraft's proprietary client JAR, assets, or libraries. Minecraft must be obtained through an authorized launcher. Third-party mods retain their respective licenses and are not included in this repository's JAR.
+Original Plutana code in this repository is MIT-licensed. Third-party mods retain their own licenses and are downloaded separately from their official sources.

@@ -1,28 +1,19 @@
-# Plutana Client — Minecraft Java 1.16.5
+# Plutana Client 1.16.5
 
-The build produces one ZIP package: `PlutanaClient-1.16.5.zip`.
+Plutana is a modified Minecraft Java 1.16.5 client. Its custom settings screen, HUD options, and block-outline controls are compiled into the Minecraft client source build. This is not a Fabric mod package.
 
-The ZIP contains exactly two files at its root:
+## Build
 
-- `PlutanaClient-1.16.5.jar` — the official Minecraft Java 1.16.5 client JAR, downloaded from Mojang and SHA-1 verified.
-- `1.16.5.json` — official Mojang version metadata, including the main class, library download information, asset index, and launch arguments.
+The GitHub Actions workflow uses the 1.16.5 MCP-Reborn source-generation pipeline to generate Minecraft source, applies the Plutana source patches, compiles the modified client, and packages a launcher-ready JAR plus version JSON.
 
-## Download
+The workflow verifies that the custom settings classes are inside the final JAR and publishes the JAR, JSON, and ZIP as workflow artifacts and release assets.
 
-Download **PlutanaClient-1.16.5.zip** from the [latest GitHub release](https://github.com/Plutana-eng-hash/1.16.5-Cli/releases/tag/plutana-client-1.16.5-latest).
+## In-game settings
 
-## Use with your client runner
+Open the pause menu and select **Plutana Client**. The **Visuals** tab controls the FPS counter, memory meter, HUD background, crosshair dot, and accent color. The **World** tab controls the target block outline, its color, and block coordinates in the HUD. Settings are saved to \`config/plutana-client.properties\`.
 
-Extract both files and give the JAR and JSON to your existing runner. The JSON describes the libraries, assets and launch arguments required for Minecraft 1.16.5; it does not bundle those libraries or assets themselves.
+These are visual customizations only; they do not add cheats or gameplay advantages.
 
-This package is a vanilla Minecraft client JAR plus its version JSON. It is not a launcher, installer, Fabric mod, or standalone all-in-one runtime.
+## Installation
 
-## Build locally
-
-Requirements: Python 3.
-
-```bash
-python tools/build_client.py --output dist/PlutanaClient-1.16.5.jar --metadata-output dist/1.16.5.json
-```
-
-Minecraft is © Mojang Studios / Microsoft. This independent project is not affiliated with Mojang or Microsoft.
+Place \`PlutanaClient-1.16.5.jar\` and \`PlutanaClient-1.16.5.json\` in a folder named \`PlutanaClient-1.16.5\` under the Minecraft \`versions\` directory. Select the matching version in the launcher.

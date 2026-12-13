@@ -404,9 +404,9 @@ if "PlutanaFloatingButton.render(" not in hooks:
         if (mc == null || mc.player == null || mc.world == null || mc.gameSettings.hideGUI) return;''',
 '''        PlutanaSettings.load();
         Minecraft mc = Minecraft.getInstance();
-        if (mc == null || mc.player == null || mc.world == null) return;
+        if (mc == null) return;
         PlutanaFloatingButton.render(stack);
-        if (mc.gameSettings.hideGUI) return;''')
+        if (mc.player == null || mc.world == null || mc.gameSettings.hideGUI) return;''')
     hooks_path.write_text(hooks, encoding="utf-8")
 
 screen_path = pkg / "PlutanaScreen.java"

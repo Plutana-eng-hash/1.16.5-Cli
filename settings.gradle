@@ -1,4 +1,9 @@
-rootProject.name = 'mcp-reborn'
+pluginManagement {
+    repositories {
+        maven { url = 'https://maven.fabricmc.net/' }
+        gradlePluginPortal()
+        mavenCentral()
+    }
+}
 
-include ':mcp'
-project(":mcp").projectDir = file("projects/mcp")
+rootProject.name = 'plutana-client'

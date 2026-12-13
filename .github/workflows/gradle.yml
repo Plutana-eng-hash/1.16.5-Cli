@@ -22,6 +22,11 @@ jobs:
           java-version: '8'
           cache: gradle
 
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+
       - name: Make Gradle wrapper executable
         run: chmod +x ./gradlew
 
@@ -34,10 +39,15 @@ jobs:
           jar tf build/client/PlutanaClient-1.16.5.jar | grep -q 'fabric.mod.json'
           jar tf build/client/PlutanaClient-1.16.5.jar | grep -q 'com/plutana/client/PlutanaClient.class'
 
-      - name: Upload client JAR
+      - name: Assemble optimized client pack
+        run: python tools/create_modrinth_pack.py
+
+      - name: Upload client builds
         uses: actions/upload-artifact@v4
         with:
           name: PlutanaClient-1.16.5
-          path: build/client/PlutanaClient-1.16.5.jar
+          path: |
+            build/client/PlutanaClient-1.16.5.jar
+            build/distributions/PlutanaClient-1.16.5.mrpack
           if-no-files-found: error
           retention-days: 30

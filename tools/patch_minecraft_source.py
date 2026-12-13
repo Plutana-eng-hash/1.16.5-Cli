@@ -68,7 +68,7 @@ def split_args(text):
     return parts
 
 def replace_outline_call(body):
-    for name in ("renderShape", "renderVoxelShape"):
+    for name in ("renderShape", "renderVoxelShape", "func_228445_a_", "func_228431_a_"):
         pos = body.find(name + "(")
         if pos < 0: continue
         opening, depth, end = body.find("(", pos), 0, -1
@@ -280,13 +280,17 @@ public final class PlutanaHooks {
 
 hud = locate("IngameGui")
 h = add_import(hud.read_text(encoding="utf-8"), "com.plutana.client.PlutanaHooks")
-_, _, cl = method_span(h, r"public\s+void\s+render\s*\(\s*MatrixStack\b[^)]*\)", "IngameGui.render(MatrixStack, ...)")
-if "PlutanaHooks.render(" not in h: h = h[:cl] + "\n        PlutanaHooks.render(matrixStack);\n" + h[cl:]
+render_pattern = r"(?:public|protected|private)\s+void\s+(?:render|func_238445_a_)\s*\(\s*MatrixStack\s+(\w+)[^)]*\)"
+render_match = re.search(render_pattern, h, re.S)
+if not render_match: raise SystemExit("Could not locate IngameGui MatrixStack render method; signatures: " + ", ".join(re.findall(r"void\s+\w+\s*\(\s*MatrixStack\s+\w+", h)))
+stack_name = render_match.group(1)
+_, _, cl = method_span(h, render_pattern, "IngameGui MatrixStack render method")
+if "PlutanaHooks.render(" not in h: h = h[:cl] + "\n        PlutanaHooks.render(" + stack_name + ");\n" + h[cl:]
 hud.write_text(h, encoding="utf-8")
 
 renderer = locate("WorldRenderer")
 r = add_import(renderer.read_text(encoding="utf-8"), "com.plutana.client.PlutanaSettings")
-_, op, cl = method_span(r, r"private\s+void\s+renderHitOutline\s*\(", "WorldRenderer.renderHitOutline")
+_, op, cl = method_span(r, r"(?:private|public|protected)\s+void\s+(?:renderHitOutline|func_228429_a_)\s*\(", "WorldRenderer.renderHitOutline")
 body = r[op+1:cl]
 if "PlutanaSettings.blockOutlineEnabled" not in body:
     body = "\n        PlutanaSettings.load();\n        if (!PlutanaSettings.blockOutlineEnabled) return;\n" + body

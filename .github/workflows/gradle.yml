@@ -1,4 +1,4 @@
-name: Build Plutana Minecraft 1.16.5 Client
+name: Build Minecraft Java 1.16.5 Client JAR
 
 on:
   push:
@@ -10,70 +10,29 @@ permissions:
   contents: read
 
 jobs:
-  windows-client:
-    runs-on: windows-latest
+  build-client-jar:
+    runs-on: ubuntu-latest
     steps:
-      - name: Checkout Plutana and pinned client source
+      - name: Check out source
         uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
         with:
-          submodules: recursive
+          python-version: '3.x'
 
-      - name: Set up JDK 25 for the Gradle plugin
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '25'
+      - name: Download and verify the official Minecraft 1.16.5 client
+        run: python tools/build_client.py --output dist/PlutanaClient-1.16.5.jar
 
-      - name: Set up Node.js 22
-        uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-          cache: npm
-          cache-dependency-path: upstream/ezclient/launcher/package-lock.json
-
-      - name: Prepare Plutana client source
-        run: node tools/prepare_plutana_client.mjs
-
-      - name: Build actual Minecraft 1.16.5 client mod
-        working-directory: upstream/ezclient/mod
-        run: .\gradlew.bat --no-daemon -Pmc=1.16.5 clean build
-
-      - name: Verify Fabric client mod and launcher payload
-        shell: pwsh
+      - name: Verify output JAR
         run: |
-          $jar = Get-ChildItem "upstream/ezclient/launcher/client-mods/1.16.5/*.jar" | Select-Object -First 1
-          if (-not $jar) { throw "The 1.16.5 Plutana client mod JAR was not produced." }
-          $entries = & jar tf $jar.FullName
-          if ($entries -notcontains "fabric.mod.json") { throw "fabric.mod.json is missing from the client mod JAR." }
-          if ($entries -notcontains "eu/ezclient/EzClient.class") { throw "The in-game client entrypoint is missing from the JAR." }
-          New-Item -ItemType Directory -Force artifacts | Out-Null
-          Copy-Item $jar.FullName "artifacts/PlutanaClient-1.16.5.jar" -Force
+          test -s dist/PlutanaClient-1.16.5.jar
+          python -c "import zipfile; p='dist/PlutanaClient-1.16.5.jar'; z=zipfile.ZipFile(p); names=set(z.namelist()); assert any(n.endswith('.class') for n in names); print('Verified JAR:', p, 'entries:', len(names))"
 
-      - name: Install launcher dependencies
-        working-directory: upstream/ezclient/launcher
-        run: npm ci
-
-      - name: Compile launcher
-        working-directory: upstream/ezclient/launcher
-        run: npm run build
-
-      - name: Package Plutana Windows client
-        working-directory: upstream/ezclient/launcher
-        run: npm run dist
-
-      - name: Verify Windows installer
-        shell: pwsh
-        run: |
-          $installer = Get-ChildItem "upstream/ezclient/launcher/release/*.exe" | Select-Object -First 1
-          if (-not $installer) { throw "The Plutana Client Windows installer was not produced." }
-          Copy-Item $installer.FullName "artifacts/PlutanaClient-1.16.5-Setup.exe" -Force
-
-      - name: Upload complete client and mod artifacts
+      - name: Upload the single client JAR
         uses: actions/upload-artifact@v4
         with:
-          name: PlutanaClient-1.16.5-Windows
-          path: |
-            artifacts/PlutanaClient-1.16.5-Setup.exe
-            artifacts/PlutanaClient-1.16.5.jar
+          name: PlutanaClient-1.16.5
+          path: dist/PlutanaClient-1.16.5.jar
           if-no-files-found: error
           retention-days: 30

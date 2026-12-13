@@ -20,7 +20,6 @@ import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.util.hit.BlockHitResult;
 import net.minecraft.util.hit.HitResult;
 import net.minecraft.util.math.Box;
-import net.minecraft.util.math.Vec3d;
 import org.lwjgl.glfw.GLFW;
 
 public final class PlutanaClient implements ClientModInitializer {
@@ -62,7 +61,9 @@ public final class PlutanaClient implements ClientModInitializer {
             long maxMiB = runtime.maxMemory() / (1024L * 1024L);
             int y = 7;
             if (ClientSettings.showFps) {
-                drawHudLine(matrices, client, "Plutana  |  " + client.getCurrentFps() + " FPS", 0xFFFFFFFF, y);
+                String fpsDebug = client.fpsDebugString == null ? "0" : client.fpsDebugString.trim();
+                String fps = fpsDebug.isEmpty() ? "0" : fpsDebug.split("\\s+")[0];
+                drawHudLine(matrices, client, "Plutana  |  " + fps + " FPS", 0xFFFFFFFF, y);
                 y += 13;
             }
             if (ClientSettings.showMemory) {

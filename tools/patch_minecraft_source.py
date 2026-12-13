@@ -88,6 +88,7 @@ pause = locate("IngameMenuScreen")
 s = pause.read_text(encoding="utf-8")
 s = add_import(s, "net.minecraft.client.gui.widget.button.Button")
 s = add_import(s, "net.minecraft.util.text.StringTextComponent")
+s = add_import(s, "com.plutana.client.PlutanaScreen")
 if "new PlutanaScreen(this)" not in s:
     _, _, cl = method_span(s, r"(?:protected|public)\s+void\s+init\s*\(\s*\)", "IngameMenuScreen.init()")
     s = s[:cl] + """

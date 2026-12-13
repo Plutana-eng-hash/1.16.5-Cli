@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "id": "plutana_client",
+  "version": "${version}",
+  "name": "Plutana Client",
+  "description": "A lightweight client-side utility mod for Minecraft 1.16.5, with an FPS and memory HUD. Performance optimizations are supplied by the companion Fabric modpack.",
+  "authors": ["Plutana"],
+  "contact": {
+    "sources": "https://github.com/Plutana-eng-hash/1.16.5-Cli"
+  },
+  "license": "MIT",
+  "environment": "client",
+  "entrypoints": {
+    "client": [
+      "com.plutana.client.PlutanaClient"
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=0.14.0",
+    "fabric": "*",
+    "minecraft": "1.16.5"
+  }
+}

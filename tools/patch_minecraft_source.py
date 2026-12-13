@@ -280,7 +280,7 @@ public final class PlutanaHooks {
 
 hud = locate("IngameGui")
 h = add_import(hud.read_text(encoding="utf-8"), "com.plutana.client.PlutanaHooks")
-render_pattern = r"(?:public|protected|private)\s+void\s+(?:render|func_238445_a_)\s*\(\s*MatrixStack\s+(\w+)[^)]*\)"
+render_pattern = r"(?:public|protected|private)\s+void\s+(?:render|renderIngameGui|func_238445_a_)\s*\(\s*MatrixStack\s+(\w+)[^)]*\)"
 render_match = re.search(render_pattern, h, re.S)
 if not render_match: raise SystemExit("Could not locate IngameGui MatrixStack render method; signatures: " + ", ".join(re.findall(r"void\s+\w+\s*\(\s*MatrixStack\s+\w+", h)))
 stack_name = render_match.group(1)

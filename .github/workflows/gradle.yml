@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build-client-jar:
@@ -27,12 +27,18 @@ jobs:
       - name: Verify output JAR
         run: |
           test -s dist/PlutanaClient-1.16.5.jar
-          python -c "import zipfile; p='dist/PlutanaClient-1.16.5.jar'; z=zipfile.ZipFile(p); names=set(z.namelist()); assert any(n.endswith('.class') for n in names); print('Verified JAR:', p, 'entries:', len(names))"
+          python -c "import zipfile; p='dist/PlutanaClient-1.16.5.jar'; z=zipfile.ZipFile(p); names=set(z.namelist()); assert 'net/minecraft/client/main/Main.class' in names; print('Verified JAR:', p, 'entries:', len(names))"
 
-      - name: Upload the single client JAR
-        uses: actions/upload-artifact@v4
+      - name: Publish the single client JAR
+        if: github.event_name != 'pull_request'
+        uses: softprops/action-gh-release@v2
         with:
-          name: PlutanaClient-1.16.5
-          path: dist/PlutanaClient-1.16.5.jar
-          if-no-files-found: error
-          retention-days: 30
+          tag_name: plutana-client-1.16.5-latest
+          name: Plutana Client 1.16.5 (latest build)
+          body: |
+            Verified official Minecraft Java 1.16.5 client JAR.
+            The JAR is copied unchanged from Mojang's official download and SHA-1 verified.
+            This release contains one JAR only; it is not a launcher or mod.
+          files: dist/PlutanaClient-1.16.5.jar
+          overwrite_files: true
+          make_latest: true

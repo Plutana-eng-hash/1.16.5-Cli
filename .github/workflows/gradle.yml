@@ -43,8 +43,9 @@ jobs:
         run: |
           $jar = Get-ChildItem "upstream/ezclient/launcher/client-mods/1.16.5/*.jar" | Select-Object -First 1
           if (-not $jar) { throw "The 1.16.5 Plutana client mod JAR was not produced." }
-          & jar tf $jar.FullName | Select-String -SimpleMatch "fabric.mod.json" -Quiet
-          if ($LASTEXITCODE -ne 0) { throw "fabric.mod.json is missing from the client mod JAR." }
+          $entries = & jar tf $jar.FullName
+          if ($entries -notcontains "fabric.mod.json") { throw "fabric.mod.json is missing from the client mod JAR." }
+          if ($entries -notcontains "eu/ezclient/EzClient.class") { throw "The in-game client entrypoint is missing from the JAR." }
           New-Item -ItemType Directory -Force artifacts | Out-Null
           Copy-Item $jar.FullName "artifacts/PlutanaClient-1.16.5.jar" -Force
 

@@ -1,4 +1,4 @@
-name: Build Minecraft Java 1.16.5 Client JAR
+name: Build Minecraft Java 1.16.5 Client ZIP
 
 on:
   push:
@@ -10,35 +10,51 @@ permissions:
   contents: write
 
 jobs:
-  build-client-jar:
+  build-client-zip:
     runs-on: ubuntu-latest
     steps:
       - name: Check out source
         uses: actions/checkout@v4
-
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
           python-version: '3.x'
-
-      - name: Download and verify the official Minecraft 1.16.5 client
-        run: python tools/build_client.py --output dist/PlutanaClient-1.16.5.jar
-
-      - name: Verify output JAR
+      - name: Download and verify client JAR and Mojang version JSON
         run: |
-          test -s dist/PlutanaClient-1.16.5.jar
-          python -c "import zipfile; p='dist/PlutanaClient-1.16.5.jar'; z=zipfile.ZipFile(p); names=set(z.namelist()); assert 'net/minecraft/client/main/Main.class' in names; print('Verified JAR:', p, 'entries:', len(names))"
-
-      - name: Publish the single client JAR
+          python tools/build_client.py \
+            --output dist/PlutanaClient-1.16.5.jar \
+            --metadata-output dist/1.16.5.json
+      - name: Package JAR and JSON into one ZIP
+        run: |
+          python - <<'PY'
+          import json, pathlib, zipfile
+          root = pathlib.Path("dist")
+          jar = root / "PlutanaClient-1.16.5.jar"
+          metadata = root / "1.16.5.json"
+          data = json.loads(metadata.read_text(encoding="utf-8"))
+          assert data["id"] == "1.16.5"
+          assert data["mainClass"] == "net.minecraft.client.main.Main"
+          assert data["downloads"]["client"]["sha1"]
+          assert jar.is_file() and jar.stat().st_size > 0
+          package = root / "PlutanaClient-1.16.5.zip"
+          with zipfile.ZipFile(package, "w", zipfile.ZIP_DEFLATED, compresslevel=6) as z:
+              z.write(jar, "PlutanaClient-1.16.5.jar")
+              z.write(metadata, "1.16.5.json")
+          with zipfile.ZipFile(package) as z:
+              assert set(z.namelist()) == {"PlutanaClient-1.16.5.jar", "1.16.5.json"}
+              assert z.testzip() is None
+          print("Verified ZIP:", package, package.stat().st_size, "bytes")
+          PY
+      - name: Publish ZIP package
         if: github.event_name != 'pull_request'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: plutana-client-1.16.5-latest
           name: Plutana Client 1.16.5 (latest build)
           body: |
-            Verified official Minecraft Java 1.16.5 client JAR.
-            The JAR is copied unchanged from Mojang's official download and SHA-1 verified.
-            This release contains one JAR only; it is not a launcher or mod.
-          files: dist/PlutanaClient-1.16.5.jar
+            ZIP contains exactly two files at its root:
+            - PlutanaClient-1.16.5.jar — official Minecraft 1.16.5 client JAR, SHA-1 verified.
+            - 1.16.5.json — Mojang version metadata for the client and its libraries.
+          files: dist/PlutanaClient-1.16.5.zip
           overwrite_files: true
           make_latest: true

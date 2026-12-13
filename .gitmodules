@@ -1,0 +1,3 @@
+[submodule "upstream/ezclient"]
+	path = upstream/ezclient
+	url = https://github.com/ezclient/ezclient.git

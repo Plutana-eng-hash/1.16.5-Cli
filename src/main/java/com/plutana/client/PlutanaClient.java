@@ -5,6 +5,10 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
+import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
+import net.minecraft.client.gui.screen.GameMenuScreen;
+import net.minecraft.client.gui.widget.ButtonWidget;
+import net.minecraft.text.LiteralText;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.options.KeyBinding;
 import net.minecraft.client.render.RenderLayer;
@@ -75,6 +79,15 @@ public final class PlutanaClient implements ClientModInitializer {
                 int cx = client.getWindow().getScaledWidth() / 2;
                 int cy = client.getWindow().getScaledHeight() / 2;
                 fill(matrices, cx - 1, cy - 1, cx + 2, cy + 2, 0xFFFFFFFF);
+            }
+        });
+
+        ScreenEvents.AFTER_INIT.register((client, screen, scaledWidth, scaledHeight) -> {
+            if (screen instanceof GameMenuScreen) {
+                int x = scaledWidth / 2 + 104;
+                int y = scaledHeight / 4 + 96;
+                screen.addButton(new ButtonWidget(x, y, 96, 20, new LiteralText("Plutana"),
+                        button -> client.openScreen(new CustomizationScreen())));
             }
         });
 

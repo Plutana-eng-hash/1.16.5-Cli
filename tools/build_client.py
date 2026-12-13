@@ -50,6 +50,7 @@ def validate_client(path: pathlib.Path, main_class: str) -> int:
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--output", required=True, help="Output path for the client JAR")
+    parser.add_argument("--metadata-output", required=True, help="Output path for the Mojang version JSON")
     args = parser.parse_args()
 
     manifest = fetch_json(MANIFEST_URL)
@@ -62,6 +63,10 @@ def main() -> None:
     expected_sha1 = client["sha1"].lower()
     output = pathlib.Path(args.output)
     output.parent.mkdir(parents=True, exist_ok=True)
+    metadata_output = pathlib.Path(args.metadata_output)
+    metadata_output.parent.mkdir(parents=True, exist_ok=True)
+    if metadata.get("id") != VERSION or "libraries" not in metadata:
+        raise RuntimeError("Mojang version metadata is incomplete or is not 1.16.5.")
 
     with tempfile.TemporaryDirectory(prefix="plutana-client-") as temp_dir:
         downloaded = pathlib.Path(temp_dir) / "minecraft-client.jar"
@@ -78,12 +83,14 @@ def main() -> None:
         entries = validate_client(downloaded, main_class)
         # Copy the verified original bytes; do not strip signatures or rewrite entries.
         output.write_bytes(downloaded.read_bytes())
+        metadata_output.write_text(json.dumps(metadata, indent=2) + "\\n", encoding="utf-8")
 
     print(f"Verified Minecraft {VERSION} client JAR")
     print(f"Mojang mainClass: {main_class}")
     print(f"Archive entries: {entries}")
     print(f"SHA-1: {expected_sha1}")
-    print(f"Output: {output.resolve()}")
+    print(f"JAR output: {output.resolve()}")
+    print(f"Metadata output: {metadata_output.resolve()}")
 
 
 if __name__ == "__main__":

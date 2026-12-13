@@ -35,26 +35,17 @@ def download(url: str, destination: pathlib.Path) -> None:
             out.write(chunk)
 
 
-def validate_client(path: pathlib.Path) -> tuple[str, int]:
+def validate_client(path: pathlib.Path, main_class: str) -> int:
     with zipfile.ZipFile(path) as archive:
         names = set(archive.namelist())
-        manifests = [n for n in names if n.upper() == "META-INF/MANIFEST.MF"]
-        if not manifests:
-            raise RuntimeError("Downloaded archive has no JAR manifest.")
-        manifest = archive.read(manifests[0]).decode("utf-8", errors="replace")
-        main_class = None
-        for line in manifest.replace("\r\n ", "").splitlines():
-            if line.lower().startswith("main-class:"):
-                main_class = line.split(":", 1)[1].strip()
-                break
-        if not main_class:
-            raise RuntimeError("JAR manifest does not declare Main-Class.")
+        # Mojang's version metadata, not the optional JAR manifest, defines
+        # the entry point used by a normal Minecraft client runner.
         main_path = main_class.replace(".", "/") + ".class"
         if main_path not in names:
-            raise RuntimeError(f"Manifest main class is missing: {main_path}")
+            raise RuntimeError(f"Mojang main class is missing: {main_path}")
         if not any(name.endswith(".class") for name in names):
             raise RuntimeError("Archive contains no Java class files.")
-        return main_class, len(names)
+        return len(names)
 
 
 def main() -> None:
@@ -84,12 +75,12 @@ def main() -> None:
                 f"Mojang SHA-1 mismatch: expected {expected_sha1}, received {digest}"
             )
 
-        main_class, entries = validate_client(downloaded)
+        main_class = metadata["mainClass"]\n        entries = validate_client(downloaded, main_class)
         # Copy the verified original bytes; do not strip signatures or rewrite entries.
         output.write_bytes(downloaded.read_bytes())
 
     print(f"Verified Minecraft {VERSION} client JAR")
-    print(f"Main-Class: {main_class}")
+    print(f"Mojang mainClass: {main_class}")
     print(f"Archive entries: {entries}")
     print(f"SHA-1: {expected_sha1}")
     print(f"Output: {output.resolve()}")

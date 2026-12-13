@@ -83,7 +83,7 @@ def main() -> None:
         entries = validate_client(downloaded, main_class)
         # Copy the verified original bytes; do not strip signatures or rewrite entries.
         output.write_bytes(downloaded.read_bytes())
-        metadata_output.write_text(json.dumps(metadata, indent=2) + "\\n", encoding="utf-8")
+        metadata_output.write_text(json.dumps(metadata, indent=2) + "\n", encoding="utf-8")
 
     print(f"Verified Minecraft {VERSION} client JAR")
     print(f"Mojang mainClass: {main_class}")

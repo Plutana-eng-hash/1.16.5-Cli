@@ -54,7 +54,7 @@ public final class PlutanaClient implements ClientModInitializer {
 
         HudRenderCallback.EVENT.register((matrices, tickDelta) -> {
             MinecraftClient client = MinecraftClient.getInstance();
-            if (!hudEnabled || client.player == null || client.options.hudHidden) return;
+            FloatingToggle.renderHud(matrices, client);\n            if (!hudEnabled || client.player == null || client.options.hudHidden) return;
 
             Runtime runtime = Runtime.getRuntime();
             long usedMiB = (runtime.totalMemory() - runtime.freeMemory()) / (1024L * 1024L);

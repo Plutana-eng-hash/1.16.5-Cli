@@ -1,36 +1,20 @@
 #!/usr/bin/env python3
-"""Package Plutana as a real Fabric 1.16.5 launcher version.
-
-Minecraft's vanilla client JAR stays in the version folder. Plutana and Fabric
-API are installed as mods in .minecraft/mods; the version JSON launches Fabric.
-This is the supported way to ship a client-side Fabric customization.
-"""
+"""Create a verified, installable Fabric profile for Minecraft Java 1.16.5."""
 from __future__ import annotations
-
 import argparse
 import hashlib
+import io
 import json
 import pathlib
 import urllib.request
 import zipfile
 
-USER_AGENT = "PlutanaClientBuild/1.0"
+UA = "PlutanaClientBuild/1.0"
 
-
-def fetch_bytes(url: str) -> bytes:
-    req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+def fetch(url: str) -> bytes:
+    req = urllib.request.Request(url, headers={"User-Agent": UA})
     with urllib.request.urlopen(req, timeout=120) as response:
         return response.read()
-
-
-def fetch_json(url: str) -> dict:
-    return json.loads(fetch_bytes(url).decode("utf-8"))
-
-
-def write_bytes(path: pathlib.Path, data: bytes) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_bytes(data)
-
 
 def main() -> None:
     parser = argparse.ArgumentParser()
@@ -48,93 +32,94 @@ def main() -> None:
     out = pathlib.Path(args.output_dir)
     for path in (mod_jar, vanilla_jar, metadata_path):
         if not path.is_file():
-            raise SystemExit("Required build input is missing: " + str(path))
+            raise SystemExit("Missing required build input: " + str(path))
 
     with zipfile.ZipFile(mod_jar) as mod:
+        if mod.testzip():
+            raise SystemExit("Plutana mod JAR is corrupt.")
         names = set(mod.namelist())
         required = {
             "fabric.mod.json",
             "com/plutana/client/PlutanaClient.class",
             "com/plutana/client/ClientSettings.class",
-            "com/plutana/client/CustomizationScreen.class",\n            "com/plutana/client/FloatingToggle.class",
+            "com/plutana/client/CustomizationScreen.class",
+            "com/plutana/client/FloatingToggle.class",
         }
         missing = sorted(required - names)
         if missing:
-            raise SystemExit("Compiled Plutana mod is missing required entries: " + ", ".join(missing))
-        if mod.testzip():
-            raise SystemExit("Compiled Plutana mod JAR is corrupt.")
+            raise SystemExit("Plutana JAR is missing: " + ", ".join(missing))
         mod_info = json.loads(mod.read("fabric.mod.json").decode("utf-8"))
         if mod_info.get("id") != "plutana_client":
-            raise SystemExit("Unexpected mod ID in compiled JAR.")
+            raise SystemExit("Unexpected Plutana mod ID.")
 
     base = json.loads(metadata_path.read_text(encoding="utf-8"))
     if base.get("id") != "1.16.5" or not base.get("mainClass"):
-        raise SystemExit("The Mojang metadata is not a complete Minecraft 1.16.5 version.")
+        raise SystemExit("Mojang metadata is not Minecraft 1.16.5.")
     with zipfile.ZipFile(vanilla_jar) as client:
         if client.testzip():
-            raise SystemExit("Vanilla Minecraft client JAR is corrupt.")
-        if base["mainClass"].replace(".", "/") + ".class" not in client.namelist():
-            raise SystemExit("Vanilla client JAR is missing its official main class.")
+            raise SystemExit("Vanilla client JAR is corrupt.")
+        main_class = base["mainClass"].replace(".", "/") + ".class"
+        if main_class not in client.namelist():
+            raise SystemExit("Vanilla client JAR is missing " + main_class)
 
-    loader_version = args.fabric_loader_version
-    fabric_api_version = args.fabric_api_version
-    profile_url = (
+    loader = args.fabric_loader_version
+    fabric_profile_url = (
         "https://meta.fabricmc.net/v2/versions/loader/1.16.5/"
-        + loader_version + "/profile/json"
+        + loader + "/profile/json"
     )
-    print("Fetching Fabric launcher profile...")
-    profile = fetch_json(profile_url)
-    if profile.get("inheritsFrom") != "1.16.5":
-        raise SystemExit("Fabric profile does not inherit Minecraft 1.16.5.")
-    if not profile.get("mainClass") or not profile.get("libraries"):
-        raise SystemExit("Fabric launcher profile is missing its main class or libraries.")
-    profile["id"] = "PlutanaClient-1.16.5"\n    profile["jar"] = "1.16.5"
+    profile = json.loads(fetch(fabric_profile_url).decode("utf-8"))
+    if profile.get("inheritsFrom") != "1.16.5" or not profile.get("libraries"):
+        raise SystemExit("Fabric profile is not a valid Minecraft 1.16.5 profile.")
+    profile["id"] = "PlutanaClient-1.16.5"
+    profile["jar"] = "1.16.5"
     profile["type"] = "release"
-    profile["time"] = base.get("time", profile.get("time"))
-    profile["releaseTime"] = base.get("releaseTime", profile.get("releaseTime"))
     profile["assets"] = base.get("assets", "1.16")
-    profile["assetIndex"] = base.get("assetIndex")
-    profile["logging"] = base.get("logging")
-    profile["javaVersion"] = base.get("javaVersion")
+    for key in ("assetIndex", "logging", "javaVersion", "time", "releaseTime"):
+        if key in base:
+            profile[key] = base[key]
 
-    api_base = (
+    api_version = args.fabric_api_version
+    api_url = (
         "https://maven.fabricmc.net/net/fabricmc/fabric-api/"
-        + fabric_api_version + "/fabric-api-" + fabric_api_version + ".jar"
+        + api_version + "/fabric-api-" + api_version + ".jar"
     )
-    print("Downloading Fabric API " + fabric_api_version + "...")
-    api_bytes = fetch_bytes(api_base)
-    expected_sha1 = fetch_bytes(api_base + ".sha1").decode("ascii").strip().split()[0].lower()
-    actual_sha1 = hashlib.sha1(api_bytes).hexdigest()
-    if actual_sha1 != expected_sha1:
-        raise SystemExit("Fabric API SHA-1 mismatch.")
-    with zipfile.ZipFile(__import__("io").BytesIO(api_bytes)) as api:
+    api_bytes = fetch(api_url)
+    expected_sha1 = fetch(api_url + ".sha1").decode("ascii").strip().split()[0].lower()
+    if hashlib.sha1(api_bytes).hexdigest() != expected_sha1:
+        raise SystemExit("Fabric API SHA-1 verification failed.")
+    with zipfile.ZipFile(io.BytesIO(api_bytes)) as api:
         if api.testzip() or "fabric.mod.json" not in api.namelist():
-            raise SystemExit("Downloaded Fabric API JAR is invalid.")
+            raise SystemExit("Fabric API download is not a valid mod JAR.")
 
     version_name = "PlutanaClient-1.16.5"
-    version_dir = out / "versions" / version_name
+    vanilla_dir = out / "versions" / "1.16.5"
+    fabric_dir = out / "versions" / version_name
     mods_dir = out / "mods"
-    version_dir.mkdir(parents=True, exist_ok=True)
+    vanilla_dir.mkdir(parents=True, exist_ok=True)
+    fabric_dir.mkdir(parents=True, exist_ok=True)
     mods_dir.mkdir(parents=True, exist_ok=True)
 
-    client_out = version_dir / (version_name + ".jar")
-    json_out = version_dir / (version_name + ".json")
-    mod_out = mods_dir / (version_name + ".jar")
-    api_out = mods_dir / ("fabric-api-" + fabric_api_version + ".jar")
-    write_bytes(client_out, vanilla_jar.read_bytes())
-    json_out.write_text(json.dumps(profile, indent=2) + "\n", encoding="utf-8")
-    write_bytes(mod_out, mod_jar.read_bytes())
-    write_bytes(api_out, api_bytes)
+    vanilla_jar_out = vanilla_dir / "1.16.5.jar"
+    vanilla_json_out = vanilla_dir / "1.16.5.json"
+    fabric_json_out = fabric_dir / (version_name + ".json")
+    plutana_mod_out = mods_dir / (version_name + ".jar")
+    api_out = mods_dir / ("fabric-api-" + api_version + ".jar")
 
-    install = (
-        "Plutana Client 1.16.5 installation\n"
-        "===================================\n"
-        "Copy the 'versions' and 'mods' folders into your .minecraft directory.\n"
-        "Keep the matching JSON and JAR together in versions/PlutanaClient-1.16.5/.\n"
-        "The mods folder contains Plutana Client and its required Fabric API dependency.\n"
-        "Select 'PlutanaClient-1.16.5' in your launcher.\n"
-        "Requires Minecraft Java 1.16.5 and a launcher that supports Fabric version JSONs.\n"
-    )
+    vanilla_jar_out.write_bytes(vanilla_jar.read_bytes())
+    vanilla_json_out.write_text(json.dumps(base, indent=2) + "\n", encoding="utf-8")
+    fabric_json_out.write_text(json.dumps(profile, indent=2) + "\n", encoding="utf-8")
+    plutana_mod_out.write_bytes(mod_jar.read_bytes())
+    api_out.write_bytes(api_bytes)
+
+    install = """Plutana Client 1.16.5
+=====================
+Copy the versions/ and mods/ folders into your Minecraft game directory.
+The vanilla Minecraft 1.16.5 client JAR and JSON are in versions/1.16.5/.
+The Fabric launcher profile JSON is in versions/PlutanaClient-1.16.5/.
+Plutana Client and Fabric API are in mods/.
+Select PlutanaClient-1.16.5 in a launcher that supports Fabric version profiles.
+Requires Minecraft Java 1.16.5. This package does not include a Java runtime.
+"""
     (out / "INSTALL.txt").write_text(install, encoding="utf-8")
 
     zip_out = out / (version_name + ".zip")
@@ -143,27 +128,28 @@ def main() -> None:
             if path.is_file() and path != zip_out:
                 archive.write(path, path.relative_to(out).as_posix())
 
+    expected = {
+        "versions/1.16.5/1.16.5.jar",
+        "versions/1.16.5/1.16.5.json",
+        "versions/" + version_name + "/" + version_name + ".json",
+        "mods/" + version_name + ".jar",
+        "mods/fabric-api-" + api_version + ".jar",
+        "INSTALL.txt",
+    }
     with zipfile.ZipFile(zip_out) as archive:
         bad = archive.testzip()
         if bad:
-            raise SystemExit("ZIP verification failed at: " + bad)
-        required_paths = [
-            "versions/" + version_name + "/" + version_name + ".jar",
-            "versions/" + version_name + "/" + version_name + ".json",
-            "mods/" + version_name + ".jar",
-            "mods/fabric-api-" + fabric_api_version + ".jar",
-            "INSTALL.txt",
-        ]
-        absent = [p for p in required_paths if p not in archive.namelist()]
+            raise SystemExit("ZIP CRC check failed: " + bad)
+        absent = expected - set(archive.namelist())
         if absent:
-            raise SystemExit("ZIP is missing required files: " + ", ".join(absent))
+            raise SystemExit("ZIP missing entries: " + ", ".join(sorted(absent)))
 
-    print("Verified Minecraft client JAR:", client_out, client_out.stat().st_size, "bytes")
-    print("Verified vanilla version JSON:", vanilla_json_out)\n    print("Verified Fabric version JSON:", json_out)
-    print("Verified Plutana mod:", mod_out, mod_out.stat().st_size, "bytes")
-    print("Verified Fabric API:", api_out, api_out.stat().st_size, "bytes")
-    print("Created install-ready ZIP:", zip_out, zip_out.stat().st_size, "bytes")
-
+    print("Verified vanilla client JAR:", vanilla_jar_out)
+    print("Verified vanilla JSON:", vanilla_json_out)
+    print("Verified Fabric profile JSON:", fabric_json_out)
+    print("Verified Plutana mod:", plutana_mod_out)
+    print("Verified Fabric API:", api_out)
+    print("Created verified install ZIP:", zip_out)
 
 if __name__ == "__main__":
     main()

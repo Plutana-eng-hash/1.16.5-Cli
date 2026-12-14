@@ -1,4 +1,4 @@
-name: Build Plutana Client 1.16.5 standalone modified JAR
+name: Build Plutana Client 1.16.5
 
 on:
   push:
@@ -10,69 +10,76 @@ permissions:
   contents: write
 
 jobs:
-  build-standalone-client:
+  build-client:
+    name: Compile and package Minecraft 1.16.5 client
     runs-on: ubuntu-22.04
-    timeout-minutes: 90
+    timeout-minutes: 60
     steps:
-      - name: Check out Plutana source
+      - name: Check out source
         uses: actions/checkout@v4
+
       - name: Set up Java 8
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '8'
+          cache: gradle
+
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
           python-version: '3.x'
-      - name: Get Minecraft 1.16.5 source build toolchain
+
+      - name: Make Gradle wrapper executable
+        run: chmod +x ./gradlew
+
+      - name: Compile Plutana Fabric client mod
+        run: ./gradlew --no-daemon --stacktrace clean build remapJar
+
+      - name: Verify compiled mod JAR exists
+        shell: bash
         run: |
-          git clone --depth 1 --branch 1.16 https://github.com/Alex-hub79/MCP-Reborn.git mcp
-          chmod +x mcp/gradlew
-      - name: Generate mapped Minecraft source
-        working-directory: mcp
-        run: ./gradlew --no-daemon setup
-      - name: Apply Plutana changes directly to Minecraft source
-        run: python tools/patch_minecraft_source.py mcp/src/main/java
-      - name: Compile modified Minecraft client
-        working-directory: mcp
-        run: ./gradlew --no-daemon clean build
-      - name: Download official 1.16.5 resources and metadata
+          test -s build/libs/plutana-client-1.0.0.jar
+          jar tf build/libs/plutana-client-1.0.0.jar | grep -q '^com/plutana/client/PlutanaClient.class$'
+          jar tf build/libs/plutana-client-1.0.0.jar | grep -q '^com/plutana/client/CustomizationScreen.class$'
+          jar tf build/libs/plutana-client-1.0.0.jar | grep -q '^fabric.mod.json$'
+
+      - name: Download and verify official Minecraft 1.16.5 client
         run: |
           mkdir -p dist
-          python tools/build_client.py --output dist/vanilla-1.16.5.jar --metadata-output dist/1.16.5-base.json
-      - name: Package and verify standalone modified client
+          python tools/build_client.py \
+            --output dist/vanilla-1.16.5.jar \
+            --metadata-output dist/1.16.5-base.json
+
+      - name: Build launcher version JSON and install ZIP
         run: |
           python tools/package_modified_client.py \
-            --modified-jar mcp/build/libs/mcp-reborn-1.0.0.jar \
+            --mod-jar build/libs/plutana-client-1.0.0.jar \
             --vanilla-jar dist/vanilla-1.16.5.jar \
             --metadata dist/1.16.5-base.json \
-            --output-dir dist
-      - name: Upload build artifacts
-        continue-on-error: true
+            --output-dir dist \
+            --fabric-loader-version 0.14.25 \
+            --fabric-api-version '0.42.0+1.16'
+
+      - name: Upload verified client ZIP
         uses: actions/upload-artifact@v4
         with:
-          name: PlutanaClient-1.16.5-standalone
-          path: |
-            dist/PlutanaClient-1.16.5.jar
-            dist/PlutanaClient-1.16.5.json
-            dist/PlutanaClient-1.16.5.zip
+          name: PlutanaClient-1.16.5
+          path: dist/PlutanaClient-1.16.5.zip
           if-no-files-found: error
           retention-days: 30
-      - name: Publish standalone modified client
+
+      - name: Publish client ZIP release
         if: github.event_name != 'pull_request'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: plutana-client-1.16.5-latest
-          name: Plutana Client 1.16.5 (standalone)
+          name: Plutana Client 1.16.5
           body: |
-            Standalone modified Minecraft 1.16.5 client.
-            The settings UI, HUD customizations, and block-outline color changes are compiled into the Minecraft client JAR.
-            No Fabric Loader, Fabric API, or separate mod JAR is required.
-            Install the JAR and matching JSON in the same version folder.
-          files: |
-            dist/PlutanaClient-1.16.5.jar
-            dist/PlutanaClient-1.16.5.json
-            dist/PlutanaClient-1.16.5.zip
+            Install-ready Minecraft Java 1.16.5 Fabric client package.
+            The ZIP contains the matching version JAR and Fabric launcher JSON,
+            plus the compiled Plutana customization mod and its Fabric API dependency.
+            Extract the ZIP contents into .minecraft and select PlutanaClient-1.16.5.
+          files: dist/PlutanaClient-1.16.5.zip
           overwrite_files: true
           make_latest: true

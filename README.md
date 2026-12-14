@@ -4,25 +4,19 @@ Plutana is a customized **standalone Minecraft Java 1.16.5 client**. Changes are
 
 ## Client features
 
-- Compact, draggable black/purple customization window; open with Numpad 0 or from the pause menu.
-- Visuals, World, HUD, and Entity tabs with scroll-wheel and draggable-scrollbar navigation.
-- Settings auto-save.
-- Vanilla graphics/input controls including view bobbing, entity shadows, fancy graphics, auto-jump, smooth camera, VSync, inverted mouse, and subtitles.
-- Block-outline visibility and color customization.
-- HUD options for FPS, memory, coordinates, background, and crosshair dot.
-- Optional player/mob entity outlines.
-- Resource reload overlay with live reload progress, Minecraft 1.16.5 title-panorama background, and delayed text until font resources are ready.
-- No cheats or gameplay automation.
+- Compact, draggable ImGui-style panel, opened with Numpad 0 or the pause-menu button.
+- Six settings sections: Visuals, World, HUD, Entity, Animations, and Misc.
+- FPS, memory, coordinates, crosshair dot, accent color, block-outline color, and entity-outline options.
+- Vanilla graphics and input controls, including smooth camera, view bobbing, break/place particles, shadows, fancy graphics, VSync, subtitles, auto-jump, and inverted mouse.
+- Brightness and FOV presets.
+- Opaque dark block-forest loading backdrop with resource-reload progress; text waits until fonts are ready.
+- No gameplay automation or cheat features.
 
 ## Build on Windows
 
-Install a **Java 8 JDK**, Python 3, and Git for Windows, and make sure all three are on PATH. Double-click `build-client.bat`.
+Install a Java 8 JDK, Python 3, and Git for Windows, and make sure all three are on PATH. Double-click `build-client.bat`. It downloads the Minecraft 1.16.5 source build environment, prepares the source, applies Plutana's changes, and rebuilds the client.
 
-The output is:
-
-- `dist/Plutana-1.16.5.jar`
-- `dist/Plutana-1.16.5.json`
-- `dist/Plutana-1.16.5.zip` — contains exactly those two files.
+The output is `dist/Plutana-1.16.5.jar`, `dist/Plutana-1.16.5.json`, and `dist/Plutana-1.16.5.zip` (the ZIP contains exactly those two files).
 
 ## GitHub Actions
 
@@ -30,4 +24,4 @@ Push to `main` or manually run **Build Standalone Plutana Minecraft 1.16.5 Clien
 
 ## Install
 
-Extract the ZIP into the launcher's `.minecraft/versions/Plutana-1.16.5/` directory. The JAR and JSON must be named exactly `Plutana-1.16.5.jar` and `Plutana-1.16.5.json`. Select **Plutana-1.16.5** in the launcher.
+Extract the ZIP into `.minecraft/versions/Plutana-1.16.5/`. The directory must contain `Plutana-1.16.5.jar` and `Plutana-1.16.5.json`. Select **Plutana-1.16.5** in your launcher. The JSON uses vanilla 1.16.5 metadata with the download section removed so the launcher uses the modified JAR in that folder. A compatible Java runtime is still required.

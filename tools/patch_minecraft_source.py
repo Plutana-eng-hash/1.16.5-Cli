@@ -327,106 +327,26 @@ except SystemExit:
     raise
 r = r[:op + 1] + body + r[cl:]
 renderer.write_text(r, encoding="utf-8")
-print("Patched IngameMenuScreen, IngameGui, WorldRenderer, and added Plutana client screens/settings plus draggable purple floating button.")
+# Add the Numpad 0 shortcut to Minecraft keyboard input. No floating toggle is created.
+keyboard = locate("KeyboardListener")
+k = add_import(keyboard.read_text(encoding="utf-8"), "com.plutana.client.PlutanaScreen")
+k = add_import(k, "org.lwjgl.glfw.GLFW")
+key_pattern = r"(?:public|protected)\s+void\s+onKeyEvent\s*\(\s*long\s+\w+\s*,\s*int\s+(\w+)\s*,\s*int\s+\w+\s*,\s*int\s+(\w+)[^)]*\)"
+key_match = re.search(key_pattern, k, re.S)
+if not key_match: raise SystemExit("Could not locate KeyboardListener.onKeyEvent(key, action, ...)")
+key_name, action_name = key_match.group(1), key_match.group(2)
+_, key_open, key_close = method_span(k, key_pattern, "KeyboardListener.onKeyEvent")
+key_body = k[key_open + 1:key_close]
+if "GLFW_KEY_KP_0" not in key_body:
+    key_body = "\n        if (" + action_name + " == GLFW.GLFW_PRESS && " + key_name + " == GLFW.GLFW_KEY_KP_0 && this.minecraft.currentScreen == null) {\n            this.minecraft.displayGuiScreen(new PlutanaScreen(null));\n        }\n" + key_body
+    k = k[:key_open + 1] + key_body + k[key_close:]
+keyboard.write_text(k, encoding="utf-8")
+print("Patched standalone client: improved loading overlay, Numpad 0 opens settings, no floating purple button.")
 
-
-(pkg / "PlutanaFloatingButton.java").write_text(r'''package com.plutana.client;
-import com.mojang.blaze3d.matrix.MatrixStack;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.AbstractGui;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.util.text.StringTextComponent;
-import org.lwjgl.glfw.GLFW;
-import java.nio.DoubleBuffer;
-import org.lwjgl.BufferUtils;
-
-/** Small draggable purple in-game shortcut. */
-public final class PlutanaFloatingButton {
-    private static int x = 12, y = 72;
-    private static boolean dragging;
-    private static boolean wasDown;
-    private static int grabX, grabY;
-    private static boolean moved;
-    private static final int SIZE = 22;
-    private PlutanaFloatingButton() {}
-
-    public static void render(MatrixStack stack) {
-        Minecraft mc = Minecraft.getInstance();
-        if (mc == null || mc.getMainWindow() == null) return;
-        x = Math.max(0, Math.min(x, mc.getMainWindow().getScaledWidth() - SIZE));
-        y = Math.max(0, Math.min(y, mc.getMainWindow().getScaledHeight() - SIZE));
-        AbstractGui.fill(stack, x - 1, y - 1, x + SIZE + 1, y + SIZE + 1, 0xB9000000);
-        AbstractGui.fill(stack, x, y, x + SIZE, y + SIZE, 0xFF873BCE);
-        AbstractGui.fill(stack, x + 4, y + 4, x + 18, y + 18, 0xFFB77AF0);
-        AbstractGui.fill(stack, x + 7, y + 7, x + 15, y + 15, 0xFF7130B4);
-        AbstractGui.fill(stack, x + 9, y + 5, x + 13, y + 17, 0xFFFFFFFF);
-        AbstractGui.fill(stack, x + 5, y + 9, x + 17, y + 13, 0xFFFFFFFF);
-        poll(mc);
-    }
-    private static void poll(Minecraft mc) {
-        long handle = mc.getMainWindow().getHandle();
-        boolean down = GLFW.glfwGetMouseButton(handle, GLFW.GLFW_MOUSE_BUTTON_LEFT) == GLFW.GLFW_PRESS;
-        DoubleBuffer px = BufferUtils.createDoubleBuffer(1), py = BufferUtils.createDoubleBuffer(1);
-        GLFW.glfwGetCursorPos(handle, px, py);
-        int mx = (int)(px.get(0) * mc.getMainWindow().getScaledWidth() / mc.getMainWindow().getWidth());
-        int my = (int)(py.get(0) * mc.getMainWindow().getScaledHeight() / mc.getMainWindow().getHeight());
-        if (down && !wasDown && mx >= x && mx <= x + SIZE && my >= y && my <= y + SIZE) {
-            dragging = true; moved = false; grabX = mx - x; grabY = my - y;
-        }
-        if (down && dragging) {
-            if (Math.abs((mx - grabX) - x) + Math.abs((my - grabY) - y) > 2) moved = true;
-            if (moved) { x = mx - grabX; y = my - grabY; }
-        }
-        if (!down && wasDown && dragging) {
-            dragging = false;
-            if (!moved && mc.currentScreen == null) mc.displayGuiScreen(new PlutanaScreen(null));
-        }
-        wasDown = down;
-    }
-    public static boolean screenClick(double mx, double my, int button, Minecraft mc) {
-        if (button != 0 || mx < x || mx > x + SIZE || my < y || my > y + SIZE) return false;
-        mc.displayGuiScreen(null);
-        return true;
-    }
-    public static boolean screenDrag(double mx, double my, int button, double dx, double dy) {
-        if (button != 0) return false;
-        x = (int)mx - SIZE / 2; y = (int)my - SIZE / 2;
-        return true;
-    }
-}
-''', encoding="utf-8")
 
 hooks_path = pkg / "PlutanaHooks.java"
 hooks = hooks_path.read_text(encoding="utf-8")
-if "PlutanaFloatingButton.render(" not in hooks:
-    hooks = hooks.replace('''        PlutanaSettings.load();
-        Minecraft mc = Minecraft.getInstance();
-        if (mc == null || mc.player == null || mc.world == null || mc.gameSettings.hideGUI) return;''',
-'''        PlutanaSettings.load();
-        Minecraft mc = Minecraft.getInstance();
-        if (mc == null) return;
-        PlutanaFloatingButton.render(stack);
-        if (mc.player == null || mc.world == null || mc.gameSettings.hideGUI) return;''')
-    hooks_path.write_text(hooks, encoding="utf-8")
 
-screen_path = pkg / "PlutanaScreen.java"
-screen = screen_path.read_text(encoding="utf-8")
-if "PlutanaFloatingButton.render(stack)" not in screen:
-    screen = screen.replace('''        this.renderBackground(stack);
-        AbstractGui.fill(stack,panelX''','''        this.renderBackground(stack);
-        PlutanaFloatingButton.render(stack);
-        AbstractGui.fill(stack,panelX''')
-    screen = screen.replace('''    @Override public boolean isPauseScreen() { return false; }''',
-'''    @Override public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        if (PlutanaFloatingButton.screenClick(mouseX, mouseY, button, this.minecraft)) return true;
-        return super.mouseClicked(mouseX, mouseY, button);
-    }
-    @Override public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
-        if (PlutanaFloatingButton.screenDrag(mouseX, mouseY, button, dragX, dragY)) return true;
-        return super.mouseDragged(mouseX, mouseY, button, dragX, dragY);
-    }
-    @Override public boolean isPauseScreen() { return false; }''')
-    screen_path.write_text(screen, encoding="utf-8")
 
 # Replace the resource-reload overlay with a branded Plutana loading panel.
 # The progress value comes from Minecraft's real resource reload task.
@@ -439,7 +359,8 @@ if not loading_match:
 loading_stack = loading_match.group(1)
 _, _, loading_close = method_span(loading_source, loading_pattern, "ResourceLoadProgressGui.render()")
 if "PlutanaLoadingScreen.render(" not in loading_source:
-        loading_source = loading_source[:loading_close] + "\n        PlutanaLoadingScreen.render(" + loading_stack + ", this.progress);\n" + loading_source[loading_close:]
+    _, loading_open, loading_end = method_span(loading_source, loading_pattern, "ResourceLoadProgressGui.render()")
+    loading_source = loading_source[:loading_open + 1] + "\n        PlutanaLoadingScreen.render(" + loading_stack + ", this.progress);\n    " + loading_source[loading_end:]
 loading.write_text(loading_source, encoding="utf-8")
 
 (pkg / "PlutanaLoadingScreen.java").write_text(r'''package com.plutana.client;

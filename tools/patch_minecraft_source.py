@@ -432,14 +432,14 @@ if "PlutanaFloatingButton.render(stack)" not in screen:
 # The progress value comes from Minecraft's real resource reload task.
 loading = locate("ResourceLoadProgressGui")
 loading_source = add_import(loading.read_text(encoding="utf-8"), "com.plutana.client.PlutanaLoadingScreen")
-loading_pattern = r"(?:public|protected)\\s+void\\s+render\\s*\\(\\s*MatrixStack\\s+(\\w+)[^)]*\\)"
+loading_pattern = r"(?:public|protected)\s+void\s+render\s*\(\s*MatrixStack\s+(\w+)[^)]*\)"
 loading_match = re.search(loading_pattern, loading_source, re.S)
 if not loading_match:
     raise SystemExit("Could not locate ResourceLoadProgressGui MatrixStack render method")
 loading_stack = loading_match.group(1)
 _, _, loading_close = method_span(loading_source, loading_pattern, "ResourceLoadProgressGui.render()")
 if "PlutanaLoadingScreen.render(" not in loading_source:
-    loading_source = loading_source[:loading_close] + "\\n        PlutanaLoadingScreen.render(" + loading_stack + ", this.progress);\\n" + loading_source[loading_close:]
+        loading_source = loading_source[:loading_close] + "\n        PlutanaLoadingScreen.render(" + loading_stack + ", this.progress);\n" + loading_source[loading_close:]
 loading.write_text(loading_source, encoding="utf-8")
 
 (pkg / "PlutanaLoadingScreen.java").write_text(r'''package com.plutana.client;

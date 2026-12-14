@@ -413,5 +413,3 @@ public final class PlutanaLoadingScreen {
     }
 }
 ''', encoding="utf-8")
-, encoding="utf-8")
-

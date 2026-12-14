@@ -113,7 +113,8 @@ public final class PlutanaSettings {
     public static boolean showMemory = false;
     public static boolean crosshairDot = false;
     public static boolean hudBackground = true;
-    public static int accentColorIndex = 0;
+    public static int accentColorIndex = 1;
+    public static boolean entityEsp = false, espPlayers = true, espMobs = true;
     private static boolean loaded = false;
     private static final int[][] OUTLINE = {{80,190,255},{180,110,255},{255,190,70},{100,230,150},{255,255,255},{255,100,130}};
     private static final int[][] ACCENT = {{80,190,255},{180,110,255},{100,220,160},{255,170,80},{245,105,145}};
@@ -133,7 +134,10 @@ public final class PlutanaSettings {
             showMemory = Boolean.parseBoolean(p.getProperty("visuals.memory", "false"));
             crosshairDot = Boolean.parseBoolean(p.getProperty("visuals.crosshairDot", "false"));
             hudBackground = Boolean.parseBoolean(p.getProperty("visuals.hudBackground", "true"));
-            accentColorIndex = Integer.parseInt(p.getProperty("visuals.accentColor", "0"));
+            accentColorIndex = Integer.parseInt(p.getProperty("visuals.accentColor", "1"));
+            entityEsp = Boolean.parseBoolean(p.getProperty("entity.esp", "false"));
+            espPlayers = Boolean.parseBoolean(p.getProperty("entity.players", "true"));
+            espMobs = Boolean.parseBoolean(p.getProperty("entity.mobs", "true"));
         } catch (Exception ignored) {}
     }
     public static void save() {
@@ -146,10 +150,14 @@ public final class PlutanaSettings {
         p.setProperty("visuals.crosshairDot", Boolean.toString(crosshairDot));
         p.setProperty("visuals.hudBackground", Boolean.toString(hudBackground));
         p.setProperty("visuals.accentColor", Integer.toString(accentColorIndex));
+        p.setProperty("entity.esp", Boolean.toString(entityEsp));
+        p.setProperty("entity.players", Boolean.toString(espPlayers));
+        p.setProperty("entity.mobs", Boolean.toString(espMobs));
         Path path = Paths.get("config", "plutana-client.properties");
         try { Files.createDirectories(path.getParent()); try (OutputStream out = Files.newOutputStream(path)) { p.store(out, "Plutana Client settings"); } }
         catch (IOException ignored) {}
     }
+    public static void resetVisuals() { showFps=true; showMemory=false; hudBackground=true; crosshairDot=false; showCoordinates=true; entityEsp=false; espPlayers=true; espMobs=true; save(); }
     public static int[] outline() { return OUTLINE[Math.floorMod(outlineColorIndex, OUTLINE.length)]; }
     public static float outlineRed() { load(); return outline()[0] / 255.0F; }
     public static float outlineGreen() { load(); return outline()[1] / 255.0F; }
@@ -173,60 +181,33 @@ public final class PlutanaSettings {
 import com.mojang.blaze3d.matrix.MatrixStack;
 import net.minecraft.client.gui.AbstractGui;
 import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.widget.button.Button;
 import net.minecraft.util.text.StringTextComponent;
-
+import java.util.*;
 public final class PlutanaScreen extends Screen {
-    private final Screen parent;
-    private final boolean worldTab;
-    private int panelX, panelY, panelW, panelH;
-    public PlutanaScreen(Screen parent) { this(parent, false); }
-    private PlutanaScreen(Screen parent, boolean worldTab) {
-        super(new StringTextComponent("Plutana Client"));
-        this.parent = parent; this.worldTab = worldTab; PlutanaSettings.load();
-    }
-    @Override protected void init() {
-        panelW = Math.min(560, this.width - 20); panelH = Math.min(350, this.height - 20);
-        panelX = (this.width - panelW) / 2; panelY = (this.height - panelH) / 2;
-        this.addButton(new Button(panelX + 16, panelY + 55, 110, 20, new StringTextComponent("Visuals"),
-                b -> this.minecraft.displayGuiScreen(new PlutanaScreen(parent, false))));
-        this.addButton(new Button(panelX + 132, panelY + 55, 110, 20, new StringTextComponent("World"),
-                b -> this.minecraft.displayGuiScreen(new PlutanaScreen(parent, true))));
-        int x = panelX + 18, y = panelY + 96, w = panelW - 36;
-        if (!worldTab) {
-            addToggle(x,y,w,"FPS counter",() -> PlutanaSettings.showFps = !PlutanaSettings.showFps,PlutanaSettings.showFps);
-            addToggle(x,y+34,w,"Memory meter",() -> PlutanaSettings.showMemory = !PlutanaSettings.showMemory,PlutanaSettings.showMemory);
-            addToggle(x,y+68,w,"HUD background",() -> PlutanaSettings.hudBackground = !PlutanaSettings.hudBackground,PlutanaSettings.hudBackground);
-            addToggle(x,y+102,w,"Crosshair dot",() -> PlutanaSettings.crosshairDot = !PlutanaSettings.crosshairDot,PlutanaSettings.crosshairDot);
-            this.addButton(new Button(x,y+136,w,20,new StringTextComponent("Accent color: " + PlutanaSettings.accentName() + "  >"),
-                b -> { PlutanaSettings.accentColorIndex++; PlutanaSettings.save(); this.minecraft.displayGuiScreen(new PlutanaScreen(parent,false)); }));
-        } else {
-            addToggle(x,y,w,"Block highlight outline",() -> PlutanaSettings.blockOutlineEnabled = !PlutanaSettings.blockOutlineEnabled,PlutanaSettings.blockOutlineEnabled);
-            this.addButton(new Button(x,y+34,w,20,new StringTextComponent("Outline color: " + PlutanaSettings.outlineName() + "  >"),
-                b -> { PlutanaSettings.outlineColorIndex++; PlutanaSettings.save(); this.minecraft.displayGuiScreen(new PlutanaScreen(parent,true)); }));
-            addToggle(x,y+68,w,"Block coordinates in HUD",() -> PlutanaSettings.showCoordinates = !PlutanaSettings.showCoordinates,PlutanaSettings.showCoordinates);
-        }
-        this.addButton(new Button(panelX + panelW - 116,panelY + panelH - 32,100,20,new StringTextComponent("Done"),
-                b -> this.minecraft.displayGuiScreen(parent)));
-    }
-    private void addToggle(int x,int y,int width,String name,Runnable action,boolean enabled) {
-        this.addButton(new Button(x,y,width,20,new StringTextComponent(name + ": " + (enabled ? "ON" : "OFF")),
-            b -> { action.run(); PlutanaSettings.save(); this.minecraft.displayGuiScreen(new PlutanaScreen(parent,worldTab)); }));
-    }
-    @Override public void render(MatrixStack stack,int mouseX,int mouseY,float partialTicks) {
-        this.renderBackground(stack);
-        AbstractGui.fill(stack,panelX,panelY,panelX+panelW,panelY+panelH,0xF0141820);
-        AbstractGui.fill(stack,panelX,panelY,panelX+panelW,panelY+3,PlutanaSettings.accent());
-        AbstractGui.fill(stack,panelX+8,panelY+8,panelX+116,panelY+panelH-8,0xF0191F29);
-        this.font.drawStringWithShadow(stack,"PLUTANA",panelX+20,panelY+18,0xFFFFFFFF);
-        this.font.drawStringWithShadow(stack,"CLIENT SETTINGS",panelX+20,panelY+32,0xFF8795A8);
-        this.font.drawStringWithShadow(stack,"CUSTOMIZATION",panelX+138,panelY+18,0xFFFFFFFF);
-        this.font.drawStringWithShadow(stack,"Visual options only - no gameplay advantages",panelX+138,panelY+32,0xFF8795A8);
-        this.font.drawStringWithShadow(stack,worldTab ? "WORLD CUSTOMIZATION" : "HUD & DISPLAY",panelX+20,panelY+88,PlutanaSettings.accent());
-        this.font.drawStringWithShadow(stack,"Settings save automatically",panelX+20,panelY+panelH-22,0xFF7D8A9B);
-        super.render(stack,mouseX,mouseY,partialTicks);
-    }
-    @Override public boolean isPauseScreen() { return false; }
+ private final Screen parent; private int tab=0,scroll=0,max=0,x,y,w,h,top,bottom,offset; private boolean dragging=false;
+ private final List<Row> rows=new ArrayList<Row>(); private static final int PURPLE=0xFF9B59E8,WHITE=0xFFF0F2F7,MUTED=0xFF8993A5,CARD=0xFF171D27;
+ private static class Row {String n,d;int y;boolean toggle,on;Runnable run;Row(String n,String d,boolean t,boolean o,Runnable r){this.n=n;this.d=d;toggle=t;on=o;run=r;}}
+ public PlutanaScreen(Screen p){super(new StringTextComponent("Plutana"));parent=p;PlutanaSettings.load();}
+ @Override protected void init(){w=Math.min(690,width-24);h=Math.min(430,height-24);x=(width-w)/2;y=(height-h)/2;top=y+100;bottom=y+h-48;build();}
+ private void t(String n,String d,boolean v,Runnable r){rows.add(new Row(n,d,true,v,r));} private void a(String n,String d,Runnable r){rows.add(new Row(n,d,false,false,r));}
+ private void build(){rows.clear();if(tab==0){t("FPS counter","Live frame rate",PlutanaSettings.showFps,()->PlutanaSettings.showFps=!PlutanaSettings.showFps);t("Memory meter","JVM memory usage",PlutanaSettings.showMemory,()->PlutanaSettings.showMemory=!PlutanaSettings.showMemory);t("HUD background","Dark HUD backing",PlutanaSettings.hudBackground,()->PlutanaSettings.hudBackground=!PlutanaSettings.hudBackground);t("Crosshair dot","Center-screen dot",PlutanaSettings.crosshairDot,()->PlutanaSettings.crosshairDot=!PlutanaSettings.crosshairDot);t("Coordinates","Player XYZ",PlutanaSettings.showCoordinates,()->PlutanaSettings.showCoordinates=!PlutanaSettings.showCoordinates);a("Accent: "+PlutanaSettings.accentName(),"Cycle accent color",()->PlutanaSettings.accentColorIndex++);}
+ else if(tab==1){t("Block outline","Targeted block highlight",PlutanaSettings.blockOutlineEnabled,()->PlutanaSettings.blockOutlineEnabled=!PlutanaSettings.blockOutlineEnabled);a("Outline: "+PlutanaSettings.outlineName(),"Cycle outline color",()->PlutanaSettings.outlineColorIndex++);t("Entity ESP","Local glowing entity outlines",PlutanaSettings.entityEsp,()->PlutanaSettings.entityEsp=!PlutanaSettings.entityEsp);t("Players","Include other players",PlutanaSettings.espPlayers,()->PlutanaSettings.espPlayers=!PlutanaSettings.espPlayers);t("Mobs","Include living mobs",PlutanaSettings.espMobs,()->PlutanaSettings.espMobs=!PlutanaSettings.espMobs);}
+ else if(tab==2){t("FPS counter","Live frame rate",PlutanaSettings.showFps,()->PlutanaSettings.showFps=!PlutanaSettings.showFps);t("Memory meter","JVM memory usage",PlutanaSettings.showMemory,()->PlutanaSettings.showMemory=!PlutanaSettings.showMemory);t("Coordinates","Player XYZ",PlutanaSettings.showCoordinates,()->PlutanaSettings.showCoordinates=!PlutanaSettings.showCoordinates);t("Crosshair dot","Center-screen dot",PlutanaSettings.crosshairDot,()->PlutanaSettings.crosshairDot=!PlutanaSettings.crosshairDot);}
+ else{t("Entity ESP","Highlight nearby living entities",PlutanaSettings.entityEsp,()->PlutanaSettings.entityEsp=!PlutanaSettings.entityEsp);t("Players","Highlight player entities",PlutanaSettings.espPlayers,()->PlutanaSettings.espPlayers=!PlutanaSettings.espPlayers);t("Mobs","Highlight living mobs",PlutanaSettings.espMobs,()->PlutanaSettings.espMobs=!PlutanaSettings.espMobs);a("Reset visuals","Restore defaults",()->PlutanaSettings.resetVisuals());}
+ max=Math.max(0,rows.size()*54-(bottom-top));scroll=Math.max(0,Math.min(scroll,max));}
+ private void save(){PlutanaSettings.save();build();}
+ @Override public void render(MatrixStack m,int mx,int my,float pt){renderBackground(m);AbstractGui.fill(m,0,0,width,height,0x9905070C);AbstractGui.fill(m,x,y,x+w,y+h,0xF00B0E14);AbstractGui.fill(m,x,y,x+w,y+3,PURPLE);AbstractGui.fill(m,x+1,y+4,x+148,y+h-1,0xF0141923);
+ font.drawString(m,"PLUTANA",x+20,y+18,WHITE);font.drawString(m,"CLIENT",x+20,y+33,PURPLE);font.drawString(m,"CUSTOMIZATION",x+164,y+17,WHITE);font.drawString(m,"Visual controls / 1.16.5",x+164,y+32,MUTED);
+ String[] names={"VISUALS","WORLD","HUD","ENTITY"};for(int i=0;i<4;i++){int tx=x+156+i*116;AbstractGui.fill(m,tx,y+52,tx+108,y+79,tab==i?0xFF332347:0xFF191F2B);if(tab==i)AbstractGui.fill(m,tx,y+52,tx+3,y+79,PURPLE);font.drawString(m,names[i],tx+13,y+62,tab==i?WHITE:MUTED);}
+ AbstractGui.fill(m,x+156,y+88,x+w-18,y+89,0xFF303744);AbstractGui.fill(m,x+156,top,x+w-18,bottom,0xB010141C);int ry=top+7-scroll;
+ for(Row r:rows){r.y=ry;if(ry+46>=top&&ry<=bottom){AbstractGui.fill(m,x+162,ry,x+w-38,ry+46,mx>=x+162&&mx<=x+w-38&&my>=ry&&my<=ry+46?0xFF242B39:CARD);font.drawString(m,r.n,x+174,ry+10,WHITE);font.drawString(m,r.d,x+174,ry+25,MUTED);int sx=x+w-94;if(r.toggle){AbstractGui.fill(m,sx,ry+12,sx+42,ry+32,r.on?0xFF55317B:0xFF343B48);AbstractGui.fill(m,r.on?sx+23:sx+3,ry+15,r.on?sx+39:sx+19,ry+29,r.on?PURPLE:0xFF8791A1);font.drawString(m,r.on?"ON":"OFF",sx-28,ry+18,r.on?PURPLE:MUTED);}else{AbstractGui.fill(m,sx,ry+12,sx+42,ry+32,0xFF342348);font.drawString(m,">",sx+17,ry+18,PURPLE);}}ry+=54;}
+ int bx=x+w-28,tt=top+2,bb=bottom-2,th=bb-tt,thumb=max==0?th:Math.max(25,th*th/(th+max)),ty=tt+(max==0?0:(th-thumb)*scroll/max);AbstractGui.fill(m,bx,tt,bx+7,bb,0xFF252C38);AbstractGui.fill(m,bx-2,ty,bx+9,ty+thumb,PURPLE);font.drawString(m,"DRAG BAR OR SCROLL WHEEL  •  AUTO-SAVED",x+166,y+h-25,MUTED);super.render(m,mx,my,pt);}
+ @Override public boolean mouseClicked(double mx,double my,int b){if(b==0){for(int i=0;i<4;i++){int tx=x+156+i*116;if(mx>=tx&&mx<=tx+108&&my>=y+52&&my<=y+79){tab=i;scroll=0;build();return true;}}int bx=x+w-28,tt=top+2,bb=bottom-2,th=bb-tt,thumb=max==0?th:Math.max(25,th*th/(th+max)),ty=tt+(max==0?0:(th-thumb)*scroll/max);if(mx>=bx-5&&mx<=bx+12&&my>=tt&&my<=bb){dragging=true;offset=(int)my-ty;return true;}for(Row r:rows)if(my>=r.y&&my<=r.y+46&&mx>=x+162&&mx<=x+w-38){r.run.run();save();return true;}}return super.mouseClicked(mx,my,b);}
+ @Override public boolean mouseDragged(double mx,double my,int b,double dx,double dy){if(dragging&&b==0){int tt=top+2,bb=bottom-2,th=bb-tt,thumb=max==0?th:Math.max(25,th*th/(th+max)),travel=Math.max(1,th-thumb),pos=Math.max(0,Math.min(travel,(int)my-offset-tt));scroll=max*pos/travel;return true;}return super.mouseDragged(mx,my,b,dx,dy);}
+ @Override public boolean mouseReleased(double x,double y,int b){if(b==0)dragging=false;return super.mouseReleased(x,y,b);}
+ @Override public boolean mouseScrolled(double x,double y,double d){scroll=Math.max(0,Math.min(max,scroll-(int)Math.signum(d)*54));return true;}
+ @Override public boolean keyPressed(int k,int s,int m){if(k==256){minecraft.displayGuiScreen(parent);return true;}return super.keyPressed(k,s,m);}
+ @Override public boolean isPauseScreen(){return false;}
 }
 ''', encoding="utf-8")
 
@@ -235,9 +216,25 @@ import com.mojang.blaze3d.matrix.MatrixStack;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.AbstractGui;
 import net.minecraft.util.math.BlockPos;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.LivingEntity;
+import net.minecraft.entity.player.PlayerEntity;
+import java.util.Map;
+import java.util.WeakHashMap;
 
 public final class PlutanaHooks {
     private PlutanaHooks() {}
+    private static final Map<Entity, Boolean> ESP_ORIGINAL = new WeakHashMap<Entity, Boolean>();
+    private static void updateEsp(Minecraft mc) {
+        if (!PlutanaSettings.entityEsp) { for (Map.Entry<Entity, Boolean> e : ESP_ORIGINAL.entrySet()) { try { e.getKey().setGlowing(e.getValue()); } catch (Exception ignored) {} } ESP_ORIGINAL.clear(); return; }
+        for (Entity entity : mc.world.getAllEntities()) {
+            if (!(entity instanceof LivingEntity) || entity == mc.player) continue;
+            boolean allowed = entity instanceof PlayerEntity ? PlutanaSettings.espPlayers : PlutanaSettings.espMobs;
+            if (!allowed) { Boolean old=ESP_ORIGINAL.remove(entity); if(old!=null) entity.setGlowing(old); continue; }
+            if (!ESP_ORIGINAL.containsKey(entity)) ESP_ORIGINAL.put(entity,entity.isGlowing());
+            entity.setGlowing(true);
+        }
+    }
     private static String fpsText(Minecraft mc) {
         String[] fields = {"fpsString", "fpsDebugString", "debugFPSString", "debugFPS", "fps"};
         for (String name : fields) {
@@ -253,7 +250,9 @@ public final class PlutanaHooks {
     public static void render(MatrixStack stack) {
         PlutanaSettings.load();
         Minecraft mc = Minecraft.getInstance();
-        if (mc == null || mc.player == null || mc.world == null || mc.gameSettings.hideGUI) return;
+        if (mc == null || mc.player == null || mc.world == null) return;
+        updateEsp(mc);
+        if (mc.gameSettings.hideGUI) return;
         int x = 8, y = 8;
         int lines = (PlutanaSettings.showFps ? 1 : 0) + (PlutanaSettings.showMemory ? 1 : 0) + (PlutanaSettings.showCoordinates ? 1 : 0);
         if (lines > 0) {

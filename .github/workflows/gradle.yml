@@ -34,13 +34,13 @@ jobs:
         run: chmod +x ./gradlew
 
       - name: Compile Plutana Fabric client mod
-        run: ./gradlew --no-daemon --stacktrace clean build remapJar
+        run: ./gradlew --no-daemon --stacktrace clean build copyClientJar
 
       - name: Verify compiled mod JAR exists
         shell: bash
         run: |
-          test -s build/libs/plutana-client-1.0.0.jar
-          jar tf build/libs/plutana-client-1.0.0.jar | grep -q '^com/plutana/client/PlutanaClient.class$'
+          test -s build/client/PlutanaClient-1.16.5.jar
+          jar tf build/client/PlutanaClient-1.16.5.jar | grep -q '^com/plutana/client/PlutanaClient.class$'
           jar tf build/libs/plutana-client-1.0.0.jar | grep -q '^com/plutana/client/CustomizationScreen.class$'
           jar tf build/libs/plutana-client-1.0.0.jar | grep -q '^fabric.mod.json$'
 
@@ -54,7 +54,7 @@ jobs:
       - name: Build launcher version JSON and install ZIP
         run: |
           python tools/package_modified_client.py \
-            --mod-jar build/libs/plutana-client-1.0.0.jar \
+            --mod-jar build/client/PlutanaClient-1.16.5.jar \
             --vanilla-jar dist/vanilla-1.16.5.jar \
             --metadata dist/1.16.5-base.json \
             --output-dir dist \

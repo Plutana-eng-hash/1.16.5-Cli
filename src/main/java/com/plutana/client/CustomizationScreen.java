@@ -1,5 +1,6 @@
 package com.plutana.client;
 
+import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.text.LiteralText;
@@ -15,7 +16,8 @@ public final class CustomizationScreen extends Screen {
 
     @Override
     public void render(MatrixStack matrices, int mouseX, int mouseY, float delta) {
-        this.renderBackground(matrices);\n        FloatingToggle.render(matrices);
+        this.renderBackground(matrices);
+        FloatingToggle.render(matrices);
         panelW = Math.min(590, this.width - 20);
         panelH = Math.min(370, this.height - 20);
         panelX = (this.width - panelW) / 2;
@@ -29,7 +31,7 @@ public final class CustomizationScreen extends Screen {
         textRenderer.drawWithShadow(matrices, "PLUTANA", panelX + 17, panelY + 16, 0xFFFFFFFF);
         textRenderer.drawWithShadow(matrices, "CLIENT SETTINGS", panelX + 17, panelY + 29, 0xFF8795A8);
         textRenderer.drawWithShadow(matrices, "CUSTOMIZATION", panelX + 137, panelY + 17, 0xFFFFFFFF);
-        textRenderer.drawWithShadow(matrices, "Visual options only · no gameplay advantages", panelX + 137, panelY + 29, 0xFF8795A8);
+        textRenderer.drawWithShadow(matrices, "Visual options only - no gameplay advantages", panelX + 137, panelY + 29, 0xFF8795A8);
 
         drawTab(matrices, Tab.VISUALS, "Visuals", panelY + 66);
         drawTab(matrices, Tab.WORLD, "World", panelY + 101);
@@ -44,11 +46,11 @@ public final class CustomizationScreen extends Screen {
             row(matrices, x, right, panelY + 137, "Memory meter", "Show used and available Java memory", ClientSettings.showMemory ? "ON" : "OFF");
             row(matrices, x, right, panelY + 183, "HUD background", "Add a subtle backing behind status text", ClientSettings.hudBackground ? "ON" : "OFF");
             row(matrices, x, right, panelY + 229, "Crosshair dot", "Add a small center dot to the vanilla crosshair", ClientSettings.crosshairDot ? "ON" : "OFF");
-            row(matrices, x, right, panelY + 275, "Accent color", "Change the menu highlight color", accentName() + "  ›");
+            row(matrices, x, right, panelY + 275, "Accent color", "Change the menu highlight color", accentName() + "  >");
         } else {
             section(matrices, "WORLD CUSTOMIZATION", x, panelY + 63);
             row(matrices, x, right, panelY + 91, "Block highlight", "Custom outline for the block you're looking at", ClientSettings.blockOutlineEnabled ? "ON" : "OFF");
-            row(matrices, x, right, panelY + 137, "Outline color", "Choose the targeted block outline color", ClientSettings.outlineName() + "  ›");
+            row(matrices, x, right, panelY + 137, "Outline color", "Choose the targeted block outline color", ClientSettings.outlineName() + "  >");
             row(matrices, x, right, panelY + 183, "Block coordinates", "Show the targeted block position in the HUD", ClientSettings.showCoordinates ? "ON" : "OFF");
             textRenderer.drawWithShadow(matrices, "These options only change how the world is displayed.", x, panelY + 249, 0xFF8E9BAE);
             textRenderer.drawWithShadow(matrices, "They do not reveal hidden blocks or change game rules.", x, panelY + 262, 0xFF8E9BAE);
@@ -84,6 +86,7 @@ public final class CustomizationScreen extends Screen {
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         if (button != 0) return super.mouseClicked(mouseX, mouseY, button);
+        if (FloatingToggle.mouseClicked(mouseX, mouseY, button)) return true;
         if (mouseX >= panelX + 8 && mouseX <= panelX + 108) {
             if (mouseY >= panelY + 58 && mouseY <= panelY + 91) tab = Tab.VISUALS;
             if (mouseY >= panelY + 93 && mouseY <= panelY + 126) tab = Tab.WORLD;
@@ -105,6 +108,18 @@ public final class CustomizationScreen extends Screen {
         }
         ClientSettings.save();
         return true;
+    }
+
+    @Override
+    public boolean mouseDragged(double mouseX, double mouseY, int button, double deltaX, double deltaY) {
+        if (FloatingToggle.mouseDragged(mouseX, mouseY, button, MinecraftClient.getInstance())) return true;
+        return super.mouseDragged(mouseX, mouseY, button, deltaX, deltaY);
+    }
+
+    @Override
+    public boolean mouseReleased(double mouseX, double mouseY, int button) {
+        if (FloatingToggle.mouseReleased(button, MinecraftClient.getInstance())) return true;
+        return super.mouseReleased(mouseX, mouseY, button);
     }
 
     private String accentName() {

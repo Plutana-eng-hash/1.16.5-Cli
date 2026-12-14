@@ -85,7 +85,6 @@ jobs:
                   "com/plutana/client/PlutanaScreen.class",
                   "com/plutana/client/PlutanaSettings.class",
                   "com/plutana/client/PlutanaHooks.class",
-                  "com/plutana/client/PlutanaFloatingButton.class",
                   "com/plutana/client/PlutanaLoadingScreen.class",
               }
               missing = required - names

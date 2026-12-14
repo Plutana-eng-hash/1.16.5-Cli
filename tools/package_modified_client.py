@@ -80,7 +80,7 @@ def main() -> None:
 
     api_version = args.fabric_api_version
     api_url = (
-        "https://maven.fabricmc.net/net/fabricmc/fabric-api/"
+        "https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/"
         + api_version + "/fabric-api-" + api_version + ".jar"
     )
     api_bytes = fetch(api_url)

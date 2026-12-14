@@ -363,7 +363,7 @@ if "PlutanaLoadingScreen.render(" not in loading_source:
     # currentProgress is the smoothed value ResourceLoadProgressGui itself updates
     # from IAsyncReloader.getActualProgress() during its original render routine.
     # Inject after the vanilla routine so this frame's value is current.
-    loading_source = loading_source[:loading_end] + "\n        PlutanaLoadingScreen.render(" + loading_stack + ", this.currentProgress);\n    " + loading_source[loading_end:]
+    loading_source = loading_source[:loading_end] + "\n        PlutanaLoadingScreen.render(" + loading_stack + ", PlutanaLoadingScreen.progress(this));\n    " + loading_source[loading_end:]
 loading.write_text(loading_source, encoding="utf-8")
 
 (pkg / "PlutanaLoadingScreen.java").write_text(r'''package com.plutana.client;
@@ -376,6 +376,27 @@ import net.minecraft.client.gui.AbstractGui;
 public final class PlutanaLoadingScreen {
     private static final int PURPLE = 0xFF9B59E8;
     private PlutanaLoadingScreen() {}
+
+    /** Resolve the reload task without depending on MCP field names. */
+    public static float progress(Object screen) {
+        if (screen == null) return 0.0F;
+        for (Class<?> type = screen.getClass(); type != null; type = type.getSuperclass()) {
+            for (java.lang.reflect.Field field : type.getDeclaredFields()) {
+                try {
+                    field.setAccessible(true);
+                    Object value = field.get(screen);
+                    if (value == null) continue;
+                    for (java.lang.reflect.Method method : value.getClass().getMethods()) {
+                        if ("getActualProgress".equals(method.getName()) && method.getParameterTypes().length == 0) {
+                            Object result = method.invoke(value);
+                            if (result instanceof Number) return Math.max(0.0F, Math.min(1.0F, ((Number) result).floatValue()));
+                        }
+                    }
+                } catch (Throwable ignored) {}
+            }
+        }
+        return 0.0F;
+    }
 
     public static void render(MatrixStack matrices, float progress) {
         Minecraft mc = Minecraft.getInstance();

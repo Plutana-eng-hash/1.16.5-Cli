@@ -15,7 +15,7 @@ public final class CustomizationScreen extends Screen {
 
     @Override
     public void render(MatrixStack matrices, int mouseX, int mouseY, float delta) {
-        this.renderBackground(matrices);
+        this.renderBackground(matrices);\n        FloatingToggle.render(matrices);
         panelW = Math.min(590, this.width - 20);
         panelH = Math.min(370, this.height - 20);
         panelX = (this.width - panelW) / 2;

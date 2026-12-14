@@ -360,7 +360,7 @@ loading_stack = loading_match.group(1)
 _, _, loading_close = method_span(loading_source, loading_pattern, "ResourceLoadProgressGui.render()")
 if "PlutanaLoadingScreen.render(" not in loading_source:
     _, loading_open, loading_end = method_span(loading_source, loading_pattern, "ResourceLoadProgressGui.render()")
-    loading_source = loading_source[:loading_open + 1] + "\n        PlutanaLoadingScreen.render(" + loading_stack + ", this.progress);\n    " + loading_source[loading_end:]
+    loading_source = loading_source[:loading_open + 1] + "\n        PlutanaLoadingScreen.render(" + loading_stack + ", this.reload.getActualProgress());\n    " + loading_source[loading_end:]
 loading.write_text(loading_source, encoding="utf-8")
 
 (pkg / "PlutanaLoadingScreen.java").write_text(r'''package com.plutana.client;

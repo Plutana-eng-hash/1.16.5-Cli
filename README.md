@@ -1,19 +1,35 @@
 # Plutana Client 1.16.5
 
-Plutana is a modified Minecraft Java 1.16.5 client. Its custom settings screen, HUD options, and block-outline controls are compiled into the Minecraft client source build. This is not a Fabric mod package.
+Plutana is a client-side Fabric customization client for Minecraft Java 1.16.5. It includes a compact Visuals/World settings panel, a draggable purple in-game menu toggle, HUD options, and configurable block-outline colors. It does not add cheats.
 
 ## Build
 
-The GitHub Actions workflow uses the 1.16.5 MCP-Reborn source-generation pipeline to generate Minecraft source, applies the Plutana source patches, compiles the modified client, and packages a launcher-ready JAR plus version JSON.
+Run the **Build Plutana Client 1.16.5** GitHub Actions workflow (or push to `main`). It:
 
-The workflow verifies that the custom settings classes are inside the final JAR and publishes the JAR, JSON, and ZIP as workflow artifacts and release assets.
+1. Compiles the Plutana Fabric mod with the repository's Gradle wrapper.
+2. Downloads and SHA-1 verifies Mojang's official Minecraft 1.16.5 client JAR and version metadata.
+3. Downloads the matching Fabric Loader launcher profile and Fabric API dependency.
+4. Packages a launcher-ready ZIP and verifies that its JARs, JSON, mod classes, and ZIP entries are present and readable.
 
-## In-game settings
-
-Open the pause menu and select **Plutana Client**. The **Visuals** tab controls the FPS counter, memory meter, HUD background, crosshair dot, and accent color. The **World** tab controls the target block outline, its color, and block coordinates in the HUD. Settings are saved to \`config/plutana-client.properties\`.
-
-These are visual customizations only; they do not add cheats or gameplay advantages.
+The build artifact is `PlutanaClient-1.16.5.zip`.
 
 ## Installation
 
-Place \`PlutanaClient-1.16.5.jar\` and \`PlutanaClient-1.16.5.json\` in a folder named \`PlutanaClient-1.16.5\` under the Minecraft \`versions\` directory. Select the matching version in the launcher.
+Extract the ZIP into the Minecraft `.minecraft` directory (or the equivalent game directory in PojavLauncher). Keep the folder structure:
+
+- `versions/PlutanaClient-1.16.5/PlutanaClient-1.16.5.jar`
+- `versions/PlutanaClient-1.16.5/PlutanaClient-1.16.5.json`
+- `mods/PlutanaClient-1.16.5.jar`
+- `mods/fabric-api-0.42.0+1.16.jar`
+
+Select **PlutanaClient-1.16.5** in the launcher. The version JAR is Mojang's official 1.16.5 game JAR; the Plutana customizations are compiled into the Plutana mod JAR in the ZIP's `mods` folder. This is the supported Fabric installation layout—renaming a mod JAR to the Minecraft client JAR would not make a working standalone client.
+
+## In-game controls
+
+- Open **Plutana Client** from the pause menu or press **Right Shift**.
+- Use **Visuals** for FPS, memory, HUD background, crosshair dot, and accent color.
+- Use **World** for block outline visibility/color and block coordinates.
+- Drag the small purple on-screen button to reposition it. Tap it to open the settings; tap it again in the settings screen to close.
+- Settings are saved to `config/plutana-client.properties`.
+
+These settings are visual customizations only; they do not change game rules or provide gameplay cheats.

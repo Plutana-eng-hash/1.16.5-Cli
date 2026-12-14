@@ -88,7 +88,7 @@ def main() -> None:
         raise SystemExit("Fabric profile does not inherit Minecraft 1.16.5.")
     if not profile.get("mainClass") or not profile.get("libraries"):
         raise SystemExit("Fabric launcher profile is missing its main class or libraries.")
-    profile["id"] = "PlutanaClient-1.16.5"
+    profile["id"] = "PlutanaClient-1.16.5"\n    profile["jar"] = "1.16.5"
     profile["type"] = "release"
     profile["time"] = base.get("time", profile.get("time"))
     profile["releaseTime"] = base.get("releaseTime", profile.get("releaseTime"))
@@ -159,7 +159,7 @@ def main() -> None:
             raise SystemExit("ZIP is missing required files: " + ", ".join(absent))
 
     print("Verified Minecraft client JAR:", client_out, client_out.stat().st_size, "bytes")
-    print("Verified Fabric version JSON:", json_out)
+    print("Verified vanilla version JSON:", vanilla_json_out)\n    print("Verified Fabric version JSON:", json_out)
     print("Verified Plutana mod:", mod_out, mod_out.stat().st_size, "bytes")
     print("Verified Fabric API:", api_out, api_out.stat().st_size, "bytes")
     print("Created install-ready ZIP:", zip_out, zip_out.stat().st_size, "bytes")

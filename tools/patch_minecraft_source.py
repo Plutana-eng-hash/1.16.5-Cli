@@ -329,6 +329,7 @@ renderer.write_text(r, encoding="utf-8")
 # Add the Numpad 0 shortcut to Minecraft keyboard input. No floating toggle is created.
 keyboard = locate("KeyboardListener")
 k = add_import(keyboard.read_text(encoding="utf-8"), "com.plutana.client.PlutanaScreen")
+k = add_import(k, "net.minecraft.client.Minecraft")
 k = add_import(k, "org.lwjgl.glfw.GLFW")
 key_pattern = r"(?:public|protected)\s+void\s+onKeyEvent\s*\(\s*long\s+\w+\s*,\s*int\s+(\w+)\s*,\s*int\s+\w+\s*,\s*int\s+(\w+)[^)]*\)"
 key_match = re.search(key_pattern, k, re.S)
@@ -337,7 +338,7 @@ key_name, action_name = key_match.group(1), key_match.group(2)
 _, key_open, key_close = method_span(k, key_pattern, "KeyboardListener.onKeyEvent")
 key_body = k[key_open + 1:key_close]
 if "GLFW_KEY_KP_0" not in key_body:
-    key_body = "\n        if (" + action_name + " == GLFW.GLFW_PRESS && " + key_name + " == GLFW.GLFW_KEY_KP_0 && this.minecraft.currentScreen == null) {\n            this.minecraft.displayGuiScreen(new PlutanaScreen(null));\n        }\n" + key_body
+    key_body = "\n        if (" + action_name + " == GLFW.GLFW_PRESS && " + key_name + " == GLFW.GLFW_KEY_KP_0 && Minecraft.getInstance().currentScreen == null) {\n            Minecraft.getInstance().displayGuiScreen(new PlutanaScreen(null));\n        }\n" + key_body
     k = k[:key_open + 1] + key_body + k[key_close:]
 keyboard.write_text(k, encoding="utf-8")
 print("Patched standalone client: improved loading overlay, Numpad 0 opens settings, no floating purple button.")

@@ -1,44 +1,66 @@
 @echo off
 setlocal
 cd /d "%~dp0"
-title Plutana Client 1.16.5 Builder
+set "ROOT=%CD%"
+set "MCP_DIR=%ROOT%\build\MCP-Reborn"
+set "OUT=%ROOT%\dist"
+title Plutana Standalone Minecraft 1.16.5 Builder
 echo.
-echo  ===========================================
-echo       PLUTANA CLIENT 1.16.5 - BUILD
-echo  ===========================================
+echo  ================================================
+echo       PLUTANA - STANDALONE MINECRAFT 1.16.5
+echo  ================================================
 echo.
-where java >nul 2>nul
-if errorlevel 1 (
-  echo [ERROR] Java is not installed or not on PATH.
-  echo Install a Java 8 JDK, then reopen this window.
-  pause
-  exit /b 1
-)
-where python >nul 2>nul
-if errorlevel 1 (
-  echo [ERROR] Python 3 is not installed or not on PATH.
-  echo Install Python 3 and select "Add Python to PATH".
-  pause
-  exit /b 1
-)
-echo [1/3] Compiling Plutana client mod...
-call gradlew.bat --no-daemon --stacktrace clean build copyClientJar
+where java >nul 2>nul || goto nojava
+where python >nul 2>nul || goto nopython
+where git >nul 2>nul || goto nogit
+if exist "%MCP_DIR%" rmdir /s /q "%MCP_DIR%"
+if exist "%OUT%" rmdir /s /q "%OUT%"
+mkdir "%OUT%"
+echo [1/5] Downloading the 1.16.5 source build environment...
+git clone --depth 1 --branch 1.16 https://github.com/Hexeption/MCP-Reborn.git "%MCP_DIR%"
 if errorlevel 1 goto failed
 echo.
-echo [2/3] Downloading and verifying Minecraft 1.16.5...
-if not exist dist mkdir dist
-python tools\build_client.py --output dist\vanilla-1.16.5.jar --metadata-output dist\1.16.5-base.json
+echo [2/5] Decompiling Minecraft 1.16.5...
+cd /d "%MCP_DIR%"
+call gradlew.bat --no-daemon --stacktrace setup
+if errorlevel 1 goto failed
+if not exist "src\main\java\net\minecraft\client\Minecraft.java" goto failed
+echo.
+echo [3/5] Applying Plutana changes to the actual Minecraft source...
+cd /d "%ROOT%"
+python tools\patch_minecraft_source.py "%MCP_DIR%\src\main\java"
 if errorlevel 1 goto failed
 echo.
-echo [3/3] Creating version JSON and install ZIP...
-python tools\package_modified_client.py --mod-jar build\client\PlutanaClient-1.16.5.jar --vanilla-jar dist\vanilla-1.16.5.jar --metadata dist\1.16.5-base.json --output-dir dist --fabric-loader-version 0.14.25 --fabric-api-version "0.42.0+1.16"
+echo [4/5] Rebuilding the standalone Minecraft client...
+cd /d "%MCP_DIR%"
+call gradlew.bat --no-daemon --stacktrace clean build installClient -PversionName=Plutana-1.16.5 -PmcDir="%OUT%\game"
+if errorlevel 1 goto failed
+if not exist "%OUT%\game\versions\Plutana-1.16.5\Plutana-1.16.5.jar" goto failed
+if not exist "%OUT%\game\versions\Plutana-1.16.5\Plutana-1.16.5.json" goto failed
+echo.
+echo [5/5] Copying only the client JAR and JSON...
+copy /y "%OUT%\game\versions\Plutana-1.16.5\Plutana-1.16.5.jar" "%OUT%\Plutana-1.16.5.jar" >nul
+copy /y "%OUT%\game\versions\Plutana-1.16.5\Plutana-1.16.5.json" "%OUT%\Plutana-1.16.5.json" >nul
+powershell -NoProfile -ExecutionPolicy Bypass -Command "Compress-Archive -Force -LiteralPath '%OUT%\Plutana-1.16.5.jar','%OUT%\Plutana-1.16.5.json' -DestinationPath '%OUT%\Plutana-1.16.5.zip'"
 if errorlevel 1 goto failed
 echo.
-echo [SUCCESS] Build finished.
-echo Output: dist\PlutanaClient-1.16.5.zip
-explorer dist
+echo [SUCCESS] Standalone client built.
+echo Files: dist\Plutana-1.16.5.jar
+echo        dist\Plutana-1.16.5.json
+echo ZIP:   dist\Plutana-1.16.5.zip
+explorer "%OUT%"
 pause
 exit /b 0
+
+:nojava
+echo [ERROR] Install a Java 8 JDK and add java to PATH.
+goto failed
+:nopython
+echo [ERROR] Install Python 3 and add python to PATH.
+goto failed
+:nogit
+echo [ERROR] Install Git for Windows and add git to PATH.
+goto failed
 :failed
 echo.
 echo [FAILED] Build stopped. Read the error above.

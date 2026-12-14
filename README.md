@@ -1,35 +1,35 @@
 # Plutana Client 1.16.5
 
-Plutana is a client-side Fabric customization client for Minecraft Java 1.16.5. It includes a compact Visuals/World settings panel, a draggable purple in-game menu toggle, HUD options, and configurable block-outline colors. It does not add cheats.
+Plutana is a client-side Fabric customization mod for Minecraft Java 1.16.5. It includes a Visuals/World settings panel, a draggable purple in-game menu toggle, HUD options, and configurable block-outline colors. It does not add cheats.
 
-## Build
+## Build on Windows
 
-Run the **Build Plutana Client 1.16.5** GitHub Actions workflow (or push to `main`). It:
+Install a Java 8 JDK and Python 3, then double-click **build-client.bat**. It compiles the Plutana mod, downloads and verifies Mojang's official Minecraft 1.16.5 client files, creates the Fabric launcher profile JSON, and packages everything into:
 
-1. Compiles the Plutana Fabric mod with the repository's Gradle wrapper.
-2. Downloads and SHA-1 verifies Mojang's official Minecraft 1.16.5 client JAR and version metadata.
-3. Downloads the matching Fabric Loader launcher profile and Fabric API dependency.
-4. Packages a launcher-ready ZIP and verifies that its JARs, JSON, mod classes, and ZIP entries are present and readable.
+\`dist/PlutanaClient-1.16.5.zip\`
 
-The build artifact is `PlutanaClient-1.16.5.zip`.
+## GitHub Actions build
 
-## Installation
+Push to \`main\` or run the **Build Plutana Client 1.16.5** workflow manually. A successful run uploads the same ZIP as a workflow artifact and attaches it to the latest Plutana 1.16.5 release.
 
-Extract the ZIP into the Minecraft `.minecraft` directory (or the equivalent game directory in PojavLauncher). Keep the folder structure:
+## Install
 
-- `versions/PlutanaClient-1.16.5/PlutanaClient-1.16.5.jar`
-- `versions/PlutanaClient-1.16.5/PlutanaClient-1.16.5.json`
-- `mods/PlutanaClient-1.16.5.jar`
-- `mods/fabric-api-0.42.0+1.16.jar`
+Extract the ZIP into your Minecraft game directory (or the equivalent game directory in PojavLauncher). It contains:
 
-Select **PlutanaClient-1.16.5** in the launcher. The version JAR is Mojang's official 1.16.5 game JAR; the Plutana customizations are compiled into the Plutana mod JAR in the ZIP's `mods` folder. This is the supported Fabric installation layout—renaming a mod JAR to the Minecraft client JAR would not make a working standalone client.
+- \`versions/1.16.5/1.16.5.jar\` — Mojang's verified Minecraft 1.16.5 client JAR.
+- \`versions/1.16.5/1.16.5.json\` — Mojang's matching version metadata.
+- \`versions/PlutanaClient-1.16.5/PlutanaClient-1.16.5.json\` — Fabric launcher profile inheriting the vanilla 1.16.5 version.
+- \`mods/PlutanaClient-1.16.5.jar\` — compiled Plutana customization mod.
+- \`mods/fabric-api-0.42.0+1.16.jar\` — required Fabric API dependency.
+
+Select **PlutanaClient-1.16.5** in a launcher that supports Fabric version profiles. The customizations are a Fabric mod, so the vanilla game JAR remains the official Mojang JAR; the Plutana code is compiled into the mod JAR in \`mods/\`. This is the valid Fabric client layout, not a mod JAR renamed to impersonate the game.
 
 ## In-game controls
 
-- Open **Plutana Client** from the pause menu or press **Right Shift**.
-- Use **Visuals** for FPS, memory, HUD background, crosshair dot, and accent color.
-- Use **World** for block outline visibility/color and block coordinates.
-- Drag the small purple on-screen button to reposition it. Tap it to open the settings; tap it again in the settings screen to close.
-- Settings are saved to `config/plutana-client.properties`.
+- Open Plutana from the pause menu or press **Right Shift**.
+- **Visuals** controls FPS, memory, HUD background, crosshair dot, and accent color.
+- **World** controls the targeted block outline visibility/color and block coordinates.
+- Drag the purple on-screen toggle to reposition it; tap it to open the settings and tap again to close.
+- Settings are saved to \`config/plutana-client.properties\`.
 
-These settings are visual customizations only; they do not change game rules or provide gameplay cheats.
+The package does not bundle Java. Use a Java runtime supported by your launcher for Minecraft 1.16.5.

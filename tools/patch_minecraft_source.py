@@ -296,6 +296,11 @@ public final class PlutanaHooks {
         try {
             mc.getTextureManager().bindTexture(mc.player.getLocationSkin());
             AbstractGui.blit(stack, left + 10, top + 8, 8, 8, 24, 24, 64, 64);
+            // Mask the four corners so the skin face reads as a circular avatar.
+            AbstractGui.fill(stack, left + 10, top + 8, left + 16, top + 14, 0xFF30213F);
+            AbstractGui.fill(stack, left + 28, top + 8, left + 34, top + 14, 0xFF30213F);
+            AbstractGui.fill(stack, left + 10, top + 26, left + 16, top + 32, 0xFF30213F);
+            AbstractGui.fill(stack, left + 28, top + 26, left + 34, top + 32, 0xFF30213F);
         } catch (Throwable ignored) {
             AbstractGui.fill(stack, left + 10, top + 8, left + 34, top + 32, 0xFF6E4A91);
             mc.fontRenderer.drawStringWithShadow(stack, username.substring(0, 1).toUpperCase(java.util.Locale.ROOT), left + 18, top + 16, 0xFFFFFFFF);

@@ -427,3 +427,64 @@ if "PlutanaFloatingButton.render(stack)" not in screen:
     }
     @Override public boolean isPauseScreen() { return false; }''')
     screen_path.write_text(screen, encoding="utf-8")
+
+# Replace the resource-reload overlay with a branded Plutana loading panel.
+# The progress value comes from Minecraft's real resource reload task.
+loading = locate("ResourceLoadProgressGui")
+loading_source = add_import(loading.read_text(encoding="utf-8"), "com.plutana.client.PlutanaLoadingScreen")
+loading_pattern = r"(?:public|protected)\\s+void\\s+render\\s*\\(\\s*MatrixStack\\s+(\\w+)[^)]*\\)"
+loading_match = re.search(loading_pattern, loading_source, re.S)
+if not loading_match:
+    raise SystemExit("Could not locate ResourceLoadProgressGui MatrixStack render method")
+loading_stack = loading_match.group(1)
+_, _, loading_close = method_span(loading_source, loading_pattern, "ResourceLoadProgressGui.render()")
+if "PlutanaLoadingScreen.render(" not in loading_source:
+    loading_source = loading_source[:loading_close] + "\\n        PlutanaLoadingScreen.render(" + loading_stack + ", this.currentProgress);\\n" + loading_source[loading_close:]
+loading.write_text(loading_source, encoding="utf-8")
+
+(pkg / "PlutanaLoadingScreen.java").write_text(r'''package com.plutana.client;
+
+import com.mojang.blaze3d.matrix.MatrixStack;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.AbstractGui;
+
+/** Branded resource-loading overlay using Minecraft's real reload progress. */
+public final class PlutanaLoadingScreen {
+    private static final int PURPLE = 0xFF9B59E8;
+    private PlutanaLoadingScreen() {}
+
+    public static void render(MatrixStack matrices, float progress) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc == null || mc.getMainWindow() == null) return;
+
+        int width = mc.getMainWindow().getScaledWidth();
+        int height = mc.getMainWindow().getScaledHeight();
+        int panelWidth = Math.min(360, Math.max(220, width - 24));
+        int panelHeight = 104;
+        int left = (width - panelWidth) / 2;
+        int top = (height - panelHeight) / 2;
+        int percent = Math.max(0, Math.min(100, Math.round(progress * 100.0F)));
+
+        // Keep the familiar Minecraft loading backdrop, with a restrained dark veil.
+        AbstractGui.fill(matrices, 0, 0, width, height, 0x6606090F);
+        AbstractGui.fill(matrices, left, top, left + panelWidth, top + panelHeight, 0xF0141821);
+        AbstractGui.fill(matrices, left, top, left + panelWidth, top + 3, PURPLE);
+        AbstractGui.fill(matrices, left + 18, top + 21, left + 22, top + 47, PURPLE);
+
+        mc.fontRenderer.drawStringWithShadow(matrices, "PLUTANA", left + 32, top + 20, 0xFFFFFFFF);
+        mc.fontRenderer.drawStringWithShadow(matrices, "MINECRAFT 1.16.5  /  CLIENT", left + 32, top + 34, 0xFFB7A0D2);
+        mc.fontRenderer.drawStringWithShadow(matrices, "Loading game resources...", left + 18, top + 62, 0xFFE0E5ED);
+
+        int barLeft = left + 18;
+        int barRight = left + panelWidth - 18;
+        int barTop = top + 80;
+        AbstractGui.fill(matrices, barLeft, barTop, barRight, barTop + 6, 0xFF303744);
+        int filled = (barRight - barLeft) * percent / 100;
+        if (filled > 0) AbstractGui.fill(matrices, barLeft, barTop, barLeft + filled, barTop + 6, PURPLE);
+        String value = percent + "%";
+        mc.fontRenderer.drawStringWithShadow(matrices, value,
+                barRight - mc.fontRenderer.getStringWidth(value), top + 89, 0xFFB7A0D2);
+    }
+}
+''', encoding="utf-8")
+

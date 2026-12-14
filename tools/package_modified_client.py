@@ -56,7 +56,7 @@ def main() -> None:
             "fabric.mod.json",
             "com/plutana/client/PlutanaClient.class",
             "com/plutana/client/ClientSettings.class",
-            "com/plutana/client/CustomizationScreen.class",
+            "com/plutana/client/CustomizationScreen.class",\n            "com/plutana/client/FloatingToggle.class",
         }
         missing = sorted(required - names)
         if missing:

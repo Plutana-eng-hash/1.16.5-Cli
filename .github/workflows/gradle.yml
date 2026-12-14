@@ -49,7 +49,6 @@ jobs:
         run: |
           python ../tools/patch_minecraft_source.py src/main/java
           test -f src/main/java/com/plutana/client/PlutanaScreen.java
-          test -f src/main/java/com/plutana/client/PlutanaFloatingButton.java
           test -f src/main/java/com/plutana/client/PlutanaLoadingScreen.java
 
       - name: Compile and install the modified standalone client

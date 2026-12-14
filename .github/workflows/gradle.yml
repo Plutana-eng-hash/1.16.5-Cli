@@ -36,13 +36,15 @@ jobs:
       - name: Compile Plutana Fabric client mod
         run: ./gradlew --no-daemon --stacktrace clean build copyClientJar
 
-      - name: Verify compiled mod JAR exists
+      - name: Verify compiled Plutana mod JAR
         shell: bash
         run: |
           test -s build/client/PlutanaClient-1.16.5.jar
           jar tf build/client/PlutanaClient-1.16.5.jar | grep -q '^com/plutana/client/PlutanaClient.class$'
-          jar tf build/libs/plutana-client-1.0.0.jar | grep -q '^com/plutana/client/CustomizationScreen.class$'
-          jar tf build/libs/plutana-client-1.0.0.jar | grep -q '^fabric.mod.json$'
+          jar tf build/client/PlutanaClient-1.16.5.jar | grep -q '^com/plutana/client/ClientSettings.class$'
+          jar tf build/client/PlutanaClient-1.16.5.jar | grep -q '^com/plutana/client/CustomizationScreen.class$'
+          jar tf build/client/PlutanaClient-1.16.5.jar | grep -q '^com/plutana/client/FloatingToggle.class$'
+          jar tf build/client/PlutanaClient-1.16.5.jar | grep -q '^fabric.mod.json$'
 
       - name: Download and verify official Minecraft 1.16.5 client
         run: |
@@ -51,7 +53,7 @@ jobs:
             --output dist/vanilla-1.16.5.jar \
             --metadata-output dist/1.16.5-base.json
 
-      - name: Build launcher version JSON and install ZIP
+      - name: Build Fabric version JSON and install ZIP
         run: |
           python tools/package_modified_client.py \
             --mod-jar build/client/PlutanaClient-1.16.5.jar \
@@ -77,9 +79,9 @@ jobs:
           name: Plutana Client 1.16.5
           body: |
             Install-ready Minecraft Java 1.16.5 Fabric client package.
-            The ZIP contains the matching version JAR and Fabric launcher JSON,
-            plus the compiled Plutana customization mod and its Fabric API dependency.
-            Extract the ZIP contents into .minecraft and select PlutanaClient-1.16.5.
+            The ZIP includes the official Minecraft 1.16.5 client JAR and JSON,
+            the Fabric profile JSON, Plutana Client mod, and Fabric API dependency.
+            Extract the ZIP into the game directory and select PlutanaClient-1.16.5.
           files: dist/PlutanaClient-1.16.5.zip
           overwrite_files: true
           make_latest: true

@@ -374,7 +374,7 @@ import com.mojang.blaze3d.matrix.MatrixStack;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.AbstractGui;
 
-/** Plutana resource loading overlay. Text is delayed until the resource/font reload is ready. */
+/** Plutana overlay rendered inside Minecraft 1.16.5 native resource reload. */
 public final class PlutanaLoadingScreen {
     private static final int PURPLE = 0xFF9B59E8;
     private PlutanaLoadingScreen() {}
@@ -436,16 +436,24 @@ public final class PlutanaLoadingScreen {
         int filled = (barRight - barLeft) * percent / 100;
         if (filled > 0) AbstractGui.fill(matrices, barLeft, barTop, barLeft + filled, barTop + 7, PURPLE);
 
-        // Font atlases are part of the resource reload. Until they are ready, show
-        // only graphics: this avoids rendering tofu/empty-glyph boxes during startup.
-        if (progress < 0.985F || mc.fontRenderer == null) return;
-
-        mc.fontRenderer.drawStringWithShadow(matrices, "PLUTANA", left + 34, top + 22, 0xFFFFFFFF);
-        mc.fontRenderer.drawStringWithShadow(matrices, "MINECRAFT 1.16.5  /  CLIENT", left + 34, top + 38, 0xFFB7A0D2);
-        mc.fontRenderer.drawStringWithShadow(matrices, "Loading game resources...", left + 20, top + 59, 0xFFE0E5ED);
-        String value = percent + "%";
-        mc.fontRenderer.drawStringWithShadow(matrices, value,
-                barRight - mc.fontRenderer.getStringWidth(value), top + 91, 0xFFB7A0D2);
+        // Draw the client title and loading status from the very first frame.
+        // This overlay is called by Minecraft's own ResourceLoadProgressGui, so
+        // textures, sounds, fonts and other assets continue loading in the same
+        // vanilla reload task; the overlay never starts a second loader or waits.
+        // If the font atlas is being replaced on this exact frame, skip only that
+        // frame's text and retry next frame while the opaque background stays up.
+        if (mc.fontRenderer != null) {
+            try {
+                mc.fontRenderer.drawStringWithShadow(matrices, "PLUTANA", left + 34, top + 22, 0xFFFFFFFF);
+                mc.fontRenderer.drawStringWithShadow(matrices, "MINECRAFT 1.16.5  /  CLIENT", left + 34, top + 38, 0xFFB7A0D2);
+                mc.fontRenderer.drawStringWithShadow(matrices, "Loading Minecraft resources...", left + 20, top + 59, 0xFFE0E5ED);
+                String value = percent + "%";
+                mc.fontRenderer.drawStringWithShadow(matrices, value,
+                        barRight - mc.fontRenderer.getStringWidth(value), top + 91, 0xFFB7A0D2);
+            } catch (Throwable ignored) {
+                // Font resources are mid-reload; retry on the next render tick.
+            }
+        }
     }
 }
 ''', encoding="utf-8")

@@ -439,7 +439,7 @@ if not loading_match:
 loading_stack = loading_match.group(1)
 _, _, loading_close = method_span(loading_source, loading_pattern, "ResourceLoadProgressGui.render()")
 if "PlutanaLoadingScreen.render(" not in loading_source:
-    loading_source = loading_source[:loading_close] + "\\n        PlutanaLoadingScreen.render(" + loading_stack + ", this.currentProgress);\\n" + loading_source[loading_close:]
+    loading_source = loading_source[:loading_close] + "\\n        PlutanaLoadingScreen.render(" + loading_stack + ", this.progress);\\n" + loading_source[loading_close:]
 loading.write_text(loading_source, encoding="utf-8")
 
 (pkg / "PlutanaLoadingScreen.java").write_text(r'''package com.plutana.client;

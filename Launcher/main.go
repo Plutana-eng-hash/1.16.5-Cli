@@ -108,10 +108,16 @@ func launch(v Version,jar,dir string)error{
 	mc:=filepath.Join(dir,".minecraft");if custom:=os.Getenv("PLUTANA_GAME_DIR");custom!=""{mc=custom};os.MkdirAll(mc,0755);fmt.Println("\nPreparing Minecraft libraries and assets...");fmt.Println("  Live per-file progress is displayed; verified files are reused on later launches.")
 	fmt.Println("\n[1/2] Checking Minecraft assets");if e:=ensureAssets(v,mc);e!=nil{return fmt.Errorf("assets setup: %w",e)}
 	cp,natives,e:=setupLibraries(v,mc,jar);if e!=nil{return e}
-	portableBin:=filepath.Join(dir,"portable-java","jdk8u514-b01-jre","bin")
-	// java.exe keeps JVM startup errors visible; javaw.exe hides them.
-	java:=filepath.Join(portableBin,"java.exe")
-	if custom:=os.Getenv("PLUTANA_JAVA_PATH");custom!=""{java=custom}else if os.Getenv("PLUTANA_USE_PORTABLE")=="0"{java="java.exe"}else if _,e:=os.Stat(java);e!=nil { java="java.exe" }
+	// Accept a runtime extracted directly into portable-java or in a child folder.
+	portableCandidates:=[]string{
+		filepath.Join(dir,"portable-java","bin","java.exe"),
+		filepath.Join(dir,"portable-java","jdk8u514-b01-jre","bin","java.exe"),
+	}
+	if matches,_:=filepath.Glob(filepath.Join(dir,"portable-java","*","bin","java.exe"));len(matches)>0 { portableCandidates=append(portableCandidates,matches...) }
+	java:="java.exe"
+	if custom:=os.Getenv("PLUTANA_JAVA_PATH");custom!=""{java=custom}else if os.Getenv("PLUTANA_USE_PORTABLE")!="0" {
+		for _,candidate:=range portableCandidates { if _,e:=os.Stat(candidate);e==nil { java=candidate;break } }
+	}
 	user:=os.Getenv("PLUTANA_USERNAME");if user==""{user="Player"}
 	assetID:=v.Assets;if assetID==""{assetID=v.AssetIndex.ID}
 	repl:=strings.NewReplacer("${auth_player_name}",user,"${version_name}",v.ID,"${game_directory}",mc,"${assets_root}",filepath.Join(mc,"assets"),"${assets_index_name}",assetID,"${auth_uuid}",offlineUUID(user),"${auth_access_token}","0","${user_type}","legacy","${version_type}",v.Type,"${user_properties}","{}","${clientid}","","${auth_xuid}","")
@@ -163,7 +169,7 @@ func main(){
 	reader:=bufio.NewReader(os.Stdin)
 	for{fmt.Print("\n\033[H\033[2J");fmt.Println("╔══════════════════════════════════════════════╗");fmt.Println("║              PLUTANA  LAUNCHER               ║");fmt.Println("║                MINECRAFT 1.16.5              ║");fmt.Println("╚══════════════════════════════════════════════╝")
 		if verErr==nil{fmt.Printf("  Client   %s\n  JAR      %s\n  JSON     %s.json\n",v.ID,filepath.Base(jar),v.ID)}else{fmt.Println("  Client   NOT READY — "+verErr.Error())}
-		java:="System Java";if _,e:=os.Stat(filepath.Join(dir,"portable-java","jdk8u514-b01-jre","bin","javaw.exe"));e==nil{java="Portable Java 8 (jdk8u514-b01-jre)"}else if _,e:=os.Stat(filepath.Join(dir,"portable-java","jdk8u514-b01-jre","bin","java.exe"));e==nil{java="Portable Java 8 (jdk8u514-b01-jre)"};fmt.Println("  Runtime  "+java)
+		java:="System Java";if _,e:=os.Stat(filepath.Join(dir,"portable-java","bin","java.exe"));e==nil{java="Portable Java (./portable-java)"}else if matches,_:=filepath.Glob(filepath.Join(dir,"portable-java","*","bin","java.exe"));len(matches)>0{java="Portable Java ("+filepath.Base(filepath.Dir(filepath.Dir(matches[0])))+")"};fmt.Println("  Runtime  "+java)
 		fmt.Println("\n  [1] Launch client\n  [2] Install / update portable Java 8\n  [3] Open game data folder\n  [4] Check client files\n  [5] Exit");fmt.Print("\n  Select: ")
 		line,_:=reader.ReadString('\n');switch strings.TrimSpace(line){
 		case "1":if verErr!=nil{fmt.Println(verErr)}else if e:=launch(v,jar,dir);e!=nil{fmt.Println("Launch error:",e)};pause()

@@ -582,11 +582,7 @@ if "PlutanaLoadingScreen.render(" not in loading_source:
     # currentProgress is the smoothed value ResourceLoadProgressGui itself updates
     # from IAsyncReloader.getActualProgress() during its original render routine.
     # Inject after the vanilla routine so this frame's value is current.
-    loading_source = loading_source[:loading_end] + "\n        PlutanaLoadingScreen.render(" + loading_stack + ", PlutanaLoadingScreen.progress(this.plutana$getProgress()));\n    " + loading_source[loading_end:]
-if "public float plutana$getProgress()" not in loading_source:
-    class_close = loading_source.rfind("}")
-    if class_close < 0: raise SystemExit("Could not find ResourceLoadProgressGui class end")
-    loading_source = loading_source[:class_close] + "\n    public float plutana$getProgress() { return Math.max(this.currentProgress, this.reload.getActualProgress()); }\n" + loading_source[class_close:]
+    loading_source = loading_source[:loading_end] + "\n        PlutanaLoadingScreen.render(" + loading_stack + ", PlutanaLoadingScreen.progress(this));\n    " + loading_source[loading_end:]
 loading.write_text(loading_source, encoding="utf-8")
 
 (pkg / "PlutanaLoadingScreen.java").write_text(r'''package com.plutana.client;

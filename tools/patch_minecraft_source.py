@@ -243,7 +243,7 @@ public final class PlutanaScreen extends Screen {
  private boolean dragging=false,draggingWindow=false,pickerOpen=false,pickerOutline=false;
  private int pendingAccent=0;
  private final List<Row> rows=new ArrayList<Row>();
- private static int PURPLE=0xFF9B59E8; private static final int WHITE=0xFFF0F2F7,MUTED=0xFF8993A5,CARD=0xFF171D27;
+ private static int PURPLE=0xFF9B59E8; private static final int WHITE=0xFFF0F2F7,MUTED=0xFF8993A5,CARD=0x8C202A38;
  private static class Row {String n,d;int y;boolean toggle,on;Runnable run;Row(String n,String d,boolean t,boolean o,Runnable r){this.n=n;this.d=d;toggle=t;on=o;run=r;}}
  public PlutanaScreen(Screen p){super(new StringTextComponent("Plutana"));parent=p;PlutanaSettings.load();}
  @Override protected void init(){w=Math.min(520,width-20);h=Math.min(326,height-20);x=(width-w)/2;y=(height-h)/2;top=y+96;bottom=y+h-44;tabWidth=Math.max(42,(w-176)/6);build();}
@@ -269,8 +269,8 @@ public final class PlutanaScreen extends Screen {
    a("Accent color: "+PlutanaSettings.accentName(),"Open the shared color wheel for the entire menu",()->{pickerOutline=false;pendingAccent=PlutanaSettings.customAccentColor!=0?PlutanaSettings.customAccentColor:(PlutanaSettings.accent()&0xFFFFFF);pickerOpen=true;});
   } else if(tab==1){
    t("Waypoint HUD","Show distance to your saved waypoint",PlutanaSettings.waypointHud,()->PlutanaSettings.waypointHud=!PlutanaSettings.waypointHud);
-   a(PlutanaSettings.waypointSet?"Update waypoint here":"Set waypoint here","Save your current position as a Plutana waypoint",()->{if(minecraft.player!=null){net.minecraft.util.math.BlockPos p=minecraft.player.getPosition();PlutanaSettings.waypointX=p.getX();PlutanaSettings.waypointY=p.getY();PlutanaSettings.waypointZ=p.getZ();PlutanaSettings.waypointSet=true;}});
-   a("Clear waypoint","Remove the saved waypoint",()->PlutanaSettings.waypointSet=false);
+   a(PlutanaSettings.waypointSet?"Update waypoint here":"Set waypoint here","Save current XYZ here; open menu with NUMPAD 0, then click this row",()->{if(minecraft.player!=null){net.minecraft.util.math.BlockPos p=minecraft.player.getPosition();PlutanaSettings.waypointX=p.getX();PlutanaSettings.waypointY=p.getY();PlutanaSettings.waypointZ=p.getZ();PlutanaSettings.waypointSet=true;}});
+   a("Clear waypoint","Remove the saved waypoint (no keybind assigned)",()->PlutanaSettings.waypointSet=false);
   } else if(tab==2){
    t("Block outline","Show the custom targeted-block outline",PlutanaSettings.blockOutlineEnabled,()->PlutanaSettings.blockOutlineEnabled=!PlutanaSettings.blockOutlineEnabled);
    a("Outline color: "+PlutanaSettings.outlineName(),"Open the same color wheel used for the block outline",()->{pickerOutline=true;int[] c=PlutanaSettings.outline();pendingAccent=(c[0]<<16)|(c[1]<<8)|c[2];pickerOpen=true;});
@@ -287,22 +287,22 @@ public final class PlutanaScreen extends Screen {
    a("Restore custom HUD","Enable all custom Plutana overlays",()->{PlutanaSettings.watermark=true;PlutanaSettings.keystrokes=true;PlutanaSettings.cpsCounter=true;PlutanaSettings.sessionTimer=true;PlutanaSettings.armorDisplay=true;PlutanaSettings.targetInfo=true;PlutanaSettings.save();});
   } else {
    a("Reset custom HUD","Restore Plutana overlay defaults",()->PlutanaSettings.resetVisuals());
-   a("Reset menu accent","Return the menu accent to violet",()->{PlutanaSettings.accentColorIndex=1;PlutanaSettings.customAccentColor=0;});
-   a("Reset outline color","Return block outline color to sky blue",()->PlutanaSettings.outlineColorIndex=0);
+   a("Reset menu accent","Return the menu accent to clean monochrome white",()->{PlutanaSettings.accentColorIndex=5;PlutanaSettings.customAccentColor=0;PlutanaSettings.rainbowAccent=false;});
+   a("Reset outline color","Return block outline color to sky blue",()->{PlutanaSettings.outlineColorIndex=0;PlutanaSettings.customOutlineColor=0;});
   }
   max=Math.max(0,rows.size()*54-(bottom-top));scroll=Math.max(0,Math.min(scroll,max));
  }
  private void save(){PlutanaSettings.save();build();}
  @Override public void render(MatrixStack m,int mx,int my,float pt){
-  PURPLE=PlutanaSettings.accent();renderBackground(m);AbstractGui.fill(m,0,0,width,height,0x9905070C);AbstractGui.fill(m,x,y,x+w,y+h,0xF00B0E14);AbstractGui.fill(m,x,y,x+w,y+3,PURPLE);AbstractGui.fill(m,x+1,y+4,x+148,y+h-1,0xF0141923);
+  PURPLE=PlutanaSettings.accent();renderBackground(m);AbstractGui.fill(m,0,0,width,height,0x7705070C);AbstractGui.fill(m,x,y,x+w,y+h,0xD00B0E14);AbstractGui.fill(m,x,y,x+w,y+3,PURPLE);AbstractGui.fill(m,x+1,y+4,x+148,y+h-1,0xB0141923);
   font.drawString(m,"PLUTANA",x+20,y+18,WHITE);font.drawString(m,"CLIENT",x+20,y+33,PURPLE);font.drawString(m,"CUSTOMIZATION",x+164,y+17,WHITE);font.drawString(m,"Minecraft 1.16.5",x+164,y+32,MUTED);renderProfile(m);
   String[] names={"HUD","WAYPOINTS","BLOCKS","ENTITY","PERFORMANCE","MISC"};
   for(int i=0;i<6;i++){int tx=x+156+i*tabWidth;int tw=Math.min(tabWidth-3,x+w-20-tx);AbstractGui.fill(m,tx,y+52,tx+tw,y+79,tab==i?PURPLE:0xFF191F2B);if(tab==i)AbstractGui.fill(m,tx,y+52,tx+3,y+79,PURPLE);font.drawString(m,names[i],tx+5,y+62,tab==i?WHITE:MUTED);}
-  AbstractGui.fill(m,x+156,y+88,x+w-18,y+89,0xFF303744);AbstractGui.fill(m,x+156,top,x+w-18,bottom,0xFF10141C);
+  AbstractGui.fill(m,x+156,y+88,x+w-18,y+89,0xFF303744);AbstractGui.fill(m,x+156,top,x+w-18,bottom,0x9910141C);
   int scale=Math.max(1,minecraft.getMainWindow().getWidth()/Math.max(1,minecraft.getMainWindow().getScaledWidth()));int fbH=minecraft.getMainWindow().getHeight();
   RenderSystem.enableScissor((x+156)*scale,(fbH-bottom*scale),(w-174)*scale,(bottom-top)*scale);
   int ry=top+7-scroll;
-  for(Row r:rows){r.y=ry;if(ry+46>=top&&ry<=bottom){AbstractGui.fill(m,x+162,ry,x+w-38,ry+46,mx>=x+162&&mx<=x+w-38&&my>=Math.max(ry,top)&&my<=Math.min(ry+46,bottom)?0xFF242B39:CARD);font.drawString(m,r.n,x+174,ry+10,WHITE);font.drawString(m,r.d,x+174,ry+25,MUTED);int sx=x+w-94;if(r.toggle){AbstractGui.fill(m,sx,ry+12,sx+42,ry+32,r.on?PURPLE:0xFF343B48);AbstractGui.fill(m,r.on?sx+23:sx+3,ry+15,r.on?sx+39:sx+19,ry+29,r.on?PURPLE:0xFF8791A1);font.drawString(m,r.on?"ON":"OFF",sx-28,ry+18,r.on?PURPLE:MUTED);}else{AbstractGui.fill(m,sx,ry+12,sx+42,ry+32,PURPLE);font.drawString(m,">",sx+17,ry+18,PURPLE);}}ry+=54;}
+  for(Row r:rows){r.y=ry;if(ry+46>=top&&ry<=bottom){AbstractGui.fill(m,x+162,ry,x+w-38,ry+46,mx>=x+162&&mx<=x+w-38&&my>=Math.max(ry,top)&&my<=Math.min(ry+46,bottom)?0xA83A4658:CARD);AbstractGui.fill(m,x+170,ry+45,x+w-46,ry+46,0x332FFFFFF);font.drawString(m,r.n,x+174,ry+10,WHITE);font.drawString(m,r.d,x+174,ry+25,MUTED);int sx=x+w-94;if(r.toggle){AbstractGui.fill(m,sx,ry+12,sx+42,ry+32,r.on?PURPLE:0xFF343B48);AbstractGui.fill(m,r.on?sx+23:sx+3,ry+15,r.on?sx+39:sx+19,ry+29,r.on?PURPLE:0xFF8791A1);font.drawString(m,r.on?"ON":"OFF",sx-28,ry+18,r.on?PURPLE:MUTED);}else{AbstractGui.fill(m,sx,ry+12,sx+42,ry+32,PURPLE);font.drawString(m,">",sx+17,ry+18,PURPLE);}}ry+=54;}
   RenderSystem.disableScissor();
   int bx=x+w-28,tt=top+2,bb=bottom-2,th=bb-tt,thumb=max==0?th:Math.max(25,th*th/(th+max)),ty=tt+(max==0?0:(th-thumb)*scroll/max);AbstractGui.fill(m,bx,tt,bx+7,bb,0xFF252C38);AbstractGui.fill(m,bx-2,ty,bx+9,ty+thumb,PURPLE);font.drawString(m,"MENU: NUMPAD 0  •  WAYPOINT: CLICK SET HERE  •  AUTO-SAVED",x+166,y+h-25,MUTED);super.render(m,mx,my,pt);if(pickerOpen)renderColorPicker(m);
  }
@@ -352,7 +352,7 @@ public final class PlutanaHooks {
  private static final int WHITE=0xFFF1F3F7;
  private static void updateEsp(Minecraft mc){
   if(!PlutanaSettings.entityEsp){for(Map.Entry<Entity,Boolean> e:ESP_ORIGINAL.entrySet()){try{e.getKey().setGlowing(e.getValue());}catch(Throwable ignored){}}ESP_ORIGINAL.clear();return;}
-  for(Entity e:mc.world.getAllEntities()){if(!(e instanceof LivingEntity)||e==mc.player)continue;boolean allowed=e instanceof PlayerEntity?PlutanaSettings.espPlayers:PlutanaSettings.espMobs;if(!allowed){Boolean old=ESP_ORIGINAL.remove(e);if(old!=null)e.setGlowing(old);continue;}if(!ESP_ORIGINAL.containsKey(e))ESP_ORIGINAL.put(e,e.isGlowing());e.setGlowing(true);}
+  for(Entity e:mc.world.getAllEntities()){if(!(e instanceof LivingEntity)||e==mc.player)continue;boolean allowed=e instanceof PlayerEntity?PlutanaSettings.espPlayers:PlutanaSettings.espMobs;if(PlutanaSettings.espOnlyTarget && (!(mc.objectMouseOver instanceof EntityRayTraceResult) || ((EntityRayTraceResult)mc.objectMouseOver).getEntity()!=e)){Boolean old=ESP_ORIGINAL.remove(e);if(old!=null)e.setGlowing(old);continue;}if(!allowed){Boolean old=ESP_ORIGINAL.remove(e);if(old!=null)e.setGlowing(old);continue;}if(!ESP_ORIGINAL.containsKey(e))ESP_ORIGINAL.put(e,e.isGlowing());e.setGlowing(true);}
  }
  private static void pollClicks(Minecraft mc){
   long win=mc.getMainWindow().getHandle();boolean l=GLFW.glfwGetMouseButton(win,GLFW.GLFW_MOUSE_BUTTON_LEFT)==GLFW.GLFW_PRESS;boolean r=GLFW.glfwGetMouseButton(win,GLFW.GLFW_MOUSE_BUTTON_RIGHT)==GLFW.GLFW_PRESS;long now=System.currentTimeMillis();

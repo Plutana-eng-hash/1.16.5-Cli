@@ -41,12 +41,14 @@ jobs:
           gofmt -w main.go
           go test ./...
           go build -trimpath -ldflags="-s -w" -o ../LauncherGUI/LauncherCore.exe .
-      - name: Publish self-contained Windows Forms launcher
+      - name: Publish compressed self-contained Windows Forms launcher
         shell: pwsh
         run: |
-          dotnet publish LauncherGUI/PlutanaLauncher.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EmbeddedCorePath="$PWD/LauncherGUI/LauncherCore.exe" -o "$PWD/dist/launcher"
+          dotnet publish LauncherGUI/PlutanaLauncher.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=None -p:DebugSymbols=false -p:PublishReadyToRun=false -p:EmbeddedCorePath="$PWD/LauncherGUI/LauncherCore.exe" -o "$PWD/dist/launcher"
           if (!(Test-Path dist/launcher/Plutana-Launcher.exe)) { throw "Windows Forms launcher EXE was not created" }
-          if ((Get-Item dist/launcher/Plutana-Launcher.exe).Length -lt 1000000) { throw "Launcher EXE is unexpectedly small" }
+          $size = (Get-Item dist/launcher/Plutana-Launcher.exe).Length
+          if ($size -lt 1000000) { throw "Launcher EXE is unexpectedly small" }
+          Write-Host ("Compressed launcher size: {0:N1} MB" -f ($size / 1MB))
           Copy-Item dist/launcher/Plutana-Launcher.exe dist/Plutana-Launcher.exe
       - name: Upload Windows launcher
         uses: actions/upload-artifact@v4
@@ -62,9 +64,10 @@ jobs:
           tag_name: plutana-launcher-windows
           name: Plutana Launcher (Windows Forms)
           body: |
-            Self-contained Windows Forms launcher for Plutana Client 1.16.5.
+            Compressed, self-contained Windows Forms launcher for Plutana Client 1.16.5.
             Keep Plutana-Launcher.exe in the same folder as Plutana-1.16.5.jar and Plutana-1.16.5.json.
-            Launcher engine is embedded inside the EXE. Portable Java 8 is installed on demand.
+            Startup exceptions are logged to %LOCALAPPDATA%\Plutana\launcher-startup.log.
+            Launcher engine is embedded inside the EXE.
           files: dist/Plutana-Launcher.exe
           overwrite_files: true
           make_latest: false

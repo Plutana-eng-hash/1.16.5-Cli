@@ -117,6 +117,7 @@ public final class PlutanaSettings {
     public static int accentColorIndex = 5;
     public static int customAccentColor = 0;
     public static boolean entityEsp = false, espPlayers = true, espMobs = true;
+    public static int espMode = 0; // 0 glow, 1 boxes, 2 skeleton overlay
     public static boolean watermark = false, keystrokes = false, cpsCounter = false;
     public static boolean sessionTimer = false, armorDisplay = false, targetInfo = false;
     public static boolean waypointHud = false, waypointSet = false, lowUpdateRate = false;
@@ -173,6 +174,7 @@ public final class PlutanaSettings {
             espOnlyTarget = Boolean.parseBoolean(p.getProperty("entity.onlyTarget", "false"));
             customAccentColor = Integer.parseInt(p.getProperty("visuals.customAccent", "0"));
             entityEsp = Boolean.parseBoolean(p.getProperty("entity.esp", "false"));
+            espMode = Math.max(0, Math.min(2, Integer.parseInt(p.getProperty("entity.mode", "0"))));
             espPlayers = Boolean.parseBoolean(p.getProperty("entity.players", "true"));
             espMobs = Boolean.parseBoolean(p.getProperty("entity.mobs", "true"));
             watermark = Boolean.parseBoolean(p.getProperty("hud.watermark", "false"));
@@ -227,6 +229,7 @@ public final class PlutanaSettings {
         p.setProperty("entity.onlyTarget", Boolean.toString(espOnlyTarget));
         p.setProperty("visuals.customAccent", Integer.toString(customAccentColor));
         p.setProperty("entity.esp", Boolean.toString(entityEsp));
+        p.setProperty("entity.mode", Integer.toString(espMode));
         p.setProperty("entity.players", Boolean.toString(espPlayers));
         p.setProperty("entity.mobs", Boolean.toString(espMobs));
         p.setProperty("hud.watermark", Boolean.toString(watermark));
@@ -347,7 +350,8 @@ public final class PlutanaScreen extends Screen {
    a("Highlight animation: "+new String[]{"Static","Pulse","Rainbow"}[PlutanaSettings.outlineAnimation],"Cycle animated targeted-block outline styles",()->{PlutanaSettings.outlineAnimation=(PlutanaSettings.outlineAnimation+1)%3;});
    a("Choose outline color","Open the block outline color wheel",()->{pickerOutline=true;pickerWaypoint=false;int[] c=PlutanaSettings.outline();pendingAccent=(c[0]<<16)|(c[1]<<8)|c[2];pickerOpen=true;});
   } else if(tab==3){
-   t("Entity outlines","Enable local entity outlines",PlutanaSettings.entityEsp,()->PlutanaSettings.entityEsp=!PlutanaSettings.entityEsp);
+   t("Entity ESP","Enable entity highlighting",PlutanaSettings.entityEsp,()->PlutanaSettings.entityEsp=!PlutanaSettings.entityEsp);
+   a("ESP style: "+new String[]{"Glow","3D boxes","Skeleton"}[PlutanaSettings.espMode],"Cycle between glowing outlines, bounding boxes and stick-skeleton overlays",()->{PlutanaSettings.espMode=(PlutanaSettings.espMode+1)%3;});
    t("Players","Include player entities",PlutanaSettings.espPlayers,()->PlutanaSettings.espPlayers=!PlutanaSettings.espPlayers);
    t("Mobs","Include living mobs",PlutanaSettings.espMobs,()->PlutanaSettings.espMobs=!PlutanaSettings.espMobs);
    t("Only current target","Outline only the entity under your crosshair",PlutanaSettings.espOnlyTarget,()->PlutanaSettings.espOnlyTarget=!PlutanaSettings.espOnlyTarget);
@@ -472,7 +476,7 @@ public final class PlutanaHooks {
  private static final int WHITE=0xFFF1F3F7;
  private static void updateEsp(Minecraft mc){
   if(!PlutanaSettings.entityEsp){for(Map.Entry<Entity,Boolean> e:ESP_ORIGINAL.entrySet()){try{e.getKey().setGlowing(e.getValue());}catch(Throwable ignored){}}ESP_ORIGINAL.clear();return;}
-  for(Entity e:mc.world.getAllEntities()){if(!(e instanceof LivingEntity)||e==mc.player)continue;boolean allowed=e instanceof PlayerEntity?PlutanaSettings.espPlayers:PlutanaSettings.espMobs;if(PlutanaSettings.espOnlyTarget && (!(mc.objectMouseOver instanceof EntityRayTraceResult) || ((EntityRayTraceResult)mc.objectMouseOver).getEntity()!=e)){Boolean old=ESP_ORIGINAL.remove(e);if(old!=null)e.setGlowing(old);continue;}if(!allowed){Boolean old=ESP_ORIGINAL.remove(e);if(old!=null)e.setGlowing(old);continue;}if(!ESP_ORIGINAL.containsKey(e))ESP_ORIGINAL.put(e,e.isGlowing());e.setGlowing(true);}
+  for(Entity e:mc.world.getAllEntities()){if(!(e instanceof LivingEntity)||e==mc.player)continue;boolean allowed=e instanceof PlayerEntity?PlutanaSettings.espPlayers:PlutanaSettings.espMobs;if(PlutanaSettings.espOnlyTarget && (!(mc.objectMouseOver instanceof EntityRayTraceResult) || ((EntityRayTraceResult)mc.objectMouseOver).getEntity()!=e)){Boolean old=ESP_ORIGINAL.remove(e);if(old!=null)e.setGlowing(old);continue;}if(!allowed){Boolean old=ESP_ORIGINAL.remove(e);if(old!=null)e.setGlowing(old);continue;}if(!ESP_ORIGINAL.containsKey(e))ESP_ORIGINAL.put(e,e.isGlowing());if(PlutanaSettings.espMode==0)e.setGlowing(true);else e.setGlowing(ESP_ORIGINAL.get(e));}
  }
  private static void pollClicks(Minecraft mc){
   long win=mc.getMainWindow().getHandle();boolean l=GLFW.glfwGetMouseButton(win,GLFW.GLFW_MOUSE_BUTTON_LEFT)==GLFW.GLFW_PRESS;boolean r=GLFW.glfwGetMouseButton(win,GLFW.GLFW_MOUSE_BUTTON_RIGHT)==GLFW.GLFW_PRESS;long now=System.currentTimeMillis();
@@ -514,6 +518,44 @@ public final class PlutanaHooks {
    mc.player.removePotionEffect(net.minecraft.potion.Effects.NIGHT_VISION);
    ownsNightVision=false;
   }
+ }
+ public static void renderEntityEsp(MatrixStack matrices, net.minecraft.client.renderer.ActiveRenderInfo camera){
+  PlutanaSettings.load();Minecraft mc=Minecraft.getInstance();
+  if(!PlutanaSettings.entityEsp||PlutanaSettings.espMode==0||mc==null||mc.world==null||mc.player==null||camera==null)return;
+  net.minecraft.client.renderer.IRenderTypeBuffer.Impl buffers=mc.getRenderTypeBuffers().getBufferSource();
+  net.minecraft.client.renderer.RenderType lines=net.minecraft.client.renderer.RenderType.getLines();
+  net.minecraft.client.renderer.vertex.IVertexBuilder vb=buffers.getBuffer(lines);
+  net.minecraft.util.math.vector.Vector3d view=camera.getProjectedView();
+  int[] rgb=PlutanaSettings.outline();float red=rgb[0]/255.0F,green=rgb[1]/255.0F,blue=rgb[2]/255.0F;
+  for(Entity e:mc.world.getAllEntities()){
+   if(!(e instanceof LivingEntity)||e==mc.player||e.isRemoved())continue;
+   boolean allowed=e instanceof PlayerEntity?PlutanaSettings.espPlayers:PlutanaSettings.espMobs;
+   if(!allowed)continue;
+   if(PlutanaSettings.espOnlyTarget&&(!(mc.objectMouseOver instanceof EntityRayTraceResult)||((EntityRayTraceResult)mc.objectMouseOver).getEntity()!=e))continue;
+   if(mc.player.getDistanceSq(e)>4096.0D)continue;
+   net.minecraft.util.math.AxisAlignedBB bb=e.getBoundingBox().offset(-view.x,-view.y,-view.z).grow(0.025D);
+   if(PlutanaSettings.espMode==1){
+    net.minecraft.client.renderer.WorldRenderer.renderLineBox(matrices,vb,bb,red,green,blue,0.95F);
+   }else{
+    double cx=(bb.minX+bb.maxX)*0.5D,cz=(bb.minZ+bb.maxZ)*0.5D;
+    double head=bb.minY+(bb.maxY-bb.minY)*0.88D,neck=bb.minY+(bb.maxY-bb.minY)*0.76D;
+    double chest=bb.minY+(bb.maxY-bb.minY)*0.57D,hip=bb.minY+(bb.maxY-bb.minY)*0.38D,feet=bb.minY+0.04D;
+    double half=(bb.maxX-bb.minX)*0.48D;
+    espLine(matrices,vb,cx,head,cz,cx,neck,cz,red,green,blue);
+    espLine(matrices,vb,cx,neck,cz,cx,chest,cz,red,green,blue);
+    espLine(matrices,vb,cx,chest,cz,cx-half,chest-half*0.15D,cz,red,green,blue);
+    espLine(matrices,vb,cx,chest,cz,cx+half,chest-half*0.15D,cz,red,green,blue);
+    espLine(matrices,vb,cx,chest,cz,cx,hip,cz,red,green,blue);
+    espLine(matrices,vb,cx,hip,cz,cx-half*0.55D,feet,cz,red,green,blue);
+    espLine(matrices,vb,cx,hip,cz,cx+half*0.55D,feet,cz,red,green,blue);
+   }
+  }
+  buffers.finish(lines);
+ }
+ private static void espLine(MatrixStack m,net.minecraft.client.renderer.vertex.IVertexBuilder b,double x1,double y1,double z1,double x2,double y2,double z2,float r,float g,float bl){
+  net.minecraft.util.math.vector.Matrix4f mat=m.getLast().getMatrix();
+  b.pos(mat,(float)x1,(float)y1,(float)z1).color(r,g,bl,0.95F).endVertex();
+  b.pos(mat,(float)x2,(float)y2,(float)z2).color(r,g,bl,0.95F).endVertex();
  }
  public static void render(MatrixStack s){
   PlutanaSettings.load();Minecraft mc=Minecraft.getInstance();if(mc==null||mc.player==null||mc.world==null)return;
@@ -663,6 +705,17 @@ except SystemExit:
     print("WORLD_RENDERER_OUTLINE_BODY_END")
     raise
 r = r[:op + 1] + body + r[cl:]
+renderer.write_text(r, encoding="utf-8")
+
+# Draw entity ESP in the world pass, using the active camera's world position.
+world_render_pattern = r"(?:public|protected)\\s+void\\s+render\\s*\\(\\s*MatrixStack\\s+(\\w+)[^)]*ActiveRenderInfo\\s+(\\w+)[^)]*\\)"
+world_render_match = re.search(world_render_pattern, r, re.S)
+if not world_render_match:
+    raise SystemExit("Could not locate WorldRenderer.render(MatrixStack, ActiveRenderInfo, ...)")
+world_matrix, world_camera = world_render_match.group(1), world_render_match.group(2)
+_, _, world_render_end = method_span(r, world_render_pattern, "WorldRenderer.render()")
+if "PlutanaHooks.renderEntityEsp(" not in r:
+    r = r[:world_render_end] + "\\n        PlutanaHooks.renderEntityEsp(" + world_matrix + ", " + world_camera + ");\\n" + r[world_render_end:]
 renderer.write_text(r, encoding="utf-8")
 # Wire the visible INSERT shortcut to the actual global keyboard handler. No floating toggle is created.
 keyboard = locate("KeyboardListener")

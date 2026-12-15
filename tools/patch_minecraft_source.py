@@ -299,7 +299,7 @@ public final class PlutanaHooks {
             int cx = mc.getMainWindow().getScaledWidth()/2, cy = mc.getMainWindow().getScaledHeight()/2;
             AbstractGui.fill(stack,cx-1,cy-1,cx+2,cy+2,0xFFFFFFFF);
         }
-
+    }
 }
 ''', encoding="utf-8")
 

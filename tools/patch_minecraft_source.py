@@ -143,6 +143,11 @@ public final class PlutanaSettings {
     public static boolean rainbowAccent = false, rainbowOutline = false, rainbowWaypoint = false, rainbowHeart = false, espOnlyTarget = false;
     public static int rainbowSpeed = 20;
     public static int lastMenuTab = 0;
+    public static final java.util.Map<String,int[]> HUD_POSITIONS = new java.util.HashMap<String,int[]>();
+    private static final String[] HUD_KEYS = {"watermark","status","keystrokes","cps","session","armor","target","waypoints","compass","block"};
+    public static int hudX(String key,int fallback){int[] p=HUD_POSITIONS.get(key);return p==null?fallback:p[0];}
+    public static int hudY(String key,int fallback){int[] p=HUD_POSITIONS.get(key);return p==null?fallback:p[1];}
+    public static void setHudPosition(String key,int x,int y){HUD_POSITIONS.put(key,new int[]{Math.max(0,x),Math.max(0,y)});}
     public static int customOutlineColor = 0;
     public static int heartColor = 0xFFFF5555;
     private PlutanaSettings() {}
@@ -193,6 +198,7 @@ public final class PlutanaSettings {
             selectedWaypoint=Math.max(0,Integer.parseInt(p.getProperty("waypoint.selected","0")));syncLegacy();
             lowUpdateRate = Boolean.parseBoolean(p.getProperty("performance.lowUpdateRate", "false"));
             nightLighting = Boolean.parseBoolean(p.getProperty("visuals.nightLighting", "false"));
+            for(String key:HUD_KEYS){int px=Integer.parseInt(p.getProperty("hud.pos."+key+".x","-1"));int py=Integer.parseInt(p.getProperty("hud.pos."+key+".y","-1"));if(px>=0&&py>=0)HUD_POSITIONS.put(key,new int[]{px,py});}
             compassHud = Boolean.parseBoolean(p.getProperty("hud.compass", "false"));
             targetBlockInfo = Boolean.parseBoolean(p.getProperty("hud.targetBlock", "false"));
             if (!"2".equals(p.getProperty("settings.version", "0"))) {
@@ -245,6 +251,7 @@ public final class PlutanaSettings {
         p.setProperty("visuals.nightLighting", Boolean.toString(nightLighting));
         p.setProperty("hud.compass", Boolean.toString(compassHud));
         p.setProperty("hud.targetBlock", Boolean.toString(targetBlockInfo));
+        for(String key:HUD_KEYS){int[] pos=HUD_POSITIONS.get(key);if(pos!=null){p.setProperty("hud.pos."+key+".x",Integer.toString(pos[0]));p.setProperty("hud.pos."+key+".y",Integer.toString(pos[1]));}}
         Path path = Paths.get("config", "plutana-client.properties");
         try { Files.createDirectories(path.getParent()); try (OutputStream out = Files.newOutputStream(path)) { p.store(out, "Plutana Client settings"); } }
         catch (IOException ignored) {}
@@ -328,6 +335,7 @@ public final class PlutanaScreen extends Screen {
    t("Target block card","Show the block you are looking at",PlutanaSettings.targetBlockInfo,()->PlutanaSettings.targetBlockInfo=!PlutanaSettings.targetBlockInfo);
    t("Center dot","Draw a small custom crosshair dot",PlutanaSettings.crosshairDot,()->PlutanaSettings.crosshairDot=!PlutanaSettings.crosshairDot);
    t("Night lighting","Keep dark areas bright with night vision until disabled",PlutanaSettings.nightLighting,()->PlutanaSettings.nightLighting=!PlutanaSettings.nightLighting);
+   a("Re organize screen","Hide this menu and drag your HUD elements into place",()->minecraft.displayGuiScreen(new PlutanaReorganizeScreen(this)));
    t("HUD backgrounds","Add dark backing panels to HUD cards",PlutanaSettings.hudBackground,()->PlutanaSettings.hudBackground=!PlutanaSettings.hudBackground);
    a("Choose accent color","Open the interface accent color wheel",()->{pickerOutline=false;pickerWaypoint=false;pendingAccent=PlutanaSettings.customAccentColor!=0?PlutanaSettings.customAccentColor:(accent()&0xFFFFFF);pickerOpen=true;});
   } else if(tab==1){
@@ -498,11 +506,11 @@ public final class PlutanaHooks {
  private static void updateNightLighting(Minecraft mc){
   if(PlutanaSettings.nightLighting){
    if(!mc.player.isPotionActive(net.minecraft.potion.Effects.NIGHT_VISION)){
-    mc.player.addPotionEffect(new net.minecraft.potion.EffectInstance(net.minecraft.potion.Effects.NIGHT_VISION,260,0,true,false,false));
+    mc.player.addPotionEffect(new net.minecraft.potion.EffectInstance(net.minecraft.potion.Effects.NIGHT_VISION,32767,0,true,false,false));
     ownsNightVision=true;
    }else if(ownsNightVision){
     net.minecraft.potion.EffectInstance active=mc.player.getActivePotionEffect(net.minecraft.potion.Effects.NIGHT_VISION);
-    if(active==null||active.getDuration()<120)mc.player.addPotionEffect(new net.minecraft.potion.EffectInstance(net.minecraft.potion.Effects.NIGHT_VISION,260,0,true,false,false));
+    if(active==null||active.getDuration()<30000)mc.player.addPotionEffect(new net.minecraft.potion.EffectInstance(net.minecraft.potion.Effects.NIGHT_VISION,32767,0,true,false,false));
    }
   }else if(ownsNightVision){
    mc.player.removePotionEffect(net.minecraft.potion.Effects.NIGHT_VISION);
@@ -517,12 +525,12 @@ public final class PlutanaHooks {
   if(PlutanaSettings.cpsCounter)pollClicks(mc);else if(!LEFT_CLICKS.isEmpty()||!RIGHT_CLICKS.isEmpty()){LEFT_CLICKS.clear();RIGHT_CLICKS.clear();leftDown=false;rightDown=false;}
   fpsFrames++;long fpsNow=System.currentTimeMillis();if(fpsNow-fpsWindowStart>=1000L){fpsValue=fpsFrames;fpsFrames=0;fpsWindowStart=fpsNow;}
   int sw=mc.getMainWindow().getScaledWidth(),sh=mc.getMainWindow().getScaledHeight();
-  if(PlutanaSettings.watermark){String brand="PLUTANA / 1.16.5";AbstractGui.fill(s,3,4,mc.fontRenderer.getStringWidth(brand)+18,24,0xB80A1019);AbstractGui.fill(s,3,4,mc.fontRenderer.getStringWidth(brand)+18,6,PlutanaSettings.accent());mc.fontRenderer.drawStringWithShadow(s,brand,8,10,WHITE);}
-  int y=30;java.util.List<String> status=new java.util.ArrayList<String>();if(PlutanaSettings.showFps)status.add("FPS  "+fpsValue);if(PlutanaSettings.showMemory){Runtime rt=Runtime.getRuntime();status.add("MEM  "+((rt.totalMemory()-rt.freeMemory())/1048576L)+" / "+(rt.maxMemory()/1048576L)+" MB");}if(PlutanaSettings.showCoordinates){BlockPos p=mc.player.getPosition();status.add("XYZ  "+p.getX()+" "+p.getY()+" "+p.getZ());}
-  if(!status.isEmpty()){if(PlutanaSettings.hudBackground)panel(s,mc,8,y,"STATUS",status.toArray(new String[0]));else for(String line:status){mc.fontRenderer.drawStringWithShadow(s,line,8,y,WHITE);y+=12;}}
-  if(PlutanaSettings.keystrokes)drawKeys(s,mc,8,sh-108);
-  if(PlutanaSettings.cpsCounter){String cps="LMB "+LEFT_CLICKS.size()+" CPS   RMB "+RIGHT_CLICKS.size()+" CPS";panel(s,mc,sw-mc.fontRenderer.getStringWidth(cps)-34,8,"INPUT",new String[]{cps});}
-  if(PlutanaSettings.sessionTimer){long sec=(System.currentTimeMillis()-sessionStart)/1000L;String time=String.format(java.util.Locale.ROOT,"%02d:%02d:%02d",sec/3600,(sec/60)%60,sec%60);panel(s,mc,sw-112,sh-39,"SESSION",new String[]{time});}
+  if(PlutanaSettings.watermark){String brand="PLUTANA / 1.16.5";int wx=PlutanaSettings.hudX("watermark",3),wy=PlutanaSettings.hudY("watermark",4);AbstractGui.fill(s,wx,wy,wx+mc.fontRenderer.getStringWidth(brand)+15,wy+20,0xB80A1019);AbstractGui.fill(s,wx,wy,wx+mc.fontRenderer.getStringWidth(brand)+15,wy+2,PlutanaSettings.accent());mc.fontRenderer.drawStringWithShadow(s,brand,wx+5,wy+6,WHITE);}
+  int y=PlutanaSettings.hudY("status",30),statusX=PlutanaSettings.hudX("status",8);java.util.List<String> status=new java.util.ArrayList<String>();if(PlutanaSettings.showFps)status.add("FPS  "+fpsValue);if(PlutanaSettings.showMemory){Runtime rt=Runtime.getRuntime();status.add("MEM  "+((rt.totalMemory()-rt.freeMemory())/1048576L)+" / "+(rt.maxMemory()/1048576L)+" MB");}if(PlutanaSettings.showCoordinates){BlockPos p=mc.player.getPosition();status.add("XYZ  "+p.getX()+" "+p.getY()+" "+p.getZ());}
+  if(!status.isEmpty()){if(PlutanaSettings.hudBackground)panel(s,mc,statusX,y,"STATUS",status.toArray(new String[0]));else for(String line:status){mc.fontRenderer.drawStringWithShadow(s,line,statusX,y,WHITE);y+=12;}}
+  if(PlutanaSettings.keystrokes)drawKeys(s,mc,PlutanaSettings.hudX("keystrokes",8),PlutanaSettings.hudY("keystrokes",sh-108));
+  if(PlutanaSettings.cpsCounter){String cps="LMB "+LEFT_CLICKS.size()+" CPS   RMB "+RIGHT_CLICKS.size()+" CPS";panel(s,mc,PlutanaSettings.hudX("cps",sw-mc.fontRenderer.getStringWidth(cps)-34),PlutanaSettings.hudY("cps",8),"INPUT",new String[]{cps});}
+  if(PlutanaSettings.sessionTimer){long sec=(System.currentTimeMillis()-sessionStart)/1000L;String time=String.format(java.util.Locale.ROOT,"%02d:%02d:%02d",sec/3600,(sec/60)%60,sec%60);panel(s,mc,PlutanaSettings.hudX("session",sw-112),PlutanaSettings.hudY("session",sh-39),"SESSION",new String[]{time});}
   // Compact vertical equipment stack at the lower-left edge; hidden over inventories.
   if(PlutanaSettings.armorDisplay && !(mc.currentScreen instanceof net.minecraft.client.gui.screen.inventory.ContainerScreen)){
    java.util.List<ItemStack> equipment=new java.util.ArrayList<ItemStack>();
@@ -536,11 +544,11 @@ public final class PlutanaHooks {
    }
    ItemStack offhand=mc.player.getHeldItemOffhand();
    if(offhand!=null&&!offhand.isEmpty()&&offhand.isDamageable())equipment.add(offhand);
-   int rowY=sh-12-equipment.size()*18;
-   for(ItemStack item:equipment){drawEquipment(s,mc,item,6,rowY);rowY+=18;}
+   int rowY=PlutanaSettings.hudY("armor",sh-12-equipment.size()*18),armorX=PlutanaSettings.hudX("armor",6);
+   for(ItemStack item:equipment){drawEquipment(s,mc,item,armorX,rowY);rowY+=18;}
   }
-  if(PlutanaSettings.targetInfo&&!cachedTarget.isEmpty())panel(s,mc,(sw-190)/2,sh-78,"TARGET",new String[]{cachedTarget});
-  if(PlutanaSettings.waypointHud&&!PlutanaSettings.waypoints.isEmpty()){java.util.List<String> lines=new java.util.ArrayList<String>();int shown=0;for(PlutanaSettings.Waypoint wp:PlutanaSettings.waypoints){if(!wp.visible||shown>=4)continue;double dx=wp.x-mc.player.getPosX(),dy=wp.y-mc.player.getPosY(),dz=wp.z-mc.player.getPosZ();double dist=Math.sqrt(dx*dx+dy*dy+dz*dz);lines.add(wp.name+"  "+String.format(java.util.Locale.ROOT,"%.0fm",dist));shown++;}if(!lines.isEmpty())panel(s,mc,sw-190,38,"WAYPOINTS",lines.toArray(new String[0]));}
+  if(PlutanaSettings.targetInfo&&!cachedTarget.isEmpty())panel(s,mc,PlutanaSettings.hudX("target",(sw-190)/2),PlutanaSettings.hudY("target",sh-78),"TARGET",new String[]{cachedTarget});
+  if(PlutanaSettings.waypointHud&&!PlutanaSettings.waypoints.isEmpty()){java.util.List<String> lines=new java.util.ArrayList<String>();int shown=0;for(PlutanaSettings.Waypoint wp:PlutanaSettings.waypoints){if(!wp.visible||shown>=4)continue;double dx=wp.x-mc.player.getPosX(),dy=wp.y-mc.player.getPosY(),dz=wp.z-mc.player.getPosZ();double dist=Math.sqrt(dx*dx+dy*dy+dz*dz);lines.add(wp.name+"  "+String.format(java.util.Locale.ROOT,"%.0fm",dist));shown++;}if(!lines.isEmpty())panel(s,mc,PlutanaSettings.hudX("waypoints",sw-190),PlutanaSettings.hudY("waypoints",38),"WAYPOINTS",lines.toArray(new String[0]));}
   if(PlutanaSettings.waypointBeacons&&tick-lastWaypointParticleTick>=12L){
    lastWaypointParticleTick=tick;int emitted=0;
    for(PlutanaSettings.Waypoint wp:PlutanaSettings.waypoints){if(!wp.visible||emitted>=8)continue;double bx=wp.x+0.5D,bz=wp.z+0.5D;if(mc.player.getDistanceSq(bx,wp.y,bz)>65536.0D)continue;
@@ -549,11 +557,64 @@ public final class PlutanaHooks {
     emitted++;
    }
   }
-  if(PlutanaSettings.compassHud){float yaw=mc.player.rotationYaw%360.0F;if(yaw<0)yaw+=360.0F;String[] dirs={"S","SW","W","NW","N","NE","E","SE"};int index=Math.round(yaw/45.0F)%8;panel(s,mc,(sw-78)/2,8,"COMPASS",new String[]{dirs[index]+"  "+Math.round(yaw)+"°"});}
-  if(PlutanaSettings.targetBlockInfo&&mc.objectMouseOver instanceof net.minecraft.util.math.BlockRayTraceResult){BlockPos bp=((net.minecraft.util.math.BlockRayTraceResult)mc.objectMouseOver).getPos();String block=mc.world.getBlockState(bp).getBlock().getTranslationKey();panel(s,mc,(sw-190)/2,sh-48,"BLOCK",new String[]{block+"  "+bp.getX()+" "+bp.getY()+" "+bp.getZ()});}
+  if(PlutanaSettings.compassHud){float yaw=mc.player.rotationYaw%360.0F;if(yaw<0)yaw+=360.0F;String[] dirs={"S","SW","W","NW","N","NE","E","SE"};int index=Math.round(yaw/45.0F)%8;panel(s,mc,PlutanaSettings.hudX("compass",(sw-78)/2),PlutanaSettings.hudY("compass",8),"COMPASS",new String[]{dirs[index]+"  "+Math.round(yaw)+"°"});}
+  if(PlutanaSettings.targetBlockInfo&&mc.objectMouseOver instanceof net.minecraft.util.math.BlockRayTraceResult){BlockPos bp=((net.minecraft.util.math.BlockRayTraceResult)mc.objectMouseOver).getPos();String block=mc.world.getBlockState(bp).getBlock().getTranslationKey();panel(s,mc,PlutanaSettings.hudX("block",(sw-190)/2),PlutanaSettings.hudY("block",sh-48),"BLOCK",new String[]{block+"  "+bp.getX()+" "+bp.getY()+" "+bp.getZ()});}
   if(PlutanaSettings.crosshairDot){int cx=sw/2,cy=sh/2;AbstractGui.fill(s,cx-1,cy-1,cx+2,cy+2,0xFFFFFFFF);}
   // No custom heart row is drawn; Minecraft's vanilla health HUD remains untouched.
  }
+}
+''', encoding="utf-8")
+
+
+(pkg / "PlutanaReorganizeScreen.java").write_text(r'''package com.plutana.client;
+import com.mojang.blaze3d.matrix.MatrixStack;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.AbstractGui;
+import net.minecraft.client.gui.screen.Screen;
+import net.minecraft.util.text.StringTextComponent;
+import java.util.ArrayList;
+import java.util.List;
+public final class PlutanaReorganizeScreen extends Screen {
+ private final Screen parent;
+ private final List<Item> items=new ArrayList<Item>();
+ private int dragging=-1,offX,offY;
+ private static final class Item {String key,label;int x,y,w,h;Item(String k,String l,int x,int y,int w,int h){key=k;label=l;this.x=x;this.y=y;this.w=w;this.h=h;}}
+ public PlutanaReorganizeScreen(Screen p){super(new StringTextComponent("Re organize screen"));parent=p;}
+ @Override protected void init(){refreshItems();}
+ private void add(String key,String label,boolean enabled,int dx,int dy,int w,int h){if(!enabled)return;items.add(new Item(key,label,PlutanaSettings.hudX(key,dx),PlutanaSettings.hudY(key,dy),w,h));}
+ private void refreshItems(){
+  items.clear();Minecraft mc=Minecraft.getInstance();if(mc==null)return;int sw=mc.getMainWindow().getScaledWidth(),sh=mc.getMainWindow().getScaledHeight();
+  add("watermark","PLUTANA",PlutanaSettings.watermark,3,4,130,20);
+  add("status","STATUS / FPS / XYZ",PlutanaSettings.showFps||PlutanaSettings.showMemory||PlutanaSettings.showCoordinates,8,30,150,44);
+  add("keystrokes","KEYSTROKES",PlutanaSettings.keystrokes,8,sh-108,92,64);
+  add("cps","CLICK COUNTER",PlutanaSettings.cpsCounter,sw-150,8,142,36);
+  add("session","SESSION TIMER",PlutanaSettings.sessionTimer,sw-112,sh-39,108,34);
+  add("armor","ARMOR / TOOL DURABILITY",PlutanaSettings.armorDisplay,6,sh-100,142,90);
+  add("target","TARGET INFO",PlutanaSettings.targetInfo,(sw-190)/2,sh-78,190,38);
+  add("waypoints","WAYPOINTS",PlutanaSettings.waypointHud,sw-190,38,190,64);
+  add("compass","COMPASS",PlutanaSettings.compassHud,(sw-78)/2,8,78,34);
+  add("block","TARGET BLOCK",PlutanaSettings.targetBlockInfo,(sw-190)/2,sh-48,190,38);
+ }
+ @Override public void render(MatrixStack m,int mx,int my,float pt){
+  renderBackground(m);AbstractGui.fill(m,0,0,width,height,0x70030810);
+  font.drawStringWithShadow(m,"RE ORGANIZE SCREEN",12,12,0xFFFFFFFF);
+  font.drawStringWithShadow(m,"Drag each highlighted HUD item. Positions save automatically.",12,26,0xFFB8C4D4);
+  AbstractGui.fill(m,width-112,8,width-8,30,0xFF252F3D);font.drawStringWithShadow(m,"BACK TO MENU",width-104,16,0xFFFFFFFF);
+  for(Item it:items){int c=dragging>=0&&items.get(dragging)==it?0xCC8B6CFF:0xAA4B9DCE;AbstractGui.fill(m,it.x,it.y,it.x+it.w,it.y+it.h,0x553A4658);AbstractGui.fill(m,it.x,it.y,it.x+it.w,it.y+1,c);AbstractGui.fill(m,it.x,it.y+it.h-1,it.x+it.w,it.y+it.h,c);AbstractGui.fill(m,it.x,it.y,it.x+1,it.y+it.h,c);AbstractGui.fill(m,it.x+it.w-1,it.y,it.x+it.w,it.y+it.h,c);font.drawStringWithShadow(m,it.label,it.x+5,it.y+5,0xFFFFFFFF);}
+  super.render(m,mx,my,pt);
+ }
+ @Override public boolean mouseClicked(double mx,double my,int b){
+  if(b==0&&mx>=width-112&&mx<=width-8&&my>=8&&my<=30){minecraft.displayGuiScreen(parent);return true;}
+  if(b==0){for(int i=items.size()-1;i>=0;i--){Item it=items.get(i);if(mx>=it.x&&mx<=it.x+it.w&&my>=it.y&&my<=it.y+it.h){dragging=i;offX=(int)mx-it.x;offY=(int)my-it.y;return true;}}}
+  return super.mouseClicked(mx,my,b);
+ }
+ @Override public boolean mouseDragged(double mx,double my,int b,double dx,double dy){
+  if(dragging>=0&&b==0){Item it=items.get(dragging);it.x=Math.max(0,Math.min(width-it.w,(int)mx-offX));it.y=Math.max(34,Math.min(height-it.h,(int)my-offY));PlutanaSettings.setHudPosition(it.key,it.x,it.y);return true;}
+  return super.mouseDragged(mx,my,b,dx,dy);
+ }
+ @Override public boolean mouseReleased(double mx,double my,int b){if(b==0&&dragging>=0){dragging=-1;PlutanaSettings.save();return true;}return super.mouseReleased(mx,my,b);}
+ @Override public boolean keyPressed(int key,int scan,int mods){if(key==256){PlutanaSettings.save();minecraft.displayGuiScreen(parent);return true;}return super.keyPressed(key,scan,mods);}
+ @Override public boolean isPauseScreen(){return true;}
 }
 ''', encoding="utf-8")
 

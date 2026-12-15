@@ -276,39 +276,7 @@ public final class PlutanaHooks {
             int cx = mc.getMainWindow().getScaledWidth()/2, cy = mc.getMainWindow().getScaledHeight()/2;
             AbstractGui.fill(stack,cx-1,cy-1,cx+2,cy+2,0xFFFFFFFF);
         }
-        renderProfile(stack, mc);
-    }
 
-    /** Compact player identity card using the active Minecraft skin and username. */
-    private static void renderProfile(MatrixStack stack, Minecraft mc) {
-        String username = mc.player.getName().getString();
-        if (username == null || username.trim().isEmpty()) username = "Player";
-        int sw = mc.getMainWindow().getScaledWidth();
-        int sh = mc.getMainWindow().getScaledHeight();
-        int left = 12, bottom = sh - 12;
-        int cardW = Math.min(190, Math.max(142, sw - 24));
-        int top = bottom - 42;
-        AbstractGui.fill(stack, left + 1, top + 1, left + cardW + 1, bottom + 1, 0x55000000);
-        AbstractGui.fill(stack, left, top, left + cardW, bottom, 0xE90D1119);
-        AbstractGui.fill(stack, left, top, left + 2, bottom, PlutanaSettings.accent());
-        // Circular profile medallion behind the player's own Minecraft skin face.
-        AbstractGui.fill(stack, left + 7, top + 5, left + 37, top + 35, 0xFF30213F);
-        try {
-            mc.getTextureManager().bindTexture(mc.player.getLocationSkin());
-            AbstractGui.blit(stack, left + 10, top + 8, 8, 8, 24, 24, 64, 64);
-            // Mask the four corners so the skin face reads as a circular avatar.
-            AbstractGui.fill(stack, left + 10, top + 8, left + 16, top + 14, 0xFF30213F);
-            AbstractGui.fill(stack, left + 28, top + 8, left + 34, top + 14, 0xFF30213F);
-            AbstractGui.fill(stack, left + 10, top + 26, left + 16, top + 32, 0xFF30213F);
-            AbstractGui.fill(stack, left + 28, top + 26, left + 34, top + 32, 0xFF30213F);
-        } catch (Throwable ignored) {
-            AbstractGui.fill(stack, left + 10, top + 8, left + 34, top + 32, 0xFF6E4A91);
-            mc.fontRenderer.drawStringWithShadow(stack, username.substring(0, 1).toUpperCase(java.util.Locale.ROOT), left + 18, top + 16, 0xFFFFFFFF);
-        }
-        mc.fontRenderer.drawStringWithShadow(stack, username, left + 44, top + 9, 0xFFF3F4F7);
-        mc.fontRenderer.drawStringWithShadow(stack, "MINECRAFT 1.16.5", left + 44, top + 23, 0xFF9CA6B5);
-        AbstractGui.fill(stack, left + cardW - 13, top + 12, left + cardW - 9, top + 16, 0xFF65C98B);
-    }
 }
 ''', encoding="utf-8")
 

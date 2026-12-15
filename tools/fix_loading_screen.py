@@ -45,52 +45,9 @@ public final class PlutanaLoadingScreen {
     private static boolean forestAttempted = false;
     private PlutanaLoadingScreen() {}
 
-    public static float progress(Object screen) {
-        if (screen == null) return 0.0F;
-
-        // Read only the reload task first. Other screen fields may contain
-        // unrelated objects that also expose progress-like methods.
-        float actual = -1.0F;
-        try {
-            for (Class<?> type = screen.getClass(); type != null; type = type.getSuperclass()) {
-                try {
-                    java.lang.reflect.Field reloadField = type.getDeclaredField("reload");
-                    reloadField.setAccessible(true);
-                    Object reload = reloadField.get(screen);
-                    if (reload != null) {
-                        java.lang.reflect.Method method = reload.getClass().getMethod("getActualProgress");
-                        Object value = method.invoke(reload);
-                        if (value instanceof Number) {
-                            actual = ((Number) value).floatValue();
-                            break;
-                        }
-                    }
-                } catch (NoSuchFieldException ignored) {
-                }
-            }
-        } catch (Throwable ignored) {}
-
-        // Minecraft also maintains a smoothed currentProgress value. Take the
-        // higher of the two so a temporary zero from the async task cannot
-        // pin the visible bar at 0 while the native loading screen advances.
-        float smoothed = -1.0F;
-        try {
-            for (Class<?> type = screen.getClass(); type != null; type = type.getSuperclass()) {
-                try {
-                    java.lang.reflect.Field field = type.getDeclaredField("currentProgress");
-                    field.setAccessible(true);
-                    Object value = field.get(screen);
-                    if (value instanceof Number) {
-                        smoothed = ((Number) value).floatValue();
-                        break;
-                    }
-                } catch (NoSuchFieldException ignored) {}
-            }
-        } catch (Throwable ignored) {}
-
-        float result = Math.max(actual, smoothed);
-        if (result < 0.0F || Float.isNaN(result) || Float.isInfinite(result)) return 0.0F;
-        return Math.max(0.0F, Math.min(1.0F, result));
+    public static float progress(float value) {
+        if (Float.isNaN(value) || Float.isInfinite(value)) return 0.0F;
+        return Math.max(0.0F, Math.min(1.0F, value));
     }
 
     private static void ensureForestTexture(Minecraft mc) {

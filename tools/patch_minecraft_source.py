@@ -599,22 +599,22 @@ public final class PlutanaLoadingScreen {
     /** Resolve the reload task without depending on MCP field names. */
     public static float progress(Object screen) {
         if (screen == null) return 0.0F;
+        float value = 0.0F;
+        // ResourceLoadProgressGui has one primitive float field: its smoothed
+        // currentProgress. Read it by type so this works with MCP and SRG names.
         for (Class<?> type = screen.getClass(); type != null; type = type.getSuperclass()) {
             for (java.lang.reflect.Field field : type.getDeclaredFields()) {
+                if (field.getType() != Float.TYPE) continue;
                 try {
                     field.setAccessible(true);
-                    Object value = field.get(screen);
-                    if (value == null) continue;
-                    for (java.lang.reflect.Method method : value.getClass().getMethods()) {
-                        if ("getActualProgress".equals(method.getName()) && method.getParameterTypes().length == 0) {
-                            Object result = method.invoke(value);
-                            if (result instanceof Number) return Math.max(0.0F, Math.min(1.0F, ((Number) result).floatValue()));
-                        }
+                    float candidate = field.getFloat(screen);
+                    if (!Float.isNaN(candidate) && !Float.isInfinite(candidate)) {
+                        value = Math.max(value, candidate);
                     }
                 } catch (Throwable ignored) {}
             }
         }
-        return 0.0F;
+        return Math.max(0.0F, Math.min(1.0F, value));
     }
 
     public static void render(MatrixStack matrices, float progress) {

@@ -292,7 +292,6 @@ public final class PlutanaScreen extends Screen {
    t("Target block card","Show the block you are looking at",PlutanaSettings.targetBlockInfo,()->PlutanaSettings.targetBlockInfo=!PlutanaSettings.targetBlockInfo);
    t("Center dot","Draw a small custom crosshair dot",PlutanaSettings.crosshairDot,()->PlutanaSettings.crosshairDot=!PlutanaSettings.crosshairDot);
    t("HUD backgrounds","Add dark backing panels to HUD cards",PlutanaSettings.hudBackground,()->PlutanaSettings.hudBackground=!PlutanaSettings.hudBackground);
-   a("Heart color","Customize the in-game health heart color",()->{pickerHeart=true;pickerOutline=false;pendingAccent=PlutanaSettings.heartColor&0xFFFFFF;pickerOpen=true;});
   } else if(tab==1){
    t("Waypoint HUD","Show waypoint names, distance and coordinates",PlutanaSettings.waypointHud,()->PlutanaSettings.waypointHud=!PlutanaSettings.waypointHud);
    t("Beacon light columns","Show glowing particle beams at visible waypoints",PlutanaSettings.waypointBeacons,()->PlutanaSettings.waypointBeacons=!PlutanaSettings.waypointBeacons);
@@ -374,7 +373,9 @@ public final class PlutanaScreen extends Screen {
   AbstractGui.fill(m,pvx+7,pvy+7,pvx+pvw-7,pvy+pvh-7,0xFF111B1A);
   label(m,"FPS: 144",pvx+13,pvy+14,0xFFE2E6EC);label(m,"XYZ: 100.5 / 64.0 / -23.7",pvx+13,pvy+27,0xFFE2E6EC);
   label(m,"+",pvx+pvw/2-3,pvy+pvh/2-5,ac);
-  // Clean preview: no health hearts, armor row, or inventory hotbar.
+  // Compact equipment and hotbar preview; the health-heart row is intentionally omitted.
+  for(int i=0;i<10;i++){int hx=pvx+10+i*10,hy=pvy+pvh-29;AbstractGui.fill(m,hx,hy,hx+8,hy+7,0xFF303944);if(i<8)AbstractGui.fill(m,hx+1,hy+1,hx+7,hy+6,0xFFB66AE8);}
+  for(int i=0;i<9;i++){int hx=pvx+9+i*13,hy=pvy+pvh-17;AbstractGui.fill(m,hx,hy,hx+11,hy+13,0xFF6D7781);AbstractGui.fill(m,hx+1,hy+1,hx+10,hy+12,0xFF151B22);}
   int resetY=contentBottom-34;AbstractGui.fill(m,right+12,resetY,right+rightW-12,resetY+25,0xFF202630);label(m,"↻   RESET SETTINGS",right+25,resetY+8,WHITE);
   // Scrollbar and footer
   int track=bottom-top,thumb=max==0?track:Math.max(18,track*track/(track+max)),ty=top+(max==0?0:(track-thumb)*scroll/Math.max(1,max));

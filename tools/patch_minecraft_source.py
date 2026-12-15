@@ -126,6 +126,13 @@ public final class PlutanaSettings {
     public static boolean waypointHud = false, waypointSet = false, lowUpdateRate = false;
     public static boolean compassHud = false, targetBlockInfo = false;
     public static int waypointX = 0, waypointY = 0, waypointZ = 0;
+    public static final java.util.List<Waypoint> waypoints = new java.util.ArrayList<Waypoint>();
+    public static int selectedWaypoint = 0;
+    public static boolean waypointBeacons = true;
+    public static final class Waypoint { public String name; public int x,y,z,color; public boolean visible=true; public Waypoint(String n,int x,int y,int z,int c){name=n;this.x=x;this.y=y;this.z=z;color=c;} }
+    public static Waypoint selected(){return waypoints.isEmpty()?null:waypoints.get(Math.floorMod(selectedWaypoint,waypoints.size()));}
+    public static void addWaypoint(String n,int x,int y,int z){int[] c=outline();waypoints.add(new Waypoint(n,x,y,z,(c[0]<<16)|(c[1]<<8)|c[2]));selectedWaypoint=waypoints.size()-1;syncLegacy();save();}
+    public static void syncLegacy(){Waypoint w=selected();waypointSet=w!=null;if(w!=null){waypointX=w.x;waypointY=w.y;waypointZ=w.z;}}
     private static boolean loaded = false;
     private static final int[][] OUTLINE = {{80,190,255},{180,110,255},{255,190,70},{100,230,150},{255,255,255},{255,100,130}};
     private static final int[][] ACCENT = {{80,190,255},{180,110,255},{100,220,160},{255,170,80},{245,105,145},{245,247,250}};
@@ -168,6 +175,10 @@ public final class PlutanaSettings {
             waypointX = Integer.parseInt(p.getProperty("world.waypointX", "0"));
             waypointY = Integer.parseInt(p.getProperty("world.waypointY", "0"));
             waypointZ = Integer.parseInt(p.getProperty("world.waypointZ", "0"));
+            waypointBeacons=Boolean.parseBoolean(p.getProperty("world.waypointBeacons","true"));
+            int waypointCount=Math.min(32,Integer.parseInt(p.getProperty("waypoint.count","0")));
+            for(int i=0;i<waypointCount;i++){String k="waypoint."+i+".";Waypoint wp=new Waypoint(p.getProperty(k+"name","Waypoint "+(i+1)),Integer.parseInt(p.getProperty(k+"x","0")),Integer.parseInt(p.getProperty(k+"y","0")),Integer.parseInt(p.getProperty(k+"z","0")),Integer.parseInt(p.getProperty(k+"color","16777215")));wp.visible=Boolean.parseBoolean(p.getProperty(k+"visible","true"));waypoints.add(wp);}
+            selectedWaypoint=Math.max(0,Integer.parseInt(p.getProperty("waypoint.selected","0")));syncLegacy();
             lowUpdateRate = Boolean.parseBoolean(p.getProperty("performance.lowUpdateRate", "false"));
             compassHud = Boolean.parseBoolean(p.getProperty("hud.compass", "false"));
             targetBlockInfo = Boolean.parseBoolean(p.getProperty("hud.targetBlock", "false"));
@@ -209,6 +220,9 @@ public final class PlutanaSettings {
         p.setProperty("world.waypointX", Integer.toString(waypointX));
         p.setProperty("world.waypointY", Integer.toString(waypointY));
         p.setProperty("world.waypointZ", Integer.toString(waypointZ));
+        p.setProperty("world.waypointBeacons",Boolean.toString(waypointBeacons));
+        p.setProperty("waypoint.count",Integer.toString(waypoints.size()));p.setProperty("waypoint.selected",Integer.toString(selectedWaypoint));
+        for(int i=0;i<waypoints.size();i++){Waypoint wp=waypoints.get(i);String k="waypoint."+i+".";p.setProperty(k+"name",wp.name);p.setProperty(k+"x",Integer.toString(wp.x));p.setProperty(k+"y",Integer.toString(wp.y));p.setProperty(k+"z",Integer.toString(wp.z));p.setProperty(k+"color",Integer.toString(wp.color));p.setProperty(k+"visible",Boolean.toString(wp.visible));}
         p.setProperty("performance.lowUpdateRate", Boolean.toString(lowUpdateRate));
         p.setProperty("hud.compass", Boolean.toString(compassHud));
         p.setProperty("hud.targetBlock", Boolean.toString(targetBlockInfo));
@@ -278,9 +292,12 @@ public final class PlutanaScreen extends Screen {
    t("HUD backgrounds","Add dark backing panels to HUD cards",PlutanaSettings.hudBackground,()->PlutanaSettings.hudBackground=!PlutanaSettings.hudBackground);
    a("Heart color","Customize the in-game health heart color",()->{pickerHeart=true;pickerOutline=false;pendingAccent=PlutanaSettings.heartColor&0xFFFFFF;pickerOpen=true;});
   } else if(tab==1){
-   t("Waypoint HUD","Show distance and XYZ for your waypoint",PlutanaSettings.waypointHud,()->PlutanaSettings.waypointHud=!PlutanaSettings.waypointHud);
-   a(PlutanaSettings.waypointSet?"Update waypoint here":"Set waypoint here","Save your current position • no keybind",()->{if(minecraft.player!=null){net.minecraft.util.math.BlockPos p=minecraft.player.getPosition();PlutanaSettings.waypointX=p.getX();PlutanaSettings.waypointY=p.getY();PlutanaSettings.waypointZ=p.getZ();PlutanaSettings.waypointSet=true;}});
-   a("Clear waypoint","Remove the saved waypoint",()->PlutanaSettings.waypointSet=false);
+   t("Waypoint HUD","Show waypoint names, distance and coordinates",PlutanaSettings.waypointHud,()->PlutanaSettings.waypointHud=!PlutanaSettings.waypointHud);
+   t("Beacon light columns","Show glowing particle beams at visible waypoints",PlutanaSettings.waypointBeacons,()->PlutanaSettings.waypointBeacons=!PlutanaSettings.waypointBeacons);
+   a("＋  Add waypoint here","Create another named marker at your current position",()->{if(minecraft.player!=null){net.minecraft.util.math.BlockPos p=minecraft.player.getPosition();PlutanaSettings.addWaypoint("Waypoint "+(PlutanaSettings.waypoints.size()+1),p.getX(),p.getY(),p.getZ());}});
+   a(PlutanaSettings.selected()==null?"No waypoint selected":"Selected: "+PlutanaSettings.selected().name,"Cycle through saved waypoint markers",()->{if(!PlutanaSettings.waypoints.isEmpty()){PlutanaSettings.selectedWaypoint=(PlutanaSettings.selectedWaypoint+1)%PlutanaSettings.waypoints.size();PlutanaSettings.syncLegacy();}});
+   a("Waypoint color","Customize the selected marker color",()->{PlutanaSettings.Waypoint wp=PlutanaSettings.selected();if(wp!=null){pickerOutline=false;pickerHeart=false;pendingAccent=wp.color&0xFFFFFF;pickerOpen=true;}});
+   a("Delete selected waypoint","Remove only the selected marker",()->{if(!PlutanaSettings.waypoints.isEmpty()){PlutanaSettings.waypoints.remove(Math.floorMod(PlutanaSettings.selectedWaypoint,PlutanaSettings.waypoints.size()));PlutanaSettings.selectedWaypoint=Math.max(0,PlutanaSettings.selectedWaypoint-1);PlutanaSettings.syncLegacy();}});
   } else if(tab==2){
    t("Block outline","Show the custom targeted-block outline",PlutanaSettings.blockOutlineEnabled,()->PlutanaSettings.blockOutlineEnabled=!PlutanaSettings.blockOutlineEnabled);
    a("Outline color: "+PlutanaSettings.outlineName(),"Open the outline color wheel",()->{pickerOutline=true;int[] c=PlutanaSettings.outline();pendingAccent=(c[0]<<16)|(c[1]<<8)|c[2];pickerOpen=true;});
@@ -373,7 +390,7 @@ public final class PlutanaScreen extends Screen {
  }
  private void renderColorPicker(MatrixStack m){int px=(width-230)/2,py=(height-238)/2;AbstractGui.fill(m,px-3,py-3,px+233,py+241,0xF0060910);AbstractGui.fill(m,px,py,px+230,py+238,0xFF171E28);AbstractGui.fill(m,px,py,px+230,py+3,accent());label(m,pickerHeart?"HEART COLOR":pickerOutline?"OUTLINE COLOR":"ACCENT COLOR",px+13,py+13,WHITE);label(m,"X",px+210,py+13,WHITE);drawWheel(m,px+78,py+111,62,pendingAccent);AbstractGui.fill(m,px+153,py+85,px+216,py+116,0xFF000000|pendingAccent);label(m,String.format("#%06X",pendingAccent&0xFFFFFF),px+153,py+126,WHITE);AbstractGui.fill(m,px+145,py+199,px+216,py+222,accent());label(m,"SAVE",px+165,py+207,WHITE);}
  private void chooseColor(double mx,double my){int px=(width-230)/2,py=(height-238)/2,cx=px+78,cy=py+111;double dx=mx-cx,dy=my-cy,d=Math.sqrt(dx*dx+dy*dy);if(d<=62){float hue=(float)((Math.atan2(dy,dx)/(Math.PI*2)+1)%1);pendingAccent=java.awt.Color.HSBtoRGB(hue,(float)(d/62),1.0F)&0xFFFFFF;}}
- private void selectColor(){if(pickerHeart)PlutanaSettings.heartColor=0xFF000000|pendingAccent;else if(pickerOutline)PlutanaSettings.customOutlineColor=pendingAccent;else PlutanaSettings.customAccentColor=pendingAccent;PlutanaSettings.save();pickerOpen=false;pickerHeart=false;build();}
+ private void selectColor(){if(pickerHeart)PlutanaSettings.heartColor=0xFF000000|pendingAccent;else if(tab==1&&PlutanaSettings.selected()!=null)PlutanaSettings.selected().color=pendingAccent;else if(pickerOutline)PlutanaSettings.customOutlineColor=pendingAccent;else PlutanaSettings.customAccentColor=pendingAccent;PlutanaSettings.save();pickerOpen=false;pickerHeart=false;build();}
  @Override public boolean mouseClicked(double mx,double my,int b){if(b==0){if(pickerOpen){int px=(width-230)/2,py=(height-238)/2;if(mx>=px+204&&mx<=px+228&&my>=py+3&&my<=py+29){pickerOpen=false;pickerHeart=false;return true;}if(mx>=px+140&&mx<=px+220&&my>=py+193&&my<=py+228){selectColor();return true;}chooseColor(mx,my);return true;}
   if(mx>=x&&mx<=x+w&&my>=y+3&&my<=y+47){draggingWindow=true;dragX=(int)mx-x;dragY=(int)my-y;return true;}
   int navW=(w-32)/6;for(int i=0;i<6;i++){int nx=x+16+i*navW;if(mx>=nx&&mx<=nx+navW-4&&my>=y+53&&my<=y+81){tab=i;scroll=0;build();return true;}}
@@ -458,7 +475,8 @@ public final class PlutanaHooks {
   if(PlutanaSettings.sessionTimer){long sec=(System.currentTimeMillis()-sessionStart)/1000L;String time=String.format(java.util.Locale.ROOT,"%02d:%02d:%02d",sec/3600,(sec/60)%60,sec%60);panel(s,mc,sw-112,sh-39,"SESSION",new String[]{time});}
   if(PlutanaSettings.armorDisplay){java.util.List<String> a=new java.util.ArrayList<String>();for(ItemStack it:mc.player.inventory.armorInventory){if(it==null||it.isEmpty())a.add("--");else if(it.isDamageable())a.add(String.valueOf(it.getMaxDamage()-it.getDamage()));else a.add("OK");}panel(s,mc,8,sh-42,"ARMOR",new String[]{"H "+a.get(3)+" C "+a.get(2)+" L "+a.get(1)+" B "+a.get(0)});}
   if(PlutanaSettings.targetInfo&&!cachedTarget.isEmpty())panel(s,mc,(sw-190)/2,sh-78,"TARGET",new String[]{cachedTarget});
-  if(PlutanaSettings.waypointHud&&PlutanaSettings.waypointSet){double dx=PlutanaSettings.waypointX-mc.player.getPosX(),dy=PlutanaSettings.waypointY-mc.player.getPosY(),dz=PlutanaSettings.waypointZ-mc.player.getPosZ();double dist=Math.sqrt(dx*dx+dy*dy+dz*dz);panel(s,mc,sw-150,38,"WAYPOINT",new String[]{String.format(java.util.Locale.ROOT,"%.1fm",dist),"XYZ "+PlutanaSettings.waypointX+" "+PlutanaSettings.waypointY+" "+PlutanaSettings.waypointZ});}
+  if(PlutanaSettings.waypointHud&&!PlutanaSettings.waypoints.isEmpty()){java.util.List<String> lines=new java.util.ArrayList<String>();int shown=0;for(PlutanaSettings.Waypoint wp:PlutanaSettings.waypoints){if(!wp.visible||shown>=4)continue;double dx=wp.x-mc.player.getPosX(),dy=wp.y-mc.player.getPosY(),dz=wp.z-mc.player.getPosZ();double dist=Math.sqrt(dx*dx+dy*dy+dz*dz);lines.add(wp.name+"  "+String.format(java.util.Locale.ROOT,"%.0fm",dist));shown++;}if(!lines.isEmpty())panel(s,mc,sw-190,38,"WAYPOINTS",lines.toArray(new String[0]));}
+  if(PlutanaSettings.waypointBeacons&&tick%5L==0){for(PlutanaSettings.Waypoint wp:PlutanaSettings.waypoints){if(!wp.visible)continue;double bx=wp.x+0.5D,bz=wp.z+0.5D;if(mc.player.getDistanceSq(bx,wp.y,bz)>65536.0D)continue;for(int by=1;by<=32;by+=2)mc.world.addParticle(net.minecraft.particles.ParticleTypes.END_ROD,bx,wp.y+by,bz,0.0D,0.015D,0.0D);}}
   if(PlutanaSettings.compassHud){float yaw=mc.player.rotationYaw%360.0F;if(yaw<0)yaw+=360.0F;String[] dirs={"S","SW","W","NW","N","NE","E","SE"};int index=Math.round(yaw/45.0F)%8;panel(s,mc,(sw-78)/2,8,"COMPASS",new String[]{dirs[index]+"  "+Math.round(yaw)+"°"});}
   if(PlutanaSettings.targetBlockInfo&&mc.objectMouseOver instanceof net.minecraft.util.math.BlockRayTraceResult){BlockPos bp=((net.minecraft.util.math.BlockRayTraceResult)mc.objectMouseOver).getPos();String block=mc.world.getBlockState(bp).getBlock().getTranslationKey();panel(s,mc,(sw-190)/2,sh-48,"BLOCK",new String[]{block+"  "+bp.getX()+" "+bp.getY()+" "+bp.getZ()});}
   if(PlutanaSettings.crosshairDot){int cx=sw/2,cy=sh/2;AbstractGui.fill(s,cx-1,cy-1,cx+2,cy+2,0xFFFFFFFF);}

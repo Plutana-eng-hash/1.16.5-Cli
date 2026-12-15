@@ -228,7 +228,7 @@ public final class PlutanaScreen extends Screen {
    font.drawString(m,username.substring(0,1).toUpperCase(java.util.Locale.ROOT),ax+11,ay+11,WHITE);
   }
   font.drawString(m,"PLAYER",px+45,py+8,MUTED);
-  font.drawString(m,font.trimStringToWidth(username,75),px+45,py+20,WHITE);
+  String shownName=username; while(shownName.length()>1 && font.getStringWidth(shownName)>75) shownName=shownName.substring(0,shownName.length()-1); if(!shownName.equals(username)) shownName=shownName.substring(0,Math.max(1,shownName.length()-1))+"…";\n  font.drawString(m,shownName,px+45,py+20,WHITE);
   AbstractGui.fill(m,px+45,py+34,px+49,py+38,0xFF65C98B);
   font.drawString(m,"IN GAME",px+53,py+32,0xFF9CA6B5);
  }

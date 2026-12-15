@@ -273,7 +273,7 @@ public final class PlutanaScreen extends Screen {
  private String hoverName="",hoverDescription=""; private int hoverX,hoverY;
  private static class Row {String n,d;int y;boolean toggle,on;Runnable run;Row(String n,String d,boolean t,boolean o,Runnable r){this.n=n;this.d=d;toggle=t;on=o;run=r;}}
  public PlutanaScreen(Screen p){super(new StringTextComponent("Plutana"));parent=p;PlutanaSettings.load();}
- @Override protected void init(){w=Math.min(760,width-24);h=Math.min(390,height-24);x=(width-w)/2;y=(height-h)/2;top=y+105;bottom=y+h-42;build();}
+ @Override protected void init(){w=Math.min(700,width-24);h=Math.min(350,height-24);x=(width-w)/2;y=(height-h)/2;top=y+105;bottom=y+h-42;build();}
  private void t(String n,String d,boolean v,Runnable r){rows.add(new Row(n,d,true,v,r));}
  private void a(String n,String d,Runnable r){rows.add(new Row(n,d,false,false,r));}
  private void build(){
@@ -292,6 +292,7 @@ public final class PlutanaScreen extends Screen {
    t("Target block card","Show the block you are looking at",PlutanaSettings.targetBlockInfo,()->PlutanaSettings.targetBlockInfo=!PlutanaSettings.targetBlockInfo);
    t("Center dot","Draw a small custom crosshair dot",PlutanaSettings.crosshairDot,()->PlutanaSettings.crosshairDot=!PlutanaSettings.crosshairDot);
    t("HUD backgrounds","Add dark backing panels to HUD cards",PlutanaSettings.hudBackground,()->PlutanaSettings.hudBackground=!PlutanaSettings.hudBackground);
+   a("Choose accent color","Open the interface accent color wheel",()->{pickerOutline=false;pickerWaypoint=false;pendingAccent=PlutanaSettings.customAccentColor!=0?PlutanaSettings.customAccentColor:(accent()&0xFFFFFF);pickerOpen=true;});
   } else if(tab==1){
    t("Waypoint HUD","Show waypoint names, distance and coordinates",PlutanaSettings.waypointHud,()->PlutanaSettings.waypointHud=!PlutanaSettings.waypointHud);
    t("Beacon light columns","Show glowing particle beams at visible waypoints",PlutanaSettings.waypointBeacons,()->PlutanaSettings.waypointBeacons=!PlutanaSettings.waypointBeacons);
@@ -301,7 +302,7 @@ public final class PlutanaScreen extends Screen {
    a("Delete selected waypoint","Remove only the selected marker",()->{if(!PlutanaSettings.waypoints.isEmpty()){PlutanaSettings.waypoints.remove(Math.floorMod(PlutanaSettings.selectedWaypoint,PlutanaSettings.waypoints.size()));PlutanaSettings.selectedWaypoint=Math.max(0,PlutanaSettings.selectedWaypoint-1);PlutanaSettings.syncLegacy();}});
   } else if(tab==2){
    t("Block outline","Show the custom targeted-block outline",PlutanaSettings.blockOutlineEnabled,()->PlutanaSettings.blockOutlineEnabled=!PlutanaSettings.blockOutlineEnabled);
-   a("Outline color: "+PlutanaSettings.outlineName(),"Open the outline color wheel",()->{pickerOutline=true;pickerWaypoint=false;int[] c=PlutanaSettings.outline();pendingAccent=(c[0]<<16)|(c[1]<<8)|c[2];pickerOpen=true;});
+   a("Choose outline color","Open the block outline color wheel",()->{pickerOutline=true;pickerWaypoint=false;int[] c=PlutanaSettings.outline();pendingAccent=(c[0]<<16)|(c[1]<<8)|c[2];pickerOpen=true;});
   } else if(tab==3){
    t("Entity outlines","Enable local entity outlines",PlutanaSettings.entityEsp,()->PlutanaSettings.entityEsp=!PlutanaSettings.entityEsp);
    t("Players","Include player entities",PlutanaSettings.espPlayers,()->PlutanaSettings.espPlayers=!PlutanaSettings.espPlayers);
@@ -332,11 +333,10 @@ public final class PlutanaScreen extends Screen {
   String[] names={"HUD","WAYPOINTS","BLOCKS","ENTITY","PERFORMANCE"};
   int navW=(w-32)/5;
   for(int i=0;i<5;i++){int nx=x+16+i*navW,ny=y+53,nw=navW-4; if(i==tab){panel(m,nx,ny,nx+nw,ny+27,ac);label(m,names[i],nx+10,ny+9,WHITE);}else{panel(m,nx,ny,nx+nw,ny+27,0x70202732);label(m,names[i],nx+10,ny+9,MUTED);}}
-  int left=x+16,leftW=(w-42)*56/100,mid=left+leftW+10,midW=x+w-16-mid,right=mid,rightW=midW;
-  int contentTop=y+91,contentBottom=y+h-38;
-  // Two-column settings and appearance layout.
+  int left=x+16,leftW=w-32,mid=left,midW=leftW;
+  int contentTop=y+91,contentBottom=y+h-16;
+  // Single full-width settings panel; color pickers live in their own tabs.
   panel(m,left,contentTop,left+leftW,contentBottom,0xA90C1119);
-  panel(m,mid,contentTop,mid+midW,contentBottom,0xA90C1119);
   label(m,tab==0?"HUD SETTINGS":names[tab]+" SETTINGS",left+10,contentTop+8,WHITE);
   label(m,tab==0?"Customize your heads-up display.":"Configure client features.",left+10,contentTop+22,MUTED);
   top=contentTop+38;bottom=contentBottom-8;
@@ -345,21 +345,7 @@ public final class PlutanaScreen extends Screen {
   int ry=top+3-scroll; hoverName="";hoverDescription="";
   for(Row r:rows){r.y=ry;if(ry+28>=top&&ry<=bottom){int hover=mx>=left+5&&mx<=left+leftW-8&&my>=ry&&my<=ry+28?0x253F4A5C:0;panel(m,left+5,ry,left+leftW-8,ry+28,ROW|hover);int textWidth=leftW-64;label(m,fit(r.n,textWidth),left+12,ry+4,WHITE);label(m,fit(r.d,textWidth),left+12,ry+16,MUTED);if(r.toggle){int sx=left+leftW-49;AbstractGui.fill(m,sx,ry+6,sx+34,ry+22,r.on?ac:0xFF343B46);AbstractGui.fill(m,r.on?sx+19:sx+2,ry+8,r.on?sx+31:sx+14,ry+20,0xFFF1F3F7);}if(mx>=left+11&&mx<left+leftW-(r.toggle?57:8)&&my>=ry&&my<=ry+28){hoverName=r.n;hoverDescription=r.d;hoverX=(int)mx;hoverY=(int)my;}}ry+=32;}
   RenderSystem.disableScissor();
-  label(m,"✦  APPEARANCE",mid+12,contentTop+10,ac);
-  label(m,"Accent color",mid+12,contentTop+34,WHITE);
-  label(m,"Choose the interface highlight",mid+12,contentTop+47,MUTED);
-  int accentY=contentTop+64;
-  AbstractGui.fill(m,mid+12,accentY,mid+midW-12,accentY+30,0xFF202936);
-  AbstractGui.fill(m,mid+19,accentY+7,mid+39,accentY+23,accent());
-  label(m,"Choose accent color  ›",mid+48,accentY+11,WHITE);
-  AbstractGui.fill(m,mid+12,contentTop+108,mid+midW-12,contentTop+109,0x445E6878);
-  label(m,"Block outline color",mid+12,contentTop+121,WHITE);
-  int[] oc=PlutanaSettings.outline();
-  AbstractGui.fill(m,mid+12,contentTop+143,mid+midW-12,contentTop+173,0xFF202936);
-  AbstractGui.fill(m,mid+19,contentTop+150,mid+39,contentTop+166,0xFF000000|(oc[0]<<16)|(oc[1]<<8)|oc[2]);
-  label(m,"Choose outline color  ›",mid+48,contentTop+154,WHITE);
-  AbstractGui.fill(m,mid+12,contentBottom-37,mid+midW-12,contentBottom-10,0x552D1742);
-  label(m,"NUMPAD 0  •  OPEN MENU",mid+22,contentBottom-28,WHITE);
+  AbstractGui.fill(m,x+w-83,y+13,x+w-17,y+34,0xFF252D39);label(m,"INSERT",x+w-72,y+20,WHITE);
   // Scrollbar and footer
   int track=bottom-top,thumb=max==0?track:Math.max(18,track*track/(track+max)),ty=top+(max==0?0:(track-thumb)*scroll/Math.max(1,max));
   AbstractGui.fill(m,left+leftW-5,top,left+leftW-2,bottom,0xFF27303B);AbstractGui.fill(m,left+leftW-6,ty,left+leftW-1,ty+thumb,ac);
@@ -395,8 +381,6 @@ public final class PlutanaScreen extends Screen {
   int left=x+16,leftW=(w-42)*56/100,mid=left+leftW+10,midW=x+w-16-mid,ct=y+91,cb=y+h-38;
   
   if(mx>=left&&mx<=left+leftW&&my>=top&&my<=bottom)for(Row r:rows)if(my>=r.y&&my<=r.y+28&&mx<=left+leftW-9){r.run.run();save();return true;}
-  if(mx>=mid+10&&mx<=mid+midW-10&&my>=ct+64&&my<=ct+94){pickerOutline=false;pickerHeart=false;pickerWaypoint=false;pendingAccent=PlutanaSettings.customAccentColor!=0?PlutanaSettings.customAccentColor:(accent()&0xFFFFFF);pickerOpen=true;return true;}
-  if(mx>=mid+10&&mx<=mid+midW-10&&my>=ct+143&&my<=ct+173){pickerOutline=true;pickerWaypoint=false;int[] c=PlutanaSettings.outline();pendingAccent=(c[0]<<16)|(c[1]<<8)|c[2];pickerOpen=true;return true;}
   
   int track=bottom-top,thumb=max==0?track:Math.max(18,track*track/(track+max)),ty=top+(max==0?0:(track-thumb)*scroll/Math.max(1,max));if(mx>=left+leftW-9&&mx<=left+leftW+2&&my>=top&&my<=bottom){dragging=true;scrollOffset=(int)my-ty;return true;}
  }return super.mouseClicked(mx,my,b);}
@@ -405,7 +389,7 @@ public final class PlutanaScreen extends Screen {
  @Override public boolean mouseReleased(double mx,double my,int b){if(b==0){dragging=false;draggingWindow=false;sliderMode=-1;}return super.mouseReleased(mx,my,b);}
  @Override public boolean mouseScrolled(double mx,double my,double d){if(mx>=x+12&&mx<=x+w*0.4&&my>=top&&my<=bottom){scroll=Math.max(0,Math.min(max,scroll-(int)Math.signum(d)*32));return true;}return super.mouseScrolled(mx,my,d);}
  @Override public boolean keyPressed(int k,int s,int m){if(k==256){if(pickerOpen){pickerOpen=false;return true;}minecraft.displayGuiScreen(null);return true;}return super.keyPressed(k,s,m);}
- private void renderProfile(MatrixStack m){if(minecraft==null||minecraft.player==null)return;String username=minecraft.player.getName().getString();if(username==null||username.trim().isEmpty())username="Player";int px=x+w-150,py=y+5;AbstractGui.fill(m,px,py,px+136,py+38,0xFF1B222D);AbstractGui.fill(m,px,py,px+2,py+38,accent());int ax=px+6,ay=py+5;try{minecraft.getTextureManager().bindTexture(minecraft.player.getLocationSkin());AbstractGui.blit(m,ax,ay,28,28,8.0F,8.0F,8,8,64,64);AbstractGui.blit(m,ax,ay,28,28,40.0F,8.0F,8,8,64,64);}catch(Throwable ignored){AbstractGui.fill(m,ax,ay,ax+28,ay+28,0xFF6E4A91);}label(m,username.length()>12?username.substring(0,11)+"…":username,px+40,py+11,WHITE);label(m,"● ONLINE",px+40,py+24,0xFF75D69A);}
+ private void renderProfile(MatrixStack m){if(minecraft==null||minecraft.player==null)return;String username=minecraft.player.getName().getString();if(username==null||username.trim().isEmpty())username="Player";int px=x+w-150,py=y+5;AbstractGui.fill(m,px,py,px+136,py+38,0xFF1B222D);AbstractGui.fill(m,px,py,px+2,py+38,accent());int ax=px+6,ay=py+5;try{RenderSystem.enableTexture();RenderSystem.color4f(1.0F,1.0F,1.0F,1.0F);minecraft.getTextureManager().bindTexture(minecraft.player.getLocationSkin());AbstractGui.blit(m,ax,ay,28,28,8.0F,8.0F,8,8,64,64);AbstractGui.blit(m,ax,ay,28,28,40.0F,8.0F,8,8,64,64);RenderSystem.color4f(1.0F,1.0F,1.0F,1.0F);}catch(Throwable ignored){AbstractGui.fill(m,ax,ay,ax+28,ay+28,0xFF6E4A91);}label(m,username.length()>12?username.substring(0,11)+"…":username,px+40,py+11,WHITE);label(m,"● ONLINE",px+40,py+24,0xFF75D69A);}
  @Override public boolean isPauseScreen(){return true;}
 }
 

@@ -45,6 +45,25 @@ public final class PlutanaLoadingScreen {
     private static boolean forestAttempted = false;
     private PlutanaLoadingScreen() {}
 
+    /** Read Minecraft's smoothed resource reload progress without mapping-specific field names. */
+    public static float progressFromScreen(Object screen) {
+        if (screen == null) return 0.0F;
+        float value = 0.0F;
+        for (Class<?> type = screen.getClass(); type != null; type = type.getSuperclass()) {
+            for (java.lang.reflect.Field field : type.getDeclaredFields()) {
+                if (field.getType() != Float.TYPE) continue;
+                try {
+                    field.setAccessible(true);
+                    float candidate = field.getFloat(screen);
+                    if (!Float.isNaN(candidate) && !Float.isInfinite(candidate)) {
+                        value = Math.max(value, candidate);
+                    }
+                } catch (Throwable ignored) {}
+            }
+        }
+        return progress(value);
+    }
+
     public static float progress(float value) {
         if (Float.isNaN(value) || Float.isInfinite(value)) return 0.0F;
         return Math.max(0.0F, Math.min(1.0F, value));

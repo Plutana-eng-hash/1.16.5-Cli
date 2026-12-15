@@ -1,8 +1,18 @@
+using System.Runtime.CompilerServices;
+
 namespace PlutanaLauncher;
 
 internal static class Program
 {
     internal static readonly string LogPath = Path.Combine(AppContext.BaseDirectory, "Plutana-Launcher.log");
+
+    [ModuleInitializer]
+    internal static void InitializeModule()
+    {
+        Log("========== PLUTANA LAUNCHER MODULE LOADED ==========");
+        Log("Executable: " + Environment.ProcessPath);
+        Log("Base directory: " + AppContext.BaseDirectory);
+    }
 
     [STAThread]
     private static void Main()

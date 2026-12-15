@@ -238,14 +238,13 @@ public final class PlutanaScreen extends Screen {
   max=Math.max(0,rows.size()*54-(bottom-top));scroll=Math.max(0,Math.min(scroll,max));
  }
  private void save(){PlutanaSettings.save();build();}
- private int scissorY(int guiY){return minecraft.getMainWindow().getHeight()-(guiY+minecraft.getMainWindow().getGuiScale()>0?guiY:guiY);}
  @Override public void render(MatrixStack m,int mx,int my,float pt){
   renderBackground(m);AbstractGui.fill(m,0,0,width,height,0x9905070C);AbstractGui.fill(m,x,y,x+w,y+h,0xF00B0E14);AbstractGui.fill(m,x,y,x+w,y+3,PURPLE);AbstractGui.fill(m,x+1,y+4,x+148,y+h-1,0xF0141923);
   font.drawString(m,"PLUTANA",x+20,y+18,WHITE);font.drawString(m,"CLIENT",x+20,y+33,PURPLE);font.drawString(m,"CUSTOMIZATION",x+164,y+17,WHITE);font.drawString(m,"Minecraft 1.16.5",x+164,y+32,MUTED);renderProfile(m);
   String[] names={"VISUALS","WORLD","BLOCKS","ENTITY","ANIM","MISC"};
   for(int i=0;i<6;i++){int tx=x+156+i*tabWidth;int tw=Math.min(tabWidth-3,x+w-20-tx);AbstractGui.fill(m,tx,y+52,tx+tw,y+79,tab==i?0xFF332347:0xFF191F2B);if(tab==i)AbstractGui.fill(m,tx,y+52,tx+3,y+79,PURPLE);font.drawString(m,names[i],tx+5,y+62,tab==i?WHITE:MUTED);}
   AbstractGui.fill(m,x+156,y+88,x+w-18,y+89,0xFF303744);AbstractGui.fill(m,x+156,top,x+w-18,bottom,0xFF10141C);
-  int scale=minecraft.getMainWindow().getGuiScale();int fbH=minecraft.getMainWindow().getHeight();
+  int scale=Math.max(1,minecraft.getMainWindow().getWidth()/Math.max(1,minecraft.getMainWindow().getScaledWidth()));int fbH=minecraft.getMainWindow().getHeight();
   RenderSystem.enableScissor((x+156)*scale,(fbH-bottom*scale),(w-174)*scale,(bottom-top)*scale);
   int ry=top+7-scroll;
   for(Row r:rows){r.y=ry;if(ry+46>=top&&ry<=bottom){AbstractGui.fill(m,x+162,ry,x+w-38,ry+46,mx>=x+162&&mx<=x+w-38&&my>=Math.max(ry,top)&&my<=Math.min(ry+46,bottom)?0xFF242B39:CARD);font.drawString(m,r.n,x+174,ry+10,WHITE);font.drawString(m,r.d,x+174,ry+25,MUTED);int sx=x+w-94;if(r.toggle){AbstractGui.fill(m,sx,ry+12,sx+42,ry+32,r.on?0xFF55317B:0xFF343B48);AbstractGui.fill(m,r.on?sx+23:sx+3,ry+15,r.on?sx+39:sx+19,ry+29,r.on?PURPLE:0xFF8791A1);font.drawString(m,r.on?"ON":"OFF",sx-28,ry+18,r.on?PURPLE:MUTED);}else{AbstractGui.fill(m,sx,ry+12,sx+42,ry+32,0xFF342348);font.drawString(m,">",sx+17,ry+18,PURPLE);}}ry+=54;}

@@ -32,6 +32,24 @@ select{width:100%;background:#090b0e;border:1px solid #333842;border-radius:8px;
 .status{display:inline-flex;align-items:center;gap:7px;color:var(--muted);font-size:11px}.dot{width:7px;height:7px;border-radius:50%;background:#777}.dot.ok{background:#85d9a0;box-shadow:0 0 10px #85d9a055}.dot.warn{background:#e7c27c}
 .footer{display:flex;justify-content:space-between;gap:12px;color:#6f7783;font-size:11px;padding:18px 3px}
 @media(max-width:760px){.hero{grid-template-columns:1fr;padding:48px 0 35px;gap:28px}.preview{transform:none}.grid{grid-template-columns:1fr}.section{padding:18px}.footer{flex-direction:column}}
+
+/* Menu preview gallery */
+.gallery{margin:0 0 24px;border:1px solid var(--line);background:linear-gradient(145deg,#12151a,#0d0f12);border-radius:15px;padding:22px}
+.gallery-head{display:flex;align-items:end;justify-content:space-between;gap:12px;margin-bottom:16px}
+.gallery-head p{margin:7px 0 0;color:var(--muted);font-size:12px}
+.thumb-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.thumb{padding:7px;text-align:left;display:block;min-width:0;background:#090b0e;border-color:#303640}
+.thumb img{display:block;width:100%;aspect-ratio:16/10;object-fit:cover;border-radius:5px;border:1px solid #282d36;background:#11141a}
+.thumb span{display:block;margin:9px 3px 3px;font-size:10px;letter-spacing:.1em;color:#e6e8ed}
+.thumb[aria-pressed="true"]{border-color:#c9a7ff;box-shadow:0 0 0 1px #c9a7ff44}
+.viewer{position:fixed;inset:0;z-index:20;display:none;align-items:center;justify-content:center;padding:22px;background:#030407eF;backdrop-filter:blur(10px)}
+.viewer.open{display:flex}
+.viewer-panel{width:min(1100px,100%);max-height:94vh;overflow:auto;border:1px solid #444a55;border-radius:14px;background:#101217;padding:14px;box-shadow:0 30px 100px #000c}
+.viewer-top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:3px 2px 12px}
+.viewer-top strong{font-size:12px;letter-spacing:.12em}
+.viewer-panel img{display:block;width:100%;height:auto;border-radius:8px;border:1px solid #292e37}
+@media(max-width:760px){.thumb-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.gallery{padding:17px}.gallery-head{align-items:start;flex-direction:column}}
+
 </style>
 </head>
 <body><div class="wrap">
@@ -44,6 +62,20 @@ select{width:100%;background:#090b0e;border:1px solid #333842;border-radius:8px;
 </div>
 <div class="preview"><img src="menu-preview.svg" alt="Preview of the Plutana Client launcher menu"></div>
 </section>
+
+<section class="gallery" aria-label="Launcher menu screenshots">
+ <div class="gallery-head"><div><h2>EXPLORE THE MENU</h2><p>Tap any screen to open a larger preview.</p></div><span class="muted">4 SCREEN PREVIEWS</span></div>
+ <div class="thumb-grid">
+  <button class="thumb" type="button" data-preview="menu-preview.svg" data-title="HOME"><img src="menu-preview.svg?v=2" alt="Home menu thumbnail"><span>01 / HOME</span></button>
+  <button class="thumb" type="button" data-preview="menu-versions.svg" data-title="VERSIONS"><img src="menu-versions.svg?v=1" alt="Versions tab thumbnail"><span>02 / VERSIONS</span></button>
+  <button class="thumb" type="button" data-preview="menu-settings.svg" data-title="SETTINGS"><img src="menu-settings.svg?v=1" alt="Settings tab thumbnail"><span>03 / SETTINGS</span></button>
+  <button class="thumb" type="button" data-preview="menu-hud.svg" data-title="HUD EDITOR"><img src="menu-hud.svg?v=1" alt="HUD editor tab thumbnail"><span>04 / HUD EDITOR</span></button>
+ </div>
+</section>
+<div class="viewer" id="previewViewer" role="dialog" aria-modal="true" aria-label="Expanded menu preview">
+ <div class="viewer-panel"><div class="viewer-top"><strong id="previewTitle">MENU PREVIEW</strong><button type="button" id="closePreview">✕ &nbsp; CLOSE</button></div><img id="largePreview" src="menu-preview.svg?v=2" alt="Expanded Plutana launcher menu preview"></div>
+</div>
+
 <section class="section">
 <div class="section-head"><h2>VERSION CENTER</h2><span class="status"><i class="dot" id="statusDot"></i><span id="statusText">Checking releases…</span></span></div>
 <div class="grid">
@@ -96,4 +128,21 @@ function showSelected(){
 $('versionPicker').addEventListener('change',showSelected);
 $('check').addEventListener('click',loadReleases);
 loadReleases();
+
+const viewer=$('previewViewer');
+document.querySelectorAll('[data-preview]').forEach(button=>{
+ button.addEventListener('click',()=>{
+  document.querySelectorAll('[data-preview]').forEach(b=>b.setAttribute('aria-pressed','false'));
+  button.setAttribute('aria-pressed','true');
+  $('largePreview').src=button.dataset.preview+'?v=1';
+  $('largePreview').alt=button.dataset.title+' menu preview';
+  $('previewTitle').textContent=button.dataset.title+' · MENU PREVIEW';
+  viewer.classList.add('open');
+ });
+});
+function closePreview(){viewer.classList.remove('open');}
+$('closePreview').addEventListener('click',closePreview);
+viewer.addEventListener('click',e=>{if(e.target===viewer)closePreview();});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closePreview();});
+
 </script></body></html>

@@ -37,7 +37,7 @@ import java.io.IOException;
 public final class PlutanaLoadingScreen {
     private static final int PURPLE = 0xFFB56BEE;
     private static final ResourceLocation FOREST =
-            new ResourceLocation("plutana_client", "textures/gui/loading_forest.jpg");
+            new ResourceLocation("plutana_client", "textures/gui/loading_forest.png");
     private PlutanaLoadingScreen() {}
 
     public static float progress(Object screen) {

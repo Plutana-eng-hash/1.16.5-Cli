@@ -139,7 +139,7 @@ public final class PlutanaSettings {
     private static boolean loaded = false;
     private static final int[][] OUTLINE = {{80,190,255},{180,110,255},{255,190,70},{100,230,150},{255,255,255},{255,100,130}};
     private static final int[][] ACCENT = {{80,190,255},{180,110,255},{100,220,160},{255,170,80},{245,105,145},{245,247,250}};
-    public static boolean rainbowAccent = false, rainbowMode = false, espOnlyTarget = false;
+    public static boolean rainbowAccent = false, rainbowOutline = false, rainbowWaypoint = false, rainbowHeart = false, espOnlyTarget = false;
     public static int rainbowSpeed = 20;
     public static int customOutlineColor = 0;
     public static int heartColor = 0xFFFF5555;
@@ -161,7 +161,9 @@ public final class PlutanaSettings {
             hudBackground = Boolean.parseBoolean(p.getProperty("visuals.hudBackground", "false"));
             accentColorIndex = Integer.parseInt(p.getProperty("visuals.accentColor", "5"));
             rainbowAccent = Boolean.parseBoolean(p.getProperty("visuals.rainbowAccent", "false"));
-            rainbowMode = Boolean.parseBoolean(p.getProperty("visuals.rainbowMode", "false"));
+            rainbowOutline = Boolean.parseBoolean(p.getProperty("visuals.rainbowOutline", "false"));
+            rainbowWaypoint = Boolean.parseBoolean(p.getProperty("visuals.rainbowWaypoint", "false"));
+            rainbowHeart = Boolean.parseBoolean(p.getProperty("visuals.rainbowHeart", "false"));
             rainbowSpeed = Math.max(1, Math.min(100, Integer.parseInt(p.getProperty("visuals.rainbowSpeed", "20"))));
             customOutlineColor = Integer.parseInt(p.getProperty("world.customOutlineColor", "0"));
             heartColor = (int)Long.parseLong(p.getProperty("hud.heartColor", "4294923605"));
@@ -209,7 +211,9 @@ public final class PlutanaSettings {
         p.setProperty("visuals.hudBackground", Boolean.toString(hudBackground));
         p.setProperty("visuals.accentColor", Integer.toString(accentColorIndex));
         p.setProperty("visuals.rainbowAccent", Boolean.toString(rainbowAccent));
-        p.setProperty("visuals.rainbowMode", Boolean.toString(rainbowMode));
+        p.setProperty("visuals.rainbowOutline", Boolean.toString(rainbowOutline));
+        p.setProperty("visuals.rainbowWaypoint", Boolean.toString(rainbowWaypoint));
+        p.setProperty("visuals.rainbowHeart", Boolean.toString(rainbowHeart));
         p.setProperty("visuals.rainbowSpeed", Integer.toString(rainbowSpeed));
         p.setProperty("world.customOutlineColor", Integer.toString(customOutlineColor));
         p.setProperty("hud.heartColor", Long.toString(heartColor & 0xFFFFFFFFL));
@@ -241,12 +245,12 @@ public final class PlutanaSettings {
     }
     public static void resetVisuals() { showFps=false; showMemory=false; hudBackground=false; crosshairDot=false; showCoordinates=false; watermark=false; keystrokes=false; cpsCounter=false; sessionTimer=false; armorDisplay=false; targetInfo=false; compassHud=false; targetBlockInfo=false; waypointHud=false; entityEsp=false; espPlayers=true; espMobs=true; save(); }
     public static int rainbowColor() { float hue=(System.currentTimeMillis() * (rainbowSpeed / 20.0F) % 6000L) / 6000.0F; return 0xFF000000 | (java.awt.Color.HSBtoRGB(hue,0.86F,1.0F)&0xFFFFFF); }
-    public static int[] outline() { if (rainbowMode) { int c=rainbowColor(); return new int[]{(c>>16)&255,(c>>8)&255,c&255}; } if (customOutlineColor != 0) return new int[]{(customOutlineColor>>16)&255,(customOutlineColor>>8)&255,customOutlineColor&255}; return OUTLINE[Math.floorMod(outlineColorIndex, OUTLINE.length)]; }
+    public static int[] outline() { if (rainbowOutline) { int c=rainbowColor(); return new int[]{(c>>16)&255,(c>>8)&255,c&255}; } if (customOutlineColor != 0) return new int[]{(customOutlineColor>>16)&255,(customOutlineColor>>8)&255,customOutlineColor&255}; return OUTLINE[Math.floorMod(outlineColorIndex, OUTLINE.length)]; }
     public static float outlineRed() { load(); return outline()[0] / 255.0F; }
     public static float outlineGreen() { load(); return outline()[1] / 255.0F; }
     public static float outlineBlue() { load(); return outline()[2] / 255.0F; }
     public static int accent() {
-        if (rainbowAccent || rainbowMode) return rainbowColor();
+        if (rainbowAccent) return rainbowColor();
         if (customAccentColor != 0) return 0xFF000000 | (customAccentColor & 0xFFFFFF);
         int[] c = ACCENT[Math.floorMod(accentColorIndex, ACCENT.length)];
         return 0xFF000000 | (c[0] << 16) | (c[1] << 8) | c[2];
@@ -336,6 +340,8 @@ public final class PlutanaScreen extends Screen {
  }
  private void save(){PlutanaSettings.save();build();}
  private int accent(){return PlutanaSettings.accent();}
+ private boolean pickerRainbow(){return pickerWaypoint?PlutanaSettings.rainbowWaypoint:pickerOutline?PlutanaSettings.rainbowOutline:pickerHeart?PlutanaSettings.rainbowHeart:PlutanaSettings.rainbowAccent;}
+ private void togglePickerRainbow(){if(pickerWaypoint)PlutanaSettings.rainbowWaypoint=!PlutanaSettings.rainbowWaypoint;else if(pickerOutline)PlutanaSettings.rainbowOutline=!PlutanaSettings.rainbowOutline;else if(pickerHeart)PlutanaSettings.rainbowHeart=!PlutanaSettings.rainbowHeart;else PlutanaSettings.rainbowAccent=!PlutanaSettings.rainbowAccent;}
  private void panel(MatrixStack m,int x1,int y1,int x2,int y2,int color){AbstractGui.fill(m,x1,y1,x2,y2,color);AbstractGui.fill(m,x1,y1,x2,y1+1,0x35FFFFFF);}
  private void label(MatrixStack m,String s,int xx,int yy,int c){font.drawString(m,s,xx,yy,c);}
  private String fit(String s,int maxWidth){if(font.getStringWidth(s)<=maxWidth)return s;String original=s;while(!s.isEmpty()&&font.getStringWidth(s+"…")>maxWidth)s=s.substring(0,s.length()-1);return s.isEmpty()?"":s+"…";}
@@ -388,13 +394,13 @@ public final class PlutanaScreen extends Screen {
   int px=(width-254)/2,py=(height-300)/2;AbstractGui.fill(m,px-3,py-3,px+257,py+303,0xF0060910);AbstractGui.fill(m,px,py,px+254,py+300,0xFF171E28);AbstractGui.fill(m,px,py,px+254,py+3,accent());
   label(m,pickerOutline?"OUTLINE COLOR":pickerWaypoint?"WAYPOINT COLOR":"ACCENT COLOR",px+13,py+13,WHITE);label(m,"X",px+234,py+13,WHITE);drawWheel(m,px+91,py+112,70,pendingAccent);
   AbstractGui.fill(m,px+184,py+82,px+237,py+110,0xFF000000|pendingAccent);label(m,String.format("#%06X",pendingAccent&0xFFFFFF),px+184,py+121,WHITE);
-  AbstractGui.fill(m,px+14,py+153,px+240,py+180,PlutanaSettings.rainbowMode?PlutanaSettings.rainbowColor():0xFF29313D);label(m,PlutanaSettings.rainbowMode?"✓ RAINBOW":"○ RAINBOW",px+24,py+162,WHITE);
+  AbstractGui.fill(m,px+14,py+153,px+240,py+180,pickerRainbow()?PlutanaSettings.rainbowColor():0xFF29313D);label(m,pickerRainbow()?"✓ RAINBOW":"○ RAINBOW",px+24,py+162,WHITE);
   label(m,"SPEED",px+14,py+195,MUTED);int sx=px+68,ex=px+238,sy=py+199;AbstractGui.fill(m,sx,sy,ex,sy+5,0xFF343D4A);int knob=sx+(ex-sx)*PlutanaSettings.rainbowSpeed/100;AbstractGui.fill(m,sx,sy,knob,sy+5,accent());AbstractGui.fill(m,knob-3,sy-3,knob+4,sy+8,0xFFF2F3F7);label(m,PlutanaSettings.rainbowSpeed+"%",px+14,py+213,WHITE);
   AbstractGui.fill(m,px+176,py+258,px+238,py+282,accent());label(m,"SAVE",px+194,py+266,WHITE);
  }
  private void chooseColor(double mx,double my){int px=(width-254)/2,py=(height-300)/2,cx=px+91,cy=py+112;double dx=mx-cx,dy=my-cy,d=Math.sqrt(dx*dx+dy*dy);if(d<=71.5D){float hue=(float)((Math.atan2(dy,dx)/(Math.PI*2)+1)%1);pendingAccent=java.awt.Color.HSBtoRGB(hue,(float)Math.min(1.0D,d/70.0D),1.0F)&0xFFFFFF;}}
- private void selectColor(){if(pickerWaypoint&&PlutanaSettings.selected()!=null)PlutanaSettings.selected().color=pendingAccent;else if(pickerOutline)PlutanaSettings.customOutlineColor=pendingAccent;else if(!PlutanaSettings.rainbowMode)PlutanaSettings.customAccentColor=pendingAccent;PlutanaSettings.rainbowAccent=PlutanaSettings.rainbowMode;PlutanaSettings.save();pickerOpen=false;build();}
- @Override public boolean mouseClicked(double mx,double my,int b){if(b==0){if(pickerOpen){int px=(width-254)/2,py=(height-270)/2;if(mx>=px+226&&mx<=px+253&&my>=py+3&&my<=py+29){pickerOpen=false;sliderMode=-1;return true;}if(mx>=px+12&&mx<=px+242&&my>=py+151&&my<=py+182){PlutanaSettings.rainbowMode=!PlutanaSettings.rainbowMode;PlutanaSettings.rainbowAccent=PlutanaSettings.rainbowMode;if(PlutanaSettings.rainbowMode)PlutanaSettings.customAccentColor=0;PlutanaSettings.save();return true;}if(mx>=px+65&&mx<=px+241&&my>=py+190&&my<=py+213){sliderMode=1;PlutanaSettings.rainbowSpeed=Math.max(1,Math.min(100,(int)((mx-(px+68))*100.0D/170.0D)));PlutanaSettings.save();return true;}if(mx>=px+174&&mx<=px+241&&my>=py+255&&my<=py+286){selectColor();return true;}chooseColor(mx,my);return true;}
+ private void selectColor(){if(pickerWaypoint&&PlutanaSettings.selected()!=null)PlutanaSettings.selected().color=pendingAccent;else if(pickerOutline)PlutanaSettings.customOutlineColor=pendingAccent;else if(!pickerRainbow())PlutanaSettings.customAccentColor=pendingAccent;PlutanaSettings.save();pickerOpen=false;build();}
+ @Override public boolean mouseClicked(double mx,double my,int b){if(b==0){if(pickerOpen){int px=(width-254)/2,py=(height-300)/2;if(mx>=px+226&&mx<=px+253&&my>=py+3&&my<=py+29){pickerOpen=false;sliderMode=-1;return true;}if(mx>=px+12&&mx<=px+242&&my>=py+151&&my<=py+182){togglePickerRainbow();if(!pickerOutline&&!pickerWaypoint&&!pickerHeart&&PlutanaSettings.rainbowAccent)PlutanaSettings.customAccentColor=0;PlutanaSettings.save();return true;}if(mx>=px+65&&mx<=px+241&&my>=py+190&&my<=py+213){sliderMode=1;PlutanaSettings.rainbowSpeed=Math.max(1,Math.min(100,(int)((mx-(px+68))*100.0D/170.0D)));PlutanaSettings.save();return true;}if(mx>=px+174&&mx<=px+241&&my>=py+255&&my<=py+286){selectColor();return true;}chooseColor(mx,my);return true;}
   if(mx>=x&&mx<=x+w&&my>=y+3&&my<=y+47){draggingWindow=true;dragX=(int)mx-x;dragY=(int)my-y;return true;}
   int navW=(w-32)/5;for(int i=0;i<5;i++){int nx=x+16+i*navW;if(mx>=nx&&mx<=nx+navW-4&&my>=y+53&&my<=y+81){tab=i;scroll=0;build();return true;}}
   int left=x+16,leftW=(w-42)*56/100,mid=left+leftW+10,midW=x+w-16-mid,ct=y+91,cb=y+h-38;
@@ -477,7 +483,7 @@ public final class PlutanaHooks {
   if(PlutanaSettings.armorDisplay){java.util.List<String> a=new java.util.ArrayList<String>();for(ItemStack it:mc.player.inventory.armorInventory){if(it==null||it.isEmpty())a.add("--");else if(it.isDamageable())a.add(String.valueOf(it.getMaxDamage()-it.getDamage()));else a.add("OK");}panel(s,mc,8,sh-42,"ARMOR",new String[]{"H "+a.get(3)+" C "+a.get(2)+" L "+a.get(1)+" B "+a.get(0)});}
   if(PlutanaSettings.targetInfo&&!cachedTarget.isEmpty())panel(s,mc,(sw-190)/2,sh-78,"TARGET",new String[]{cachedTarget});
   if(PlutanaSettings.waypointHud&&!PlutanaSettings.waypoints.isEmpty()){java.util.List<String> lines=new java.util.ArrayList<String>();int shown=0;for(PlutanaSettings.Waypoint wp:PlutanaSettings.waypoints){if(!wp.visible||shown>=4)continue;double dx=wp.x-mc.player.getPosX(),dy=wp.y-mc.player.getPosY(),dz=wp.z-mc.player.getPosZ();double dist=Math.sqrt(dx*dx+dy*dy+dz*dz);lines.add(wp.name+"  "+String.format(java.util.Locale.ROOT,"%.0fm",dist));shown++;}if(!lines.isEmpty())panel(s,mc,sw-190,38,"WAYPOINTS",lines.toArray(new String[0]));}
-  if(PlutanaSettings.waypointBeacons&&tick%5L==0){for(PlutanaSettings.Waypoint wp:PlutanaSettings.waypoints){if(!wp.visible)continue;double bx=wp.x+0.5D,bz=wp.z+0.5D;if(mc.player.getDistanceSq(bx,wp.y,bz)>65536.0D)continue;for(int by=1;by<=32;by+=2){mc.world.addParticle(net.minecraft.particles.ParticleTypes.END_ROD,bx,wp.y+by,bz,0.0D,0.015D,0.0D);int waypointColor=PlutanaSettings.rainbowMode?PlutanaSettings.rainbowColor():wp.color;float cr=((waypointColor>>16)&255)/255.0F,cg=((waypointColor>>8)&255)/255.0F,cb=(waypointColor&255)/255.0F;mc.world.addParticle(new net.minecraft.particles.RedstoneParticleData(cr,cg,cb,1.0F),bx,wp.y+by,bz,0.0D,0.0D,0.0D);}}}
+  if(PlutanaSettings.waypointBeacons&&tick%5L==0){for(PlutanaSettings.Waypoint wp:PlutanaSettings.waypoints){if(!wp.visible)continue;double bx=wp.x+0.5D,bz=wp.z+0.5D;if(mc.player.getDistanceSq(bx,wp.y,bz)>65536.0D)continue;for(int by=1;by<=32;by+=2){mc.world.addParticle(net.minecraft.particles.ParticleTypes.END_ROD,bx,wp.y+by,bz,0.0D,0.015D,0.0D);int waypointColor=PlutanaSettings.rainbowWaypoint?PlutanaSettings.rainbowColor():wp.color;float cr=((waypointColor>>16)&255)/255.0F,cg=((waypointColor>>8)&255)/255.0F,cb=(waypointColor&255)/255.0F;mc.world.addParticle(new net.minecraft.particles.RedstoneParticleData(cr,cg,cb,1.0F),bx,wp.y+by,bz,0.0D,0.0D,0.0D);}}}
   if(PlutanaSettings.compassHud){float yaw=mc.player.rotationYaw%360.0F;if(yaw<0)yaw+=360.0F;String[] dirs={"S","SW","W","NW","N","NE","E","SE"};int index=Math.round(yaw/45.0F)%8;panel(s,mc,(sw-78)/2,8,"COMPASS",new String[]{dirs[index]+"  "+Math.round(yaw)+"°"});}
   if(PlutanaSettings.targetBlockInfo&&mc.objectMouseOver instanceof net.minecraft.util.math.BlockRayTraceResult){BlockPos bp=((net.minecraft.util.math.BlockRayTraceResult)mc.objectMouseOver).getPos();String block=mc.world.getBlockState(bp).getBlock().getTranslationKey();panel(s,mc,(sw-190)/2,sh-48,"BLOCK",new String[]{block+"  "+bp.getX()+" "+bp.getY()+" "+bp.getZ()});}
   if(PlutanaSettings.crosshairDot){int cx=sw/2,cy=sh/2;AbstractGui.fill(s,cx-1,cy-1,cx+2,cy+2,0xFFFFFFFF);}

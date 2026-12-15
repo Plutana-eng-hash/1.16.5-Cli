@@ -369,7 +369,7 @@ public final class PlutanaScreen extends Screen {
   int scW=Math.max(1,minecraft.getMainWindow().getWidth()/Math.max(1,minecraft.getMainWindow().getScaledWidth()));
   RenderSystem.enableScissor(left*scW,minecraft.getMainWindow().getHeight()-bottom*scW,leftW*scW,(bottom-top)*scW);
   int ry=top+3-scroll; hoverName="";hoverDescription="";
-  for(Row r:rows){r.y=ry;if(ry+28>=top&&ry<=bottom){int hover=mx>=left+5&&mx<=left+leftW-8&&my>=ry&&my<=ry+28?0x253F4A5C:0;panel(m,left+5,ry,left+leftW-8,ry+28,ROW|hover);int textWidth=leftW-64;label(m,fit(r.n,textWidth),left+12,ry+4,WHITE);label(m,fit(r.d,textWidth),left+12,ry+16,MUTED);if(r.toggle){int sx=left+leftW-49;AbstractGui.fill(m,sx,ry+6,sx+34,ry+22,r.on?ac:0xFF586575);AbstractGui.fill(m,r.on?sx+19:sx+2,ry+8,r.on?sx+31:sx+14,ry+20,0xFFF1F3F7);}if(mx>=left+11&&mx<left+leftW-(r.toggle?57:8)&&my>=ry&&my<=ry+28){hoverName=r.n;hoverDescription=r.d;hoverX=(int)mx;hoverY=(int)my;}}ry+=32;}
+  for(Row r:rows){r.y=ry;if(ry+28>=top&&ry<=bottom){int hover=mx>=left+5&&mx<=left+leftW-8&&my>=ry&&my<=ry+28?0x253F4A5C:0;panel(m,left+5,ry,left+leftW-8,ry+28,ROW|hover);int textWidth=leftW-64;label(m,fit(r.n,textWidth),left+12,ry+4,WHITE);label(m,fit(r.d,textWidth),left+12,ry+16,MUTED);if(r.toggle){int sx=left+leftW-55;AbstractGui.fill(m,sx,ry+5,sx+40,ry+23,r.on?ac:0xFF657181);AbstractGui.fill(m,r.on?sx+23:sx+3,ry+7,r.on?sx+37:sx+17,ry+21,0xFFFFFFFF);}if(mx>=left+11&&mx<left+leftW-(r.toggle?57:8)&&my>=ry&&my<=ry+28){hoverName=r.n;hoverDescription=r.d;hoverX=(int)mx;hoverY=(int)my;}}ry+=32;}
   RenderSystem.disableScissor();
   AbstractGui.fill(m,x+218,y+13,x+284,y+34,0xFF252D39);label(m,"INSERT",x+229,y+20,WHITE);
   // Scrollbar and footer

@@ -113,22 +113,24 @@ import java.util.Properties;
 public final class PlutanaSettings {
     public static boolean blockOutlineEnabled = true;
     public static int outlineColorIndex = 0;
-    public static boolean showCoordinates = true;
-    public static boolean showFps = true;
+    public static boolean showCoordinates = false;
+    public static boolean showFps = false;
     public static boolean showMemory = false;
     public static boolean crosshairDot = false;
-    public static boolean hudBackground = true;
-    public static int accentColorIndex = 1;
+    public static boolean hudBackground = false;
+    public static int accentColorIndex = 5;
     public static int customAccentColor = 0;
     public static boolean entityEsp = false, espPlayers = true, espMobs = true;
-    public static boolean watermark = true, keystrokes = true, cpsCounter = true;
-    public static boolean sessionTimer = true, armorDisplay = true, targetInfo = true;
-    public static boolean waypointHud = true, waypointSet = false, lowUpdateRate = false;
-    public static boolean compassHud = true, targetBlockInfo = true;
+    public static boolean watermark = false, keystrokes = false, cpsCounter = false;
+    public static boolean sessionTimer = false, armorDisplay = false, targetInfo = false;
+    public static boolean waypointHud = false, waypointSet = false, lowUpdateRate = false;
+    public static boolean compassHud = false, targetBlockInfo = false;
     public static int waypointX = 0, waypointY = 0, waypointZ = 0;
     private static boolean loaded = false;
     private static final int[][] OUTLINE = {{80,190,255},{180,110,255},{255,190,70},{100,230,150},{255,255,255},{255,100,130}};
-    private static final int[][] ACCENT = {{80,190,255},{180,110,255},{100,220,160},{255,170,80},{245,105,145}};
+    private static final int[][] ACCENT = {{80,190,255},{180,110,255},{100,220,160},{255,170,80},{245,105,145},{245,247,250}};
+    public static boolean rainbowAccent = false, espOnlyTarget = false;
+    public static int customOutlineColor = 0;
     private PlutanaSettings() {}
     public static void load() {
         if (loaded) return;
@@ -145,7 +147,10 @@ public final class PlutanaSettings {
             showMemory = Boolean.parseBoolean(p.getProperty("visuals.memory", "false"));
             crosshairDot = Boolean.parseBoolean(p.getProperty("visuals.crosshairDot", "false"));
             hudBackground = Boolean.parseBoolean(p.getProperty("visuals.hudBackground", "true"));
-            accentColorIndex = Integer.parseInt(p.getProperty("visuals.accentColor", "1"));
+            accentColorIndex = Integer.parseInt(p.getProperty("visuals.accentColor", "5"));
+            rainbowAccent = Boolean.parseBoolean(p.getProperty("visuals.rainbowAccent", "false"));
+            customOutlineColor = Integer.parseInt(p.getProperty("world.customOutlineColor", "0"));
+            espOnlyTarget = Boolean.parseBoolean(p.getProperty("entity.onlyTarget", "false"));
             customAccentColor = Integer.parseInt(p.getProperty("visuals.customAccent", "0"));
             entityEsp = Boolean.parseBoolean(p.getProperty("entity.esp", "false"));
             espPlayers = Boolean.parseBoolean(p.getProperty("entity.players", "true"));
@@ -176,6 +181,9 @@ public final class PlutanaSettings {
         p.setProperty("visuals.crosshairDot", Boolean.toString(crosshairDot));
         p.setProperty("visuals.hudBackground", Boolean.toString(hudBackground));
         p.setProperty("visuals.accentColor", Integer.toString(accentColorIndex));
+        p.setProperty("visuals.rainbowAccent", Boolean.toString(rainbowAccent));
+        p.setProperty("world.customOutlineColor", Integer.toString(customOutlineColor));
+        p.setProperty("entity.onlyTarget", Boolean.toString(espOnlyTarget));
         p.setProperty("visuals.customAccent", Integer.toString(customAccentColor));
         p.setProperty("entity.esp", Boolean.toString(entityEsp));
         p.setProperty("entity.players", Boolean.toString(espPlayers));
@@ -198,12 +206,13 @@ public final class PlutanaSettings {
         try { Files.createDirectories(path.getParent()); try (OutputStream out = Files.newOutputStream(path)) { p.store(out, "Plutana Client settings"); } }
         catch (IOException ignored) {}
     }
-    public static void resetVisuals() { showFps=true; showMemory=false; hudBackground=true; crosshairDot=false; showCoordinates=true; watermark=true; keystrokes=true; cpsCounter=true; sessionTimer=true; armorDisplay=true; targetInfo=true; compassHud=true; targetBlockInfo=true; waypointHud=true; entityEsp=false; espPlayers=true; espMobs=true; save(); }
-    public static int[] outline() { return OUTLINE[Math.floorMod(outlineColorIndex, OUTLINE.length)]; }
+    public static void resetVisuals() { showFps=false; showMemory=false; hudBackground=false; crosshairDot=false; showCoordinates=false; watermark=false; keystrokes=false; cpsCounter=false; sessionTimer=false; armorDisplay=false; targetInfo=false; compassHud=false; targetBlockInfo=false; waypointHud=false; entityEsp=false; espPlayers=true; espMobs=true; save(); }
+    public static int[] outline() { if (customOutlineColor != 0) return new int[]{(customOutlineColor>>16)&255,(customOutlineColor>>8)&255,customOutlineColor&255}; return OUTLINE[Math.floorMod(outlineColorIndex, OUTLINE.length)]; }
     public static float outlineRed() { load(); return outline()[0] / 255.0F; }
     public static float outlineGreen() { load(); return outline()[1] / 255.0F; }
     public static float outlineBlue() { load(); return outline()[2] / 255.0F; }
     public static int accent() {
+        if (rainbowAccent) { float hue=(System.currentTimeMillis()%6000L)/6000.0F; return 0xFF000000 | (java.awt.Color.HSBtoRGB(hue,0.78F,1.0F)&0xFFFFFF); }
         if (customAccentColor != 0) return 0xFF000000 | (customAccentColor & 0xFFFFFF);
         int[] c = ACCENT[Math.floorMod(accentColorIndex, ACCENT.length)];
         return 0xFF000000 | (c[0] << 16) | (c[1] << 8) | c[2];
@@ -214,7 +223,7 @@ public final class PlutanaSettings {
     }
     public static String accentName() {
         if (customAccentColor != 0) return String.format("#%06X", customAccentColor & 0xFFFFFF);
-        String[] n = {"Sky","Violet","Mint","Amber","Rose"};
+        String[] n = {"Sky","Violet","Mint","Amber","Rose","White"};
         return n[Math.floorMod(accentColorIndex, n.length)];
     }
 }

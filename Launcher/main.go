@@ -70,7 +70,7 @@ func launch(v Version,jar,dir string)error{
 	mc:=filepath.Join(dir,".minecraft");os.MkdirAll(mc,0755);fmt.Println("\nPreparing Minecraft libraries and assets...")
 	if e:=ensureAssets(v,mc);e!=nil{return e}
 	cp,natives,e:=setupLibraries(v,mc,jar);if e!=nil{return e}
-	java:=filepath.Join(dir,"runtime","bin","javaw.exe");if _,e=os.Stat(java);e!=nil{java=filepath.Join(dir,"runtime","bin","java.exe")}
+	portableBin:=filepath.Join(dir,"portable-java","jdk8u514-b01-jre","bin");java:=filepath.Join(portableBin,"javaw.exe");if _,e=os.Stat(java);e!=nil{java=filepath.Join(portableBin,"java.exe")}
 	if _,e=os.Stat(java);e!=nil{java="javaw.exe"}
 	user:=os.Getenv("USERNAME");if user==""{user="Player"}
 	assetID:=v.Assets;if assetID==""{assetID=v.AssetIndex.ID}
@@ -88,12 +88,12 @@ func launch(v Version,jar,dir string)error{
 }
 func portableJava(dir string)error{
 	url:="https://api.adoptium.net/v3/binary/latest/8/ga/windows/x64/jre/hotspot/normal/eclipse"
-	dst:=filepath.Join(dir,"runtime");os.MkdirAll(dst,0755);zipPath:=filepath.Join(dir,"portable-java.zip")
+	dst:=filepath.Join(dir,"portable-java","jdk8u514-b01-jre");os.MkdirAll(dst,0755);zipPath:=filepath.Join(dir,"portable-java.zip")
 	fmt.Println("Downloading portable Eclipse Temurin Java 8 (Windows x64)...")
 	if e:=download(url,zipPath,"");e!=nil{return e}
 	z,e:=zip.OpenReader(zipPath);if e!=nil{return e};defer z.Close()
 	for _,f:=range z.File{n:=filepath.ToSlash(f.Name);if strings.Contains(n,".."){continue};parts:=strings.SplitN(n,"/",2);if len(parts)<2||parts[1]==""{continue};rel:=filepath.FromSlash(parts[1]);out:=filepath.Join(dst,rel);if f.FileInfo().IsDir(){os.MkdirAll(out,0755);continue};os.MkdirAll(filepath.Dir(out),0755);in,e:=f.Open();if e!=nil{return e};o,e:=os.Create(out);if e!=nil{in.Close();return e};_,e=io.Copy(o,in);o.Close();in.Close();if e!=nil{return e}}
-	os.Remove(zipPath);if _,e=os.Stat(filepath.Join(dst,"bin","javaw.exe"));e!=nil{return errors.New("Java archive extracted, but bin/javaw.exe was not found")};fmt.Println("Portable Java installed in ./runtime");return nil
+	os.Remove(zipPath);if _,e=os.Stat(filepath.Join(dst,"bin","javaw.exe"));e!=nil{if _,e2:=os.Stat(filepath.Join(dst,"bin","java.exe"));e2!=nil{return errors.New("Java archive extracted, but bin/javaw.exe and bin/java.exe were not found")}};fmt.Println("Portable Java installed in ./portable-java/jdk8u514-b01-jre");return nil
 }
 func pause(){fmt.Println("\nPress Enter to continue...");bufio.NewReader(os.Stdin).ReadString('\n')}
 func main(){
@@ -101,7 +101,7 @@ func main(){
 	dir:=rootDir();v,jar,verErr:=readVersion(dir);reader:=bufio.NewReader(os.Stdin)
 	for{fmt.Print("\n\033[H\033[2J");fmt.Println("╔══════════════════════════════════════════════╗");fmt.Println("║              PLUTANA  LAUNCHER               ║");fmt.Println("║                MINECRAFT 1.16.5              ║");fmt.Println("╚══════════════════════════════════════════════╝")
 		if verErr==nil{fmt.Printf("  Client   %s\n  JAR      %s\n  JSON     %s.json\n",v.ID,filepath.Base(jar),v.ID)}else{fmt.Println("  Client   NOT READY — "+verErr.Error())}
-		java:="System Java";if _,e:=os.Stat(filepath.Join(dir,"runtime","bin","javaw.exe"));e==nil{java="Portable Java 8"};fmt.Println("  Runtime  "+java)
+		java:="System Java";if _,e:=os.Stat(filepath.Join(dir,"portable-java","jdk8u514-b01-jre","bin","javaw.exe"));e==nil{java="Portable Java 8 (jdk8u514-b01-jre)"}else if _,e:=os.Stat(filepath.Join(dir,"portable-java","jdk8u514-b01-jre","bin","java.exe"));e==nil{java="Portable Java 8 (jdk8u514-b01-jre)"};fmt.Println("  Runtime  "+java)
 		fmt.Println("\n  [1] Launch client\n  [2] Install / update portable Java 8\n  [3] Open game data folder\n  [4] Check client files\n  [5] Exit");fmt.Print("\n  Select: ")
 		line,_:=reader.ReadString('\n');switch strings.TrimSpace(line){
 		case "1":if verErr!=nil{fmt.Println(verErr)}else if e:=launch(v,jar,dir);e!=nil{fmt.Println("Launch error:",e)};pause()

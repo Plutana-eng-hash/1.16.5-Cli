@@ -36,6 +36,9 @@ jobs:
         with:
           python-version: '3.x'
 
+      - name: Install PNG conversion dependency
+        run: python -m pip install --disable-pip-version-check Pillow
+
       - name: Decompile the real Minecraft 1.16.5 client source
         working-directory: mcp
         run: |
@@ -86,10 +89,11 @@ jobs:
                   "com/plutana/client/PlutanaSettings.class",
                   "com/plutana/client/PlutanaHooks.class",
                   "com/plutana/client/PlutanaLoadingScreen.class",
-                  "assets/plutana_client/textures/gui/loading_forest.jpg",
+                  "assets/plutana_client/textures/gui/loading_forest.png",
               }
               missing = required - names
-              assert not missing, "Missing classes: " + ", ".join(sorted(missing))
+              assert not missing, "Missing classes/resources: " + ", ".join(sorted(missing))
+              assert "assets/plutana_client/textures/gui/loading_forest.jpg" not in names, "Old JPEG resource must not be packaged"
               assert "fabric.mod.json" not in names, "This must not be a Fabric mod JAR"
           assert "downloads" not in meta, "Custom version JSON must not download vanilla over the modified JAR"
           print("Verified standalone modified Minecraft client and matching launcher JSON")

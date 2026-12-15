@@ -2,7 +2,7 @@
 """Apply Plutana's client customizations to generated Minecraft 1.16.5 sources."""
 from pathlib import Path
 import re
-import shutil
+from PIL import Image
 import sys
 
 ROOT = Path(sys.argv[1] if len(sys.argv) > 1 else "mcp/src/main/java")
@@ -102,9 +102,15 @@ pause.write_text(s, encoding="utf-8")
 pkg = ROOT / "com" / "plutana" / "client"
 pkg.mkdir(parents=True, exist_ok=True)
 forest_source = Path(__file__).resolve().parents[1] / "assets" / "loading_forest.jpg"
-forest_target = ROOT.parent / "resources" / "assets" / "plutana_client" / "textures" / "gui" / "loading_forest.jpg"
+forest_target = ROOT.parent / "resources" / "assets" / "plutana_client" / "textures" / "gui" / "loading_forest.png"
 forest_target.parent.mkdir(parents=True, exist_ok=True)
-shutil.copyfile(forest_source, forest_target)
+if not forest_source.is_file():
+    raise SystemExit("Missing source forest background: " + str(forest_source))
+with Image.open(forest_source) as image:
+    image.convert("RGB").save(forest_target, format="PNG", optimize=True)
+with Image.open(forest_target) as image:
+    if image.format != "PNG" or image.width < 2 or image.height < 2:
+        raise SystemExit("Converted loading background is not a valid PNG")
 (pkg / "PlutanaSettings.java").write_text(r'''package com.plutana.client;
 import java.io.*;
 import java.nio.file.*;

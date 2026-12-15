@@ -105,6 +105,9 @@ pkg.mkdir(parents=True, exist_ok=True)
 forest_target = ROOT.parent / "resources" / "assets" / "plutana_client" / "textures" / "gui" / "loading_forest.png"
 if not forest_target.is_file():
     raise SystemExit("Missing checked-in loading background PNG: " + str(forest_target))
+icon_target = ROOT.parent / "resources" / "assets" / "plutana_client" / "textures" / "gui" / "dragon_egg.png"
+if not icon_target.is_file():
+    raise SystemExit("Missing checked-in Dragon Egg icon PNG: " + str(icon_target))
 (pkg / "PlutanaSettings.java").write_text(r'''package com.plutana.client;
 import java.io.*;
 import java.nio.file.*;
@@ -262,8 +265,10 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.gui.AbstractGui;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.util.text.StringTextComponent;
+import net.minecraft.util.ResourceLocation;
 import java.util.*;
 public final class PlutanaScreen extends Screen {
+ private static final ResourceLocation PLUTANA_ICON = new ResourceLocation("plutana_client", "textures/gui/dragon_egg.png");
  private final Screen parent;
  private int tab=0,scroll=0,max=0,x,y,w,h,top,bottom,dragX,dragY,scrollOffset;
  private boolean dragging=false,draggingWindow=false,pickerOpen=false,pickerOutline=false,dragWheel=false,pickerHeart=false,pickerWaypoint=false; private int sliderMode=-1;
@@ -326,8 +331,8 @@ public final class PlutanaScreen extends Screen {
   panel(m,x,y,x+w,y+h,0xE80A0D13);AbstractGui.fill(m,x,y,x+w,y+2,ac);
   AbstractGui.fill(m,x+1,y+3,x+w-1,y+48,0xF510141C);
   // Brand header and account area
-  label(m,"P",x+18,y+10,ac);label(m,"PLUTANA CLIENT",x+58,y+10,WHITE);
-  label(m,"MINECRAFT 1.16.5",x+59,y+27,MUTED);
+  RenderSystem.enableBlend();minecraft.getTextureManager().bindTexture(PLUTANA_ICON);AbstractGui.blit(m,x+12,y+6,0,0,36,36,48,48);RenderSystem.disableBlend();
+  label(m,"PLUTANA CLIENT",x+58,y+10,WHITE);label(m,"MINECRAFT 1.16.5",x+59,y+27,MUTED);
   renderProfile(m);
   AbstractGui.fill(m,x+1,y+49,x+w-1,y+84,0xD80B1018);
   String[] names={"HUD","WAYPOINTS","BLOCKS","ENTITY","PERFORMANCE"};

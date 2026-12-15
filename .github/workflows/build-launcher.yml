@@ -1,10 +1,16 @@
-name: Build Plutana Launcher (Windows EXE)
+name: Build Plutana Launcher (Windows Forms EXE)
 
 on:
   push:
     branches: [main]
     paths:
       - 'Launcher/**'
+      - 'LauncherGUI/**'
+      - '.github/workflows/build-launcher.yml'
+  pull_request:
+    paths:
+      - 'Launcher/**'
+      - 'LauncherGUI/**'
       - '.github/workflows/build-launcher.yml'
   workflow_dispatch:
 
@@ -14,47 +20,51 @@ permissions:
 jobs:
   launcher:
     runs-on: windows-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - name: Check out launcher source
         uses: actions/checkout@v4
-
       - name: Set up Go
         uses: actions/setup-go@v5
         with:
           go-version: '1.23.x'
           cache-dependency-path: Launcher/go.mod
-
-      - name: Build standalone Windows executable
+      - name: Set up .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Build and test launcher engine
         working-directory: Launcher
         shell: pwsh
         run: |
-          New-Item -ItemType Directory -Force ../dist | Out-Null
           go mod tidy
+          gofmt -w main.go
           go test ./...
-          go build -trimpath -ldflags="-s -w" -o ../dist/Plutana-Launcher.exe .
-          if (!(Test-Path ../dist/Plutana-Launcher.exe)) { throw "Launcher EXE was not created" }
-          if ((Get-Item ../dist/Plutana-Launcher.exe).Length -lt 100000) { throw "Launcher EXE is unexpectedly small" }
-
-      - name: Upload launcher EXE
+          go build -trimpath -ldflags="-s -w" -o ../LauncherGUI/LauncherCore.exe .
+      - name: Publish self-contained Windows Forms launcher
+        shell: pwsh
+        run: |
+          dotnet publish LauncherGUI/PlutanaLauncher.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EmbeddedCorePath="$PWD/LauncherGUI/LauncherCore.exe" -o "$PWD/dist/launcher"
+          if (!(Test-Path dist/launcher/Plutana-Launcher.exe)) { throw "Windows Forms launcher EXE was not created" }
+          if ((Get-Item dist/launcher/Plutana-Launcher.exe).Length -lt 1000000) { throw "Launcher EXE is unexpectedly small" }
+          Copy-Item dist/launcher/Plutana-Launcher.exe dist/Plutana-Launcher.exe
+      - name: Upload Windows launcher
         uses: actions/upload-artifact@v4
         with:
           name: Plutana-Launcher-Windows-x64
           path: dist/Plutana-Launcher.exe
           if-no-files-found: error
           retention-days: 30
-
-      - name: Publish launcher-only release
+      - name: Publish launcher release
         if: github.event_name != 'pull_request'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: plutana-launcher-windows
-          name: Plutana Launcher (Windows)
+          name: Plutana Launcher (Windows Forms)
           body: |
-            Standalone Windows launcher executable.
+            Self-contained Windows Forms launcher for Plutana Client 1.16.5.
             Keep Plutana-Launcher.exe in the same folder as Plutana-1.16.5.jar and Plutana-1.16.5.json.
-            Portable Java 8 can be installed from the launcher menu.
-            The launcher build is independent from the Minecraft client build.
+            Launcher engine is embedded inside the EXE. Portable Java 8 is installed on demand.
           files: dist/Plutana-Launcher.exe
           overwrite_files: true
           make_latest: false

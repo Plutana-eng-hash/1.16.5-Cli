@@ -199,7 +199,7 @@ public final class PlutanaScreen extends Screen {
  max=Math.max(0,rows.size()*54-(bottom-top));scroll=Math.max(0,Math.min(scroll,max));}
  private void save(){PlutanaSettings.save();build();}
  @Override public void render(MatrixStack m,int mx,int my,float pt){renderBackground(m);AbstractGui.fill(m,0,0,width,height,0x9905070C);AbstractGui.fill(m,x,y,x+w,y+h,0xF00B0E14);AbstractGui.fill(m,x,y,x+w,y+3,PURPLE);AbstractGui.fill(m,x+1,y+4,x+148,y+h-1,0xF0141923);
- font.drawString(m,"PLUTANA",x+20,y+18,WHITE);font.drawString(m,"CLIENT",x+20,y+33,PURPLE);font.drawString(m,"CUSTOMIZATION",x+164,y+17,WHITE);font.drawString(m,"Visual controls / 1.16.5",x+164,y+32,MUTED);
+ font.drawString(m,"PLUTANA",x+20,y+18,WHITE);font.drawString(m,"CLIENT",x+20,y+33,PURPLE);font.drawString(m,"CUSTOMIZATION",x+164,y+17,WHITE);font.drawString(m,"Visual controls / 1.16.5",x+164,y+32,MUTED);renderProfile(m);
  String[] names={"VISUALS","WORLD","HUD","ENTITY","ANIM","MISC"};for(int i=0;i<6;i++){int tx=x+156+i*65;AbstractGui.fill(m,tx,y+52,tx+61,y+79,tab==i?0xFF332347:0xFF191F2B);if(tab==i)AbstractGui.fill(m,tx,y+52,tx+3,y+79,PURPLE);font.drawString(m,names[i],tx+5,y+62,tab==i?WHITE:MUTED);}
  AbstractGui.fill(m,x+156,y+88,x+w-18,y+89,0xFF303744);AbstractGui.fill(m,x+156,top,x+w-18,bottom,0xB010141C);int ry=top+7-scroll;
  for(Row r:rows){r.y=ry;if(ry+46>=top&&ry<=bottom){AbstractGui.fill(m,x+162,ry,x+w-38,ry+46,mx>=x+162&&mx<=x+w-38&&my>=ry&&my<=ry+46?0xFF242B39:CARD);font.drawString(m,r.n,x+174,ry+10,WHITE);font.drawString(m,r.d,x+174,ry+25,MUTED);int sx=x+w-94;if(r.toggle){AbstractGui.fill(m,sx,ry+12,sx+42,ry+32,r.on?0xFF55317B:0xFF343B48);AbstractGui.fill(m,r.on?sx+23:sx+3,ry+15,r.on?sx+39:sx+19,ry+29,r.on?PURPLE:0xFF8791A1);font.drawString(m,r.on?"ON":"OFF",sx-28,ry+18,r.on?PURPLE:MUTED);}else{AbstractGui.fill(m,sx,ry+12,sx+42,ry+32,0xFF342348);font.drawString(m,">",sx+17,ry+18,PURPLE);}}ry+=54;}
@@ -209,6 +209,29 @@ public final class PlutanaScreen extends Screen {
  @Override public boolean mouseReleased(double x,double y,int b){if(b==0){dragging=false;draggingWindow=false;}return super.mouseReleased(x,y,b);}
  @Override public boolean mouseScrolled(double x,double y,double d){scroll=Math.max(0,Math.min(max,scroll-(int)Math.signum(d)*54));return true;}
  @Override public boolean keyPressed(int k,int s,int m){if(k==256){minecraft.displayGuiScreen(parent);return true;}return super.keyPressed(k,s,m);}
+ private void renderProfile(MatrixStack m){
+  if(minecraft==null||minecraft.player==null)return;
+  String username=minecraft.player.getName().getString();if(username==null||username.trim().isEmpty())username="Player";
+  int px=x+10,py=y+h-61,pw=128,ph=48;
+  AbstractGui.fill(m,px,py,px+pw,py+ph,0xFF202633);
+  AbstractGui.fill(m,px,py,px+pw,py+1,0xFF394252);
+  AbstractGui.fill(m,px,py,px+2,py+ph,PlutanaSettings.accent());
+  int ax=px+7,ay=py+8;
+  AbstractGui.fill(m,ax-2,ay-2,ax+32,ay+32,0xFF49305F);
+  AbstractGui.fill(m,ax-1,ay-1,ax+31,ay+31,0xFF10151E);
+  try{
+   minecraft.getTextureManager().bindTexture(minecraft.player.getLocationSkin());
+   AbstractGui.blit(m,ax,ay,30,30,8.0F,8.0F,8,8,64,64);
+   AbstractGui.blit(m,ax,ay,30,30,40.0F,8.0F,8,8,64,64);
+  }catch(Throwable ignored){
+   AbstractGui.fill(m,ax,ay,ax+30,ay+30,0xFF6E4A91);
+   font.drawString(m,username.substring(0,1).toUpperCase(java.util.Locale.ROOT),ax+11,ay+11,WHITE);
+  }
+  font.drawString(m,"PLAYER",px+45,py+8,MUTED);
+  font.drawString(m,font.trimStringToWidth(username,75),px+45,py+20,WHITE);
+  AbstractGui.fill(m,px+45,py+34,px+49,py+38,0xFF65C98B);
+  font.drawString(m,"IN GAME",px+53,py+32,0xFF9CA6B5);
+ }
  @Override public boolean isPauseScreen(){return false;}
 }
 ''', encoding="utf-8")

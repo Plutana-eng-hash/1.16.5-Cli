@@ -1,0 +1,59 @@
+name: Build Plutana Launcher (Windows EXE)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'Launcher/**'
+      - '.github/workflows/build-launcher.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  launcher:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out launcher source
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.23.x'
+          cache-dependency-path: Launcher/go.mod
+
+      - name: Build standalone Windows executable
+        working-directory: Launcher
+        shell: pwsh
+        run: |
+          go mod tidy
+          go test ./...
+          go build -trimpath -ldflags="-s -w" -o ../dist/Plutana-Launcher.exe .
+          if (!(Test-Path ../dist/Plutana-Launcher.exe)) { throw "Launcher EXE was not created" }
+          if ((Get-Item ../dist/Plutana-Launcher.exe).Length -lt 100000) { throw "Launcher EXE is unexpectedly small" }
+
+      - name: Upload launcher EXE
+        uses: actions/upload-artifact@v4
+        with:
+          name: Plutana-Launcher-Windows-x64
+          path: dist/Plutana-Launcher.exe
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publish launcher-only release
+        if: github.event_name != 'pull_request'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: plutana-launcher-windows
+          name: Plutana Launcher (Windows)
+          body: |
+            Standalone Windows launcher executable.
+            Keep Plutana-Launcher.exe in the same folder as Plutana-1.16.5.jar and Plutana-1.16.5.json.
+            Portable Java 8 can be installed from the launcher menu.
+            The launcher build is independent from the Minecraft client build.
+          files: dist/Plutana-Launcher.exe
+          overwrite_files: true
+          make_latest: false

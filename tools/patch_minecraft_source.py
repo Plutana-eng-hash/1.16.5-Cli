@@ -335,7 +335,8 @@ public final class PlutanaHooks {
  private static final Map<Entity,Boolean> ESP_ORIGINAL=new WeakHashMap<Entity,Boolean>();
  private static final Deque<Long> LEFT_CLICKS=new ArrayDeque<Long>(),RIGHT_CLICKS=new ArrayDeque<Long>();
  private static boolean leftDown=false,rightDown=false;
- private static long sessionStart=System.currentTimeMillis(),lastCacheTick=-1L,lastEspTick=-1L,fpsWindowStart=System.currentTimeMillis();\n private static int fpsFrames=0,fpsValue=0;
+ private static long sessionStart=System.currentTimeMillis(),lastCacheTick=-1L,lastEspTick=-1L,fpsWindowStart=System.currentTimeMillis();
+ private static int fpsFrames=0,fpsValue=0;
  private static String cachedTarget="";
  private static final int WHITE=0xFFF1F3F7;
  private static void updateEsp(Minecraft mc){
@@ -364,7 +365,8 @@ public final class PlutanaHooks {
  public static void render(MatrixStack s){
   PlutanaSettings.load();Minecraft mc=Minecraft.getInstance();if(mc==null||mc.player==null||mc.world==null)return;
   long tick=mc.player.ticksExisted;int scanInterval=PlutanaSettings.lowUpdateRate?5:1;if(lastEspTick<0||tick-lastEspTick>=scanInterval){updateEsp(mc);lastEspTick=tick;}if(mc.gameSettings.hideGUI)return;
-  if(lastCacheTick<0||tick-lastCacheTick>=scanInterval){updateTarget(mc);lastCacheTick=tick;}pollClicks(mc);\n  fpsFrames++;long fpsNow=System.currentTimeMillis();if(fpsNow-fpsWindowStart>=1000L){fpsValue=fpsFrames;fpsFrames=0;fpsWindowStart=fpsNow;}
+  if(lastCacheTick<0||tick-lastCacheTick>=scanInterval){updateTarget(mc);lastCacheTick=tick;}pollClicks(mc);
+  fpsFrames++;long fpsNow=System.currentTimeMillis();if(fpsNow-fpsWindowStart>=1000L){fpsValue=fpsFrames;fpsFrames=0;fpsWindowStart=fpsNow;}
   int sw=mc.getMainWindow().getScaledWidth(),sh=mc.getMainWindow().getScaledHeight();
   if(PlutanaSettings.watermark){String brand="PLUTANA / 1.16.5";AbstractGui.fill(s,3,4,mc.fontRenderer.getStringWidth(brand)+18,24,0xB80A1019);AbstractGui.fill(s,3,4,mc.fontRenderer.getStringWidth(brand)+18,6,PlutanaSettings.accent());mc.fontRenderer.drawStringWithShadow(s,brand,8,10,WHITE);}
   int y=30;java.util.List<String> status=new java.util.ArrayList<String>();if(PlutanaSettings.showFps)status.add("FPS  "+fpsValue);if(PlutanaSettings.showMemory){Runtime rt=Runtime.getRuntime();status.add("MEM  "+((rt.totalMemory()-rt.freeMemory())/1048576L)+" / "+(rt.maxMemory()/1048576L)+" MB");}if(PlutanaSettings.showCoordinates){BlockPos p=mc.player.getPosition();status.add("XYZ  "+p.getX()+" "+p.getY()+" "+p.getZ());}

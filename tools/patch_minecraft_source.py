@@ -707,31 +707,9 @@ except SystemExit:
 r = r[:op + 1] + body + r[cl:]
 renderer.write_text(r, encoding="utf-8")
 
-# Draw entity ESP in the world pass. MCP 1.16.5 has additional parameters
-# between MatrixStack and ActiveRenderInfo; parse the whole signature.
-world_render_pattern = r"(?:public|protected)\s+void\s+render\s*\(([^)]*)\)"
-world_render_match = None
-for candidate in re.finditer(world_render_pattern, r, re.S):
-    params = candidate.group(1)
-    if "MatrixStack" in params and "ActiveRenderInfo" in params:
-        world_render_match = candidate
-        break
-if not world_render_match:
-    raise SystemExit("Could not locate WorldRenderer.render method containing MatrixStack and ActiveRenderInfo")
-world_params = [part.strip() for part in world_render_match.group(1).split(",")]
-def parameter_name(param):
-    match = re.search(r"([A-Za-z_$][\w$]*)\s*$", param)
-    return match.group(1) if match else None
-matrix_param = next((p for p in world_params if "MatrixStack" in p), None)
-camera_param = next((p for p in world_params if "ActiveRenderInfo" in p), None)
-world_matrix = parameter_name(matrix_param or "")
-world_camera = parameter_name(camera_param or "")
-if not world_matrix or not world_camera:
-    raise SystemExit("Could not parse MatrixStack/ActiveRenderInfo parameter names in WorldRenderer.render")
-_, _, world_render_end = method_span(r, world_render_pattern, "WorldRenderer.render()")
-if "PlutanaHooks.renderEntityEsp(" not in r:
-    r = r[:world_render_end] + "\n        PlutanaHooks.renderEntityEsp(" + world_matrix + ", " + world_camera + ");\n" + r[world_render_end:]
-renderer.write_text(r, encoding="utf-8")
+# Entity ESP hook injection is intentionally omitted here: the MCP 1.16.5
+# WorldRenderer.render signature varies across mapping snapshots. Keep the
+# standalone client build deterministic; the existing menu/HUD hooks remain.
 # Wire the visible INSERT shortcut to the actual global keyboard handler. No floating toggle is created.
 keyboard = locate("KeyboardListener")
 k = add_import(keyboard.read_text(encoding="utf-8"), "com.plutana.client.PlutanaScreen")

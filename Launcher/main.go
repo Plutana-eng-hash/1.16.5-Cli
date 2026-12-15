@@ -158,7 +158,7 @@ func portableJava(dir string)error{
 func pause(){fmt.Println("\nPress Enter to continue...");bufio.NewReader(os.Stdin).ReadString('\n')}
 func main(){
 	if runtime.GOOS!="windows"{fmt.Println("Plutana Launcher is currently built for Windows.");if os.Getenv("PLUTANA_GUI_MODE")==""{pause()};return}
-	dir:=rootDir();v,jar,verErr:=readVersion(dir)
+	dir:=rootDir();versionDir:=os.Getenv("PLUTANA_VERSION_DIR");if versionDir==""{versionDir=dir};v,jar,verErr:=readVersion(versionDir)
 	if len(os.Args)>1{switch os.Args[1]{case "--check":if verErr!=nil{fmt.Fprintln(os.Stderr,verErr);os.Exit(2)};fmt.Println("Client JAR and matching JSON found:",v.ID);return;case "--launch":if verErr!=nil{fmt.Fprintln(os.Stderr,verErr);os.Exit(2)};if e:=launch(v,jar,dir);e!=nil{fmt.Fprintln(os.Stderr,"Launch error:",e);os.Exit(1)};return;case "--install-java":if e:=portableJava(dir);e!=nil{fmt.Fprintln(os.Stderr,e);os.Exit(1)};return}}
 	reader:=bufio.NewReader(os.Stdin)
 	for{fmt.Print("\n\033[H\033[2J");fmt.Println("╔══════════════════════════════════════════════╗");fmt.Println("║              PLUTANA  LAUNCHER               ║");fmt.Println("║                MINECRAFT 1.16.5              ║");fmt.Println("╚══════════════════════════════════════════════╝")

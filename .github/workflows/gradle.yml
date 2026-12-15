@@ -48,6 +48,7 @@ jobs:
         working-directory: mcp
         run: |
           python ../tools/patch_minecraft_source.py src/main/java
+          python ../tools/fix_loading_screen.py
           test -f src/main/java/com/plutana/client/PlutanaScreen.java
           test -f src/main/java/com/plutana/client/PlutanaLoadingScreen.java
 
@@ -85,6 +86,7 @@ jobs:
                   "com/plutana/client/PlutanaSettings.class",
                   "com/plutana/client/PlutanaHooks.class",
                   "com/plutana/client/PlutanaLoadingScreen.class",
+                  "assets/plutana_client/textures/gui/loading_forest.jpg",
               }
               missing = required - names
               assert not missing, "Missing classes: " + ", ".join(sorted(missing))

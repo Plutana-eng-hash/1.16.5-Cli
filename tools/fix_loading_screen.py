@@ -31,6 +31,10 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.AbstractGui;
 import net.minecraft.util.ResourceLocation;
 import java.io.IOException;
+import java.io.InputStream;
+import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.client.renderer.texture.TextureManager;
+import net.minecraft.client.renderer.texture.NativeImage;
 
 /** Resource-safe loading overlay. Its text uses a tiny built-in bitmap font,
  * so it remains readable while Minecraft is rebuilding its normal font atlas. */
@@ -38,10 +42,22 @@ public final class PlutanaLoadingScreen {
     private static final int PURPLE = 0xFFB56BEE;
     private static final ResourceLocation FOREST =
             new ResourceLocation("plutana_client", "textures/gui/loading_forest.png");
+    private static boolean forestAttempted = false;
     private PlutanaLoadingScreen() {}
 
     public static float progress(Object screen) {
         if (screen == null) return 0.0F;
+        // ResourceLoadProgressGui updates this smoothed field every render.
+        // Read it first: the reload object can be a wrapper around the task.
+        for (Class<?> type = screen.getClass(); type != null; type = type.getSuperclass()) {
+            try {
+                java.lang.reflect.Field field = type.getDeclaredField("currentProgress");
+                field.setAccessible(true);
+                Object value = field.get(screen);
+                if (value instanceof Number) return Math.max(0.0F, Math.min(1.0F, ((Number) value).floatValue()));
+            } catch (Throwable ignored) {}
+        }
+        // Fallback to the underlying asynchronous reload task.
         for (Class<?> type = screen.getClass(); type != null; type = type.getSuperclass()) {
             for (java.lang.reflect.Field field : type.getDeclaredFields()) {
                 try {
@@ -58,6 +74,19 @@ public final class PlutanaLoadingScreen {
             }
         }
         return 0.0F;
+    }
+
+    private static void ensureForestTexture(Minecraft mc) {
+        if (forestAttempted) return;
+        forestAttempted = true;
+        try (InputStream stream = PlutanaLoadingScreen.class.getResourceAsStream(
+                "/assets/plutana_client/textures/gui/loading_forest.png")) {
+            if (stream == null) throw new IOException("Bundled loading_forest.png is missing");
+            NativeImage image = NativeImage.read(stream);
+            mc.getTextureManager().loadTexture(FOREST, new DynamicTexture(image));
+        } catch (Throwable ignored) {
+            // Rendering below keeps a dark fallback if the bundled image cannot load.
+        }
     }
 
     private static String glyph(char c) {
@@ -98,11 +127,12 @@ __CASES__
         // sprite was causing the large purple rectangles in the previous screen.
         boolean forestLoaded = false;
         try {
-            mc.getResourceManager().getResource(FOREST);
+            ensureForestTexture(mc);
             mc.getTextureManager().bindTexture(FOREST);
-            AbstractGui.blit(matrices, 0, 0, width, height, 0.0F, 0.0F, 512, 288, 512, 288);
+            // The checked-in PNG is 736 x 414, not 512 x 288.
+            AbstractGui.blit(matrices, 0, 0, width, height, 0.0F, 0.0F, 736, 414, 736, 414);
             forestLoaded = true;
-        } catch (IOException | RuntimeException ignored) {}
+        } catch (Throwable ignored) {}
         if (!forestLoaded) {
             AbstractGui.fill(matrices, 0, 0, width, height, 0xFF080D12);
             for (int i = 0; i < 8; i++) {

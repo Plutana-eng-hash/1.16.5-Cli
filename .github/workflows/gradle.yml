@@ -36,9 +36,6 @@ jobs:
         with:
           python-version: '3.x'
 
-      - name: Install PNG conversion dependency
-        run: python -m pip install --disable-pip-version-check Pillow
-
       - name: Decompile the real Minecraft 1.16.5 client source
         working-directory: mcp
         run: |
@@ -46,6 +43,13 @@ jobs:
           ./gradlew --no-daemon --stacktrace setup
           test -f src/main/java/net/minecraft/client/Minecraft.java
           test -f src/main/java/net/minecraft/client/gui/screen/IngameMenuScreen.java
+
+      - name: Install the repository's existing loading background PNG
+        working-directory: mcp
+        run: |
+          mkdir -p src/main/resources/assets/plutana_client/textures/gui
+          cp ../src/main/resources/assets/plutana_client/textures/gui/loading_forest.png src/main/resources/assets/plutana_client/textures/gui/loading_forest.png
+          test -s src/main/resources/assets/plutana_client/textures/gui/loading_forest.png
 
       - name: Apply Plutana changes directly to Minecraft source
         working-directory: mcp

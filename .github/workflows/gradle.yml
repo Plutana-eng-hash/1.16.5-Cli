@@ -9,6 +9,11 @@ on:
 permissions:
   contents: write
 
+# Keep only the newest client build active; older commits must not publish stale JARs.
+concurrency:
+  group: plutana-client-build-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build-client:
     name: Decompile, customize, and rebuild the actual 1.16.5 client

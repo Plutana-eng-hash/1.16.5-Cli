@@ -464,6 +464,15 @@ public final class PlutanaHooks {
   AbstractGui.fill(s,x,y,x+width,y+height,0xB80A1019);AbstractGui.fill(s,x,y,x+width,y+2,PlutanaSettings.accent());mc.fontRenderer.drawStringWithShadow(s,title,x+8,y+6,PlutanaSettings.accent());
   for(int i=0;i<lines.length;i++)mc.fontRenderer.drawStringWithShadow(s,lines[i],x+8,y+20+i*11,WHITE);
  }
+ private static void drawEquipment(MatrixStack s,Minecraft mc,ItemStack stack,int x,int y){
+  AbstractGui.fill(s,x,y,x+34,y+30,0xB80A1019);
+  AbstractGui.fill(s,x,y,x+34,y+1,PlutanaSettings.accent());
+  try{mc.getItemRenderer().renderItemAndEffectIntoGUI(stack,x+1,y+2);}catch(Throwable ignored){}
+  int remaining=100;
+  if(stack.isDamageable()&&stack.getMaxDamage()>0)remaining=Math.max(0,Math.min(100,(stack.getMaxDamage()-stack.getDamage())*100/stack.getMaxDamage()));
+  int color=remaining>50?0xFF62D98B:(remaining>20?0xFFFFC857:0xFFFF6262);
+  mc.fontRenderer.drawStringWithShadow(s,remaining+"%",x+18,y+11,color);
+ }
  private static void drawKeys(MatrixStack s,Minecraft mc,int x,int y){
   String[] names={"W","A","S","D"};boolean[] down={mc.gameSettings.keyBindForward.isKeyDown(),mc.gameSettings.keyBindLeft.isKeyDown(),mc.gameSettings.keyBindBack.isKeyDown(),mc.gameSettings.keyBindRight.isKeyDown()};int[] xs={22,0,22,44},ys={0,22,22,22};
   for(int i=0;i<4;i++){AbstractGui.fill(s,x+xs[i],y+ys[i],x+xs[i]+20,y+ys[i]+20,down[i]?PlutanaSettings.accent():0xB8202835);mc.fontRenderer.drawStringWithShadow(s,names[i],x+xs[i]+7,y+ys[i]+6,WHITE);}
@@ -485,7 +494,20 @@ public final class PlutanaHooks {
   if(PlutanaSettings.keystrokes)drawKeys(s,mc,8,sh-108);
   if(PlutanaSettings.cpsCounter){String cps="LMB "+LEFT_CLICKS.size()+" CPS   RMB "+RIGHT_CLICKS.size()+" CPS";panel(s,mc,sw-mc.fontRenderer.getStringWidth(cps)-34,8,"INPUT",new String[]{cps});}
   if(PlutanaSettings.sessionTimer){long sec=(System.currentTimeMillis()-sessionStart)/1000L;String time=String.format(java.util.Locale.ROOT,"%02d:%02d:%02d",sec/3600,(sec/60)%60,sec%60);panel(s,mc,sw-112,sh-39,"SESSION",new String[]{time});}
-  if(PlutanaSettings.armorDisplay){java.util.List<String> a=new java.util.ArrayList<String>();for(ItemStack it:mc.player.inventory.armorInventory){if(it==null||it.isEmpty())a.add("--");else if(it.isDamageable())a.add(String.valueOf(it.getMaxDamage()-it.getDamage()));else a.add("OK");}panel(s,mc,8,sh-42,"ARMOR",new String[]{"H "+a.get(3)+" C "+a.get(2)+" L "+a.get(1)+" B "+a.get(0)});}
+  if(PlutanaSettings.armorDisplay){
+   int slotX=8,slotY=sh-34;
+   // Armor inventory order is boots, leggings, chestplate, helmet.
+   for(int armorIndex=3;armorIndex>=0;armorIndex--){
+    ItemStack equipped=mc.player.inventory.armorInventory.get(armorIndex);
+    if(equipped==null||equipped.isEmpty())continue;
+    drawEquipment(s,mc,equipped,slotX,slotY);slotX+=38;
+   }
+   // Show held damageable tools/items as well as equipped armor.
+   ItemStack held=mc.player.getHeldItemMainhand();
+   if(held!=null&&!held.isEmpty()&&held.isDamageable()){drawEquipment(s,mc,held,slotX,slotY);slotX+=38;}
+   ItemStack offhand=mc.player.getHeldItemOffhand();
+   if(offhand!=null&&!offhand.isEmpty()&&offhand.isDamageable())drawEquipment(s,mc,offhand,slotX,slotY);
+  }
   if(PlutanaSettings.targetInfo&&!cachedTarget.isEmpty())panel(s,mc,(sw-190)/2,sh-78,"TARGET",new String[]{cachedTarget});
   if(PlutanaSettings.waypointHud&&!PlutanaSettings.waypoints.isEmpty()){java.util.List<String> lines=new java.util.ArrayList<String>();int shown=0;for(PlutanaSettings.Waypoint wp:PlutanaSettings.waypoints){if(!wp.visible||shown>=4)continue;double dx=wp.x-mc.player.getPosX(),dy=wp.y-mc.player.getPosY(),dz=wp.z-mc.player.getPosZ();double dist=Math.sqrt(dx*dx+dy*dy+dz*dz);lines.add(wp.name+"  "+String.format(java.util.Locale.ROOT,"%.0fm",dist));shown++;}if(!lines.isEmpty())panel(s,mc,sw-190,38,"WAYPOINTS",lines.toArray(new String[0]));}
   if(PlutanaSettings.waypointBeacons&&tick%5L==0){for(PlutanaSettings.Waypoint wp:PlutanaSettings.waypoints){if(!wp.visible)continue;double bx=wp.x+0.5D,bz=wp.z+0.5D;if(mc.player.getDistanceSq(bx,wp.y,bz)>65536.0D)continue;for(int by=1;by<=32;by+=2){mc.world.addParticle(net.minecraft.particles.ParticleTypes.END_ROD,bx,wp.y+by,bz,0.0D,0.015D,0.0D);int waypointColor=PlutanaSettings.rainbowWaypoint?PlutanaSettings.rainbowColor():wp.color;float cr=((waypointColor>>16)&255)/255.0F,cg=((waypointColor>>8)&255)/255.0F,cb=(waypointColor&255)/255.0F;mc.world.addParticle(new net.minecraft.particles.RedstoneParticleData(cr,cg,cb,1.0F),bx,wp.y+by,bz,0.0D,0.0D,0.0D);}}}

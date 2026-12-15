@@ -141,6 +141,7 @@ public final class PlutanaSettings {
     private static final int[][] ACCENT = {{80,190,255},{180,110,255},{100,220,160},{255,170,80},{245,105,145},{245,247,250}};
     public static boolean rainbowAccent = false, rainbowOutline = false, rainbowWaypoint = false, rainbowHeart = false, espOnlyTarget = false;
     public static int rainbowSpeed = 20;
+    public static int lastMenuTab = 0;
     public static int customOutlineColor = 0;
     public static int heartColor = 0xFFFF5555;
     private PlutanaSettings() {}
@@ -165,6 +166,7 @@ public final class PlutanaSettings {
             rainbowWaypoint = Boolean.parseBoolean(p.getProperty("visuals.rainbowWaypoint", "false"));
             rainbowHeart = Boolean.parseBoolean(p.getProperty("visuals.rainbowHeart", "false"));
             rainbowSpeed = Math.max(1, Math.min(100, Integer.parseInt(p.getProperty("visuals.rainbowSpeed", "20"))));
+            lastMenuTab = Math.max(0, Math.min(4, Integer.parseInt(p.getProperty("menu.lastTab", "0"))));
             customOutlineColor = Integer.parseInt(p.getProperty("world.customOutlineColor", "0"));
             heartColor = (int)Long.parseLong(p.getProperty("hud.heartColor", "4294923605"));
             espOnlyTarget = Boolean.parseBoolean(p.getProperty("entity.onlyTarget", "false"));
@@ -215,6 +217,7 @@ public final class PlutanaSettings {
         p.setProperty("visuals.rainbowWaypoint", Boolean.toString(rainbowWaypoint));
         p.setProperty("visuals.rainbowHeart", Boolean.toString(rainbowHeart));
         p.setProperty("visuals.rainbowSpeed", Integer.toString(rainbowSpeed));
+        p.setProperty("menu.lastTab", Integer.toString(Math.max(0, Math.min(4, lastMenuTab))));
         p.setProperty("world.customOutlineColor", Integer.toString(customOutlineColor));
         p.setProperty("hud.heartColor", Long.toString(heartColor & 0xFFFFFFFFL));
         p.setProperty("entity.onlyTarget", Boolean.toString(espOnlyTarget));
@@ -244,7 +247,13 @@ public final class PlutanaSettings {
         catch (IOException ignored) {}
     }
     public static void resetVisuals() { showFps=false; showMemory=false; hudBackground=false; crosshairDot=false; showCoordinates=false; watermark=false; keystrokes=false; cpsCounter=false; sessionTimer=false; armorDisplay=false; targetInfo=false; compassHud=false; targetBlockInfo=false; waypointHud=false; entityEsp=false; espPlayers=true; espMobs=true; save(); }
-    public static int rainbowColor() { float hue=(System.currentTimeMillis() * (rainbowSpeed / 20.0F) % 6000L) / 6000.0F; return 0xFF000000 | (java.awt.Color.HSBtoRGB(hue,0.86F,1.0F)&0xFFFFFF); }
+    public static int rainbowColor() {
+        // Avoid float precision loss from multiplying the large wall-clock value.
+        long periodNanos = (long)(12000 - Math.max(1, Math.min(100, rainbowSpeed)) * 100) * 1000000L;
+        long phaseNanos = System.nanoTime() % periodNanos;
+        float hue = (float)(phaseNanos / (double)periodNanos);
+        return 0xFF000000 | (java.awt.Color.HSBtoRGB(hue, 0.90F, 1.0F) & 0xFFFFFF);
+    }
     public static int[] outline() { if (rainbowOutline) { int c=rainbowColor(); return new int[]{(c>>16)&255,(c>>8)&255,c&255}; } if (customOutlineColor != 0) return new int[]{(customOutlineColor>>16)&255,(customOutlineColor>>8)&255,customOutlineColor&255}; return OUTLINE[Math.floorMod(outlineColorIndex, OUTLINE.length)]; }
     public static float outlineRed() { load(); return outline()[0] / 255.0F; }
     public static float outlineGreen() { load(); return outline()[1] / 255.0F; }
@@ -296,7 +305,7 @@ public final class PlutanaScreen extends Screen {
  private static final int WHITE=0xFFFFFFFF,MUTED=0xFFD0D8E4,PANEL=0xF0141922,ROW=0xFF202A36;
  private String hoverName="",hoverDescription=""; private int hoverX,hoverY;
  private static class Row {String n,d;int y;boolean toggle,on;Runnable run;Row(String n,String d,boolean t,boolean o,Runnable r){this.n=n;this.d=d;toggle=t;on=o;run=r;}}
- public PlutanaScreen(Screen p){super(new StringTextComponent("Plutana"));parent=p;PlutanaSettings.load();}
+ public PlutanaScreen(Screen p){super(new StringTextComponent("Plutana"));parent=p;PlutanaSettings.load();tab=Math.max(0,Math.min(4,PlutanaSettings.lastMenuTab));}
  @Override protected void init(){w=Math.max(1,Math.min(680,width-16));h=Math.max(1,Math.min(440,height-16));x=(width-w)/2;y=(height-h)/2;top=y+(h<250?108:129);bottom=y+h-24;build();}
  private void t(String n,String d,boolean v,Runnable r){rows.add(new Row(n,d,true,v,r));}
  private void a(String n,String d,Runnable r){rows.add(new Row(n,d,false,false,r));}
@@ -406,7 +415,7 @@ public final class PlutanaScreen extends Screen {
  private void selectColor(){if(pickerWaypoint&&PlutanaSettings.selected()!=null)PlutanaSettings.selected().color=pendingAccent;else if(pickerOutline)PlutanaSettings.customOutlineColor=pendingAccent;else if(!pickerRainbow())PlutanaSettings.customAccentColor=pendingAccent;PlutanaSettings.save();pickerOpen=false;build();}
  @Override public boolean mouseClicked(double mx,double my,int b){if(b==0){if(pickerOpen){float ps=pickerScale();mx=(mx-width/2.0D)/ps+width/2.0D;my=(my-height/2.0D)/ps+height/2.0D;int px=(width-254)/2,py=(height-300)/2;if(mx>=px+226&&mx<=px+253&&my>=py+3&&my<=py+29){pickerOpen=false;sliderMode=-1;return true;}if(mx>=px+188&&mx<=px+240&&my>=py+188&&my<=py+210){togglePickerRainbow();if(!pickerOutline&&!pickerWaypoint&&!pickerHeart&&PlutanaSettings.rainbowAccent)PlutanaSettings.customAccentColor=0;PlutanaSettings.save();return true;}if(mx>=px+65&&mx<=px+241&&my>=py+225&&my<=py+251){sliderMode=1;PlutanaSettings.rainbowSpeed=Math.max(1,Math.min(100,(int)((mx-(px+68))*100.0D/170.0D)));PlutanaSettings.save();return true;}if(mx>=px+174&&mx<=px+241&&my>=py+255&&my<=py+286){selectColor();return true;}if(mx>=px+20&&mx<=px+162&&my>=py+40&&my<=py+184){dragWheel=true;chooseColor(mx,my);return true;}return true;}
   if(mx>=x&&mx<=x+w&&my>=y+3&&my<=y+(h<250?headerBottomOffset():47)){draggingWindow=true;dragX=(int)mx-x;dragY=(int)my-y;return true;}
-  int navY=y+(h<250?46:53);int navW=(w-32)/5;for(int i=0;i<5;i++){int nx=x+16+i*navW;if(mx>=nx&&mx<=nx+navW-4&&my>=navY&&my<=navY+28){tab=i;scroll=0;build();return true;}}
+  int navY=y+(h<250?46:53);int navW=(w-32)/5;for(int i=0;i<5;i++){int nx=x+16+i*navW;if(mx>=nx&&mx<=nx+navW-4&&my>=navY&&my<=navY+28){tab=i;PlutanaSettings.lastMenuTab=tab;PlutanaSettings.save();scroll=0;build();return true;}}
   int left=x+16,leftW=w-32,mid=left,midW=leftW,ct=y+91,cb=y+h-38;
   
   if(mx>=left&&mx<=left+leftW&&my>=top&&my<=bottom)for(Row r:rows)if(my>=r.y&&my<=r.y+28&&mx<=left+leftW-9){r.run.run();save();return true;}
@@ -494,17 +503,18 @@ public final class PlutanaHooks {
   if(PlutanaSettings.keystrokes)drawKeys(s,mc,8,sh-108);
   if(PlutanaSettings.cpsCounter){String cps="LMB "+LEFT_CLICKS.size()+" CPS   RMB "+RIGHT_CLICKS.size()+" CPS";panel(s,mc,sw-mc.fontRenderer.getStringWidth(cps)-34,8,"INPUT",new String[]{cps});}
   if(PlutanaSettings.sessionTimer){long sec=(System.currentTimeMillis()-sessionStart)/1000L;String time=String.format(java.util.Locale.ROOT,"%02d:%02d:%02d",sec/3600,(sec/60)%60,sec%60);panel(s,mc,sw-112,sh-39,"SESSION",new String[]{time});}
-  if(PlutanaSettings.armorDisplay){
+  // Never draw the equipment strip over an open vanilla inventory/container.
+  if(PlutanaSettings.armorDisplay && !(mc.currentScreen instanceof net.minecraft.client.gui.screen.inventory.ContainerScreen)){
    int slotX=8,slotY=sh-34;
+   // Main-hand tool comes first at the far left and appears only while held.
+   ItemStack held=mc.player.getHeldItemMainhand();
+   if(held!=null&&!held.isEmpty()&&held.isDamageable()){drawEquipment(s,mc,held,slotX,slotY);slotX+=41;}
    // Armor inventory order is boots, leggings, chestplate, helmet.
    for(int armorIndex=3;armorIndex>=0;armorIndex--){
     ItemStack equipped=mc.player.inventory.armorInventory.get(armorIndex);
     if(equipped==null||equipped.isEmpty())continue;
     drawEquipment(s,mc,equipped,slotX,slotY);slotX+=41;
    }
-   // Show held damageable tools/items as well as equipped armor.
-   ItemStack held=mc.player.getHeldItemMainhand();
-   if(held!=null&&!held.isEmpty()&&held.isDamageable()){drawEquipment(s,mc,held,slotX,slotY);slotX+=41;}
    ItemStack offhand=mc.player.getHeldItemOffhand();
    if(offhand!=null&&!offhand.isEmpty()&&offhand.isDamageable())drawEquipment(s,mc,offhand,slotX,slotY);
   }

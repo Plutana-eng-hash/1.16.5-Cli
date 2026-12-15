@@ -1,93 +1,66 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#07110d">
-<meta name="description" content="Plutana Client for Minecraft Java 1.16.5. A portable client and launcher built for your next world.">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#09090d">
+<meta name="description" content="Plutana Client for Minecraft Java 1.16.5 — launcher downloads, client versions and features.">
 <title>Plutana Client — Minecraft 1.16.5</title>
 <style>
-:root{color-scheme:dark;--bg:#07100c;--line:#304b37;--muted:#a1b1a5;--white:#f2f7f1;--green:#8ee0a2}
-*{box-sizing:border-box}html{scroll-behavior:smooth}
-body{margin:0;background:var(--bg);color:var(--white);font-family:Inter,ui-sans-serif,system-ui,Segoe UI,Arial,sans-serif;min-height:100vh}
-.site-bg{position:fixed;inset:0;z-index:-2;background:linear-gradient(180deg,#06100b66,#07100cf2 78%),url('https://i.imgur.com/gHmppUs.jpg') center 38%/cover no-repeat}
-.site-bg:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#06100bdf 0%,#06100b8c 60%,#06100b9c 100%)}
-.wrap{width:min(1180px,calc(100% - 36px));margin:auto;padding:22px 0 44px}
-.top{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:13px 17px;border:1px solid #54715a77;border-radius:13px;background:#09140edb;backdrop-filter:blur(14px);box-shadow:0 12px 36px #0005}
-.brand{display:flex;align-items:center;gap:11px;font-size:13px;font-weight:900;letter-spacing:.17em}
-.mark{width:34px;height:34px;border:1px solid #a5d4a7;border-radius:8px;display:grid;place-items:center;color:#c9f0c9;background:linear-gradient(145deg,#244b30,#101b13);font-size:17px}
-.top-right{display:flex;align-items:center;gap:18px}.top small{color:#c2d0c4;font-size:10px;letter-spacing:.15em}.top a{font-size:11px;text-decoration:none;color:#d7e6d8}
-.hero{min-height:570px;display:grid;grid-template-columns:1.05fr .95fr;gap:34px;align-items:center;padding:72px 0 58px}
-.eyebrow{display:inline-flex;align-items:center;gap:9px;color:#b7e6b9;font-size:10px;font-weight:850;letter-spacing:.22em;text-transform:uppercase}.eyebrow:before{content:"";width:25px;height:1px;background:var(--green)}
-h1{font-size:clamp(48px,7.5vw,88px);line-height:.9;letter-spacing:-.065em;margin:19px 0 22px;text-shadow:0 5px 32px #000b}h1 span{color:#a8dfa9}
-.lead{max-width:510px;color:#c2cec4;line-height:1.75;font-size:15px}
-.actions{display:flex;gap:11px;flex-wrap:wrap;margin-top:28px}
-button,.linkbtn{font:inherit;border:1px solid #48634d;border-radius:8px;padding:13px 17px;background:#122219ef;color:#f2f7f1;font-weight:800;font-size:11px;letter-spacing:.07em;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:9px;transition:.18s}
-button:hover,.linkbtn:hover{border-color:#a3d5a5;transform:translateY(-2px);background:#1b3323}
-.primary{background:linear-gradient(135deg,#b7e7b4,#75bd83);color:#102016;border-color:#b7e7b4;box-shadow:0 8px 24px #5ca76b33}
-button:disabled{opacity:.5;cursor:not-allowed;transform:none}
-.note{color:#9bad9f;font-size:11px;margin-top:13px;line-height:1.6;max-width:500px}
-.hero-scene{position:relative;min-height:380px;border:1px solid #73927888;border-radius:16px;overflow:hidden;background:#102016;box-shadow:0 28px 80px #0009}
-.hero-scene img{position:absolute;width:100%;height:100%;inset:0;object-fit:cover;filter:saturate(.85) brightness(.72)}
-.hero-scene:after{content:"";position:absolute;inset:0;background:linear-gradient(0deg,#06100df2 0%,transparent 64%),linear-gradient(90deg,#06100d44,transparent)}
-.scene-label{position:absolute;z-index:1;left:22px;right:22px;bottom:20px;display:flex;align-items:end;justify-content:space-between;gap:12px}
-.scene-label strong{font-size:12px;letter-spacing:.14em}.scene-label span{font-size:10px;color:#c4d3c5}
-.scene-chip{position:absolute;z-index:1;top:17px;left:17px;border:1px solid #c0e1bd77;background:#0a170dc9;padding:8px 10px;border-radius:6px;color:#d8f1d5;font-size:9px;letter-spacing:.15em;font-weight:800}
-.section{border:1px solid #304b37;background:linear-gradient(145deg,#14231adf,#0b160fef);border-radius:14px;padding:25px;margin:0 0 18px;box-shadow:0 16px 40px #0003;backdrop-filter:blur(9px)}
-.section-head{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:18px}
-h2{font-size:12px;letter-spacing:.17em;margin:0}.muted{color:var(--muted);font-size:11px}
-.world-grid{display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:13px}
-.world-card{position:relative;min-height:210px;overflow:hidden;border:1px solid #48644d;border-radius:10px;background:#101a14}
-.world-card img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:transform .5s;filter:brightness(.78) saturate(.9)}
-.world-card:hover img{transform:scale(1.045)}
-.world-card:after{content:"";position:absolute;inset:0;background:linear-gradient(0deg,#06100df5 0%,#06100d15 76%)}
-.world-copy{position:absolute;z-index:1;left:15px;right:15px;bottom:14px}.world-copy b{display:block;font-size:11px;letter-spacing:.12em}.world-copy small{display:block;margin-top:6px;color:#c2d0c4;font-size:10px}
-.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}.field{display:grid;gap:9px}
-.field label{font-size:10px;font-weight:850;letter-spacing:.14em;color:#bad1bd}
-select{width:100%;background:#09130d;border:1px solid #3a5741;border-radius:8px;color:#f3f7f2;padding:13px;font-size:13px;outline:none}
-.info{white-space:pre-line;background:#09130d;border:1px solid #2c4432;border-radius:9px;padding:13px;color:#c9d7ca;font-size:12px;line-height:1.65;min-height:76px}
-.status{display:inline-flex;align-items:center;gap:7px;color:var(--muted);font-size:11px}.dot{width:7px;height:7px;border-radius:50%;background:#777}.dot.ok{background:#8ee0a2;box-shadow:0 0 10px #8ee0a255}.dot.warn{background:#e7c27c}
-.feature-row{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:16px}
-.feature{padding:15px;border:1px solid #304936;border-radius:9px;background:#0b160f}.feature strong{display:block;font-size:10px;letter-spacing:.12em}.feature p{margin:8px 0 0;color:#aebeb1;font-size:11px;line-height:1.6}
-.footer{display:flex;justify-content:space-between;gap:12px;color:#839487;font-size:10px;padding:18px 3px;letter-spacing:.08em}
-@media(max-width:800px){.hero{grid-template-columns:1fr;padding:55px 0 38px;gap:25px}.hero-scene{min-height:300px}.world-grid{grid-template-columns:1fr 1fr}.world-card:first-child{grid-column:span 2}.top-right{gap:10px}}
-@media(max-width:560px){.wrap{width:calc(100% - 24px);padding-top:12px}.top{padding:11px}.top small{display:none}.hero{padding-top:46px;min-height:auto}.hero-scene{min-height:240px}.section{padding:17px}.world-grid,.grid,.feature-row{grid-template-columns:1fr}.world-card:first-child{grid-column:auto}.world-card{min-height:190px}.footer{flex-direction:column}}
+:root{color-scheme:dark;--bg:#09090d;--panel:#111118;--panel2:#171720;--line:#2b2b38;--muted:#9898a9;--text:#f4f3f8;--purple:#a78bfa;--purple2:#7857d9;--green:#9ce6b0}
+*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:radial-gradient(ellipse at 78% 0%,#35245a55,transparent 35%),var(--bg);color:var(--text);font-family:Inter,ui-sans-serif,system-ui,Segoe UI,Arial,sans-serif;min-height:100vh}
+body:before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.13;background-image:linear-gradient(#ffffff08 1px,transparent 1px),linear-gradient(90deg,#ffffff08 1px,transparent 1px);background-size:32px 32px;mask-image:linear-gradient(to bottom,#000,transparent 75%)}
+.wrap{width:min(1120px,calc(100% - 34px));margin:auto;padding:22px 0 38px;position:relative}
+header{height:64px;border:1px solid var(--line);background:#111118e8;border-radius:12px;display:flex;align-items:center;justify-content:space-between;padding:0 18px;box-shadow:0 14px 40px #0005}
+.brand{display:flex;align-items:center;gap:11px;font-weight:900;font-size:12px;letter-spacing:.16em}.logo{width:34px;height:34px;display:grid;place-items:center;border-radius:9px;background:linear-gradient(145deg,#a78bfa,#6745c1);color:white;font-size:17px;box-shadow:0 5px 18px #8b5cf644}
+nav{display:flex;gap:22px}nav a{color:#c4c1d1;text-decoration:none;font-size:11px;font-weight:750;letter-spacing:.08em}nav a:hover{color:white}
+.hero{display:grid;grid-template-columns:1fr .85fr;gap:35px;align-items:center;padding:82px 0 58px}
+.kicker{color:var(--purple);font-size:10px;font-weight:900;letter-spacing:.2em;text-transform:uppercase}
+h1{font-size:clamp(46px,7vw,78px);line-height:.92;letter-spacing:-.065em;margin:17px 0 20px}h1 span{color:var(--purple)}
+.lead{max-width:520px;color:#b6b4c3;font-size:14px;line-height:1.8}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:25px}
+button,.btn{display:inline-flex;align-items:center;justify-content:center;gap:9px;border:1px solid #454052;border-radius:8px;background:#191822;color:#f7f5fc;padding:13px 17px;font-size:10px;font-weight:900;letter-spacing:.09em;text-decoration:none;cursor:pointer;transition:.18s}
+button:hover,.btn:hover{border-color:var(--purple);transform:translateY(-2px);background:#242033}.primary{background:linear-gradient(135deg,#b49aff,#7959d6);border-color:#b49aff;color:#100d19;box-shadow:0 8px 26px #8b5cf633}.primary:hover{background:linear-gradient(135deg,#c7b5ff,#9475ef);color:#100d19}.primary:disabled{opacity:.55;cursor:wait;transform:none}
+.hero-panel{border:1px solid #554477;background:linear-gradient(145deg,#211a32,#111119 75%);border-radius:14px;padding:19px;box-shadow:0 25px 65px #0008;position:relative;overflow:hidden}
+.hero-panel:before{content:"";position:absolute;width:210px;height:210px;border-radius:50%;background:#8b5cf622;filter:blur(35px);right:-65px;top:-85px}
+.panel-top{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #ffffff16;padding-bottom:14px;position:relative}.panel-title{font-size:10px;letter-spacing:.16em;font-weight:900}.live{font-size:9px;color:var(--green);letter-spacing:.1em}
+.panel-main{padding:26px 2px 19px;position:relative}.panel-main small{color:#a9a4b9;font-size:9px;letter-spacing:.16em}.panel-main h2{font-size:29px;letter-spacing:-.04em;margin:8px 0}.panel-main p{color:#aaa6b8;font-size:11px;line-height:1.65;margin:0}
+.panel-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;position:relative}.stat{background:#0e0d15;border:1px solid #ffffff12;border-radius:8px;padding:12px}.stat b{display:block;font-size:12px}.stat span{display:block;color:#928da2;font-size:8px;letter-spacing:.1em;margin-top:5px}
+.section{border:1px solid var(--line);background:linear-gradient(145deg,#14141d,#101017);border-radius:13px;padding:24px;margin:0 0 16px;box-shadow:0 14px 40px #0003}
+.section-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:18px}h2.section-title{font-size:12px;letter-spacing:.16em;margin:0}.sub{font-size:10px;color:var(--muted);margin-top:7px}
+.download-grid{display:grid;grid-template-columns:1.15fr .85fr;gap:13px}.download-card{border:1px solid #343342;background:#0e0e15;border-radius:10px;padding:18px}.download-card.featured{border-color:#5e4a89;background:linear-gradient(145deg,#211a31,#111119)}
+.card-label{font-size:9px;color:var(--purple);font-weight:900;letter-spacing:.15em}.download-card h3{font-size:18px;margin:9px 0 7px}.download-card p{font-size:11px;color:#a9a6b5;line-height:1.65;min-height:38px;margin:0}.download-card .btn{margin-top:15px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:13px}.field{display:grid;gap:8px}.field label{font-size:9px;color:#b9b2ca;font-weight:900;letter-spacing:.14em}
+select{width:100%;padding:13px;background:#0b0b12;border:1px solid #393646;border-radius:8px;color:#f4f1fa;font-size:12px;outline:none}select:focus{border-color:var(--purple)}
+.info{white-space:pre-line;min-height:105px;padding:13px;border:1px solid #302e3b;border-radius:8px;background:#0b0b12;color:#c9c5d3;font-size:11px;line-height:1.7;overflow-wrap:anywhere}
+.file-links{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.file-links a{font-size:9px;color:#d9ccff;text-decoration:none;border:1px solid #554477;border-radius:6px;padding:9px 11px}.file-links a:hover{background:#29213b}
+.status{display:flex;align-items:center;gap:7px;font-size:10px;color:var(--muted)}.dot{width:7px;height:7px;border-radius:50%;background:#777}.dot.ok{background:#8fe0a5;box-shadow:0 0 9px #8fe0a566}.dot.warn{background:#e6bd78}
+.feature-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.feature{border:1px solid #302e3b;background:#0e0e15;border-radius:9px;padding:15px}.feature b{font-size:10px;letter-spacing:.1em}.feature p{font-size:10px;color:#a5a2b1;line-height:1.65;margin:8px 0 0}
+.footer{display:flex;justify-content:space-between;gap:12px;color:#777587;font-size:9px;letter-spacing:.1em;padding:18px 3px}
+@media(max-width:760px){.hero{grid-template-columns:1fr;padding:55px 0 38px;gap:23px}.hero-panel{max-width:560px}.download-grid{grid-template-columns:1fr 1fr}}
+@media(max-width:560px){.wrap{width:calc(100% - 22px);padding-top:11px}header{height:58px;padding:0 12px}nav{gap:11px}nav a{font-size:9px}.brand{font-size:10px}.hero{padding-top:45px}.section{padding:16px}.download-grid,.grid,.feature-grid{grid-template-columns:1fr}.download-card p{min-height:0}.footer{flex-direction:column}}
 </style>
 </head>
 <body>
-<div class="site-bg" aria-hidden="true"></div>
 <div class="wrap">
-<header class="top"><div class="brand"><span class="mark">P</span> PLUTANA CLIENT</div><div class="top-right"><small>MINECRAFT JAVA · 1.16.5</small><a href="https://github.com/Plutana-eng-hash/1.16.5-Cli/releases" target="_blank" rel="noopener">RELEASES ↗</a></div></header>
+<header><div class="brand"><span class="logo">P</span> PLUTANA CLIENT</div><nav><a href="#download">DOWNLOAD</a><a href="#versions">VERSIONS</a><a href="https://github.com/Plutana-eng-hash/1.16.5-Cli" target="_blank" rel="noopener">GITHUB ↗</a></nav></header>
 <main>
 <section class="hero">
-<div><div class="eyebrow">Built for your next world</div><h1>ENTER THE<br><span>WILDERNESS.</span></h1>
-<p class="lead">Plutana Client brings your Minecraft Java 1.16.5 setup together in one portable package. Your launcher, client files and Java runtime—ready for the next adventure.</p>
-<div class="actions"><button class="primary" id="download" disabled>↓ &nbsp; CHECKING LATEST BUILD…</button><a class="linkbtn" href="https://github.com/Plutana-eng-hash/1.16.5-Cli/releases" target="_blank" rel="noopener">VIEW ALL RELEASES ↗</a></div>
-<div class="note" id="downloadNote">Checking the latest Windows package…</div></div>
-<div class="hero-scene"><img src="https://i.imgur.com/gHmppUs.jpg" alt="Minecraft forest path beneath a dense green canopy" fetchpriority="high"><div class="scene-chip">MINECRAFT WORLD · FOREST BIOME</div><div class="scene-label"><strong>FIND YOUR OWN PATH</strong><span>JAVA EDITION · 1.16.5</span></div></div>
+<div><div class="kicker">Minecraft Java Edition · 1.16.5</div><h1>YOUR CLIENT.<br><span>YOUR WORLD.</span></h1><p class="lead">Plutana is a custom Minecraft 1.16.5 client with its own in-game menu and a portable Windows launcher. Get the launcher, choose a client build, and keep your game files together.</p><div class="actions"><a class="btn primary" href="#download">↓ &nbsp; GET PLUTANA</a><a class="btn" href="#versions">▦ &nbsp; BROWSE VERSIONS</a></div></div>
+<div class="hero-panel"><div class="panel-top"><span class="panel-title">PLUTANA CLIENT</span><span class="live">● JAVA 1.16.5</span></div><div class="panel-main"><small>CLIENT BUILD</small><h2>Plutana-1.16.5</h2><p>Custom in-game interface · Configurable HUD · Portable launcher workflow</p></div><div class="panel-stats"><div class="stat"><b>1.16.5</b><span>MINECRAFT</span></div><div class="stat"><b>JAVA 8</b><span>PORTABLE RUNTIME</span></div><div class="stat"><b>LOCAL</b><span>GAME FILES</span></div></div></div>
 </section>
-<section class="section" aria-label="Minecraft world imagery">
-<div class="section-head"><div><h2>OUT THERE, THE WORLD IS YOURS</h2><div class="muted" style="margin-top:7px">Minecraft world captures · Dark forest atmosphere</div></div><span class="muted">EXPLORE</span></div>
-<div class="world-grid">
-<article class="world-card"><img src="https://i.imgur.com/gHmppUs.jpg" alt="Minecraft forest path with sun rays" loading="lazy"><div class="world-copy"><b>THE DEEP WOODS</b><small>Follow the trail through the trees.</small></div></article>
-<article class="world-card"><img src="https://media.forgecdn.net/attachments/281/673/2020-03-14_16.png" alt="Minecraft forest at night" loading="lazy"><div class="world-copy"><b>AFTER DARK</b><small>Night settles over the forest.</small></div></article>
-<article class="world-card"><img src="https://images.squarespace-cdn.com/content/v1/5f200db51c610f6f6859f54d/1598748161479-HRFYM66LUZ911Q6TUOTX/2020-08-29_20.26.06.png?format=1000w" alt="Minecraft misty forest glade" loading="lazy"><div class="world-copy"><b>HIDDEN CLEARINGS</b><small>Discover what lies beyond the canopy.</small></div></article>
-</div>
-<div class="feature-row">
-<div class="feature"><strong>PORTABLE SETUP</strong><p>Keep the launcher, Java runtime and game data together in one folder.</p></div>
-<div class="feature"><strong>CLIENT BUILT FOR 1.16.5</strong><p>Choose the published client version and open its release files.</p></div>
-<div class="feature"><strong>YOUR LOCAL WORLD</strong><p>Designed around a local portable game folder and offline launcher workflow.</p></div>
-</div>
+<section class="section" id="download"><div class="section-head"><div><h2 class="section-title">DOWNLOAD PLUTANA</h2><div class="sub">Get the Windows launcher or open the client release files.</div></div><span class="status"><i class="dot" id="packageDot"></i><span id="packageStatus">Checking package…</span></span></div>
+<div class="download-grid"><article class="download-card featured"><div class="card-label">RECOMMENDED · WINDOWS</div><h3>Portable Launcher</h3><p>Windows x64 package with the launcher and portable client setup. Keep it in its own folder.</p><button class="primary" id="download" disabled>↓ &nbsp; CHECKING LATEST BUILD…</button><div class="sub" id="downloadNote">Checking the latest Windows package…</div></article>
+<article class="download-card"><div class="card-label">CLIENT FILES</div><h3>Minecraft 1.16.5 Client</h3><p>Open the client release to get the matching JAR and JSON version files.</p><a class="btn" id="latestClientLink" href="https://github.com/Plutana-eng-hash/1.16.5-Cli/releases" target="_blank" rel="noopener">OPEN CLIENT RELEASE ↗</a></article></div>
 </section>
-<section class="section">
-<div class="section-head"><h2>VERSION CENTER</h2><span class="status"><i class="dot" id="statusDot"></i><span id="statusText">Checking releases…</span></span></div>
-<div class="grid">
-<div class="field"><label for="versionPicker">CLIENT VERSION</label><select id="versionPicker" disabled><option>Loading available versions…</option></select></div>
-<div class="field"><label>SELECTED BUILD</label><div class="info" id="versionInfo">Fetching published client versions and release metadata…</div></div>
-</div>
-<div class="actions" style="margin-top:15px"><button id="check" type="button">↻ &nbsp; CHECK FOR UPDATES</button><a class="linkbtn" id="clientRelease" href="https://github.com/Plutana-eng-hash/1.16.5-Cli/releases" target="_blank" rel="noopener">CLIENT RELEASE ↗</a></div>
+<section class="section" id="versions"><div class="section-head"><div><h2 class="section-title">CLIENT VERSION SELECTOR</h2><div class="sub">Choose a published client build and download its JAR and JSON files.</div></div><span class="status"><i class="dot" id="statusDot"></i><span id="statusText">Loading versions…</span></span></div>
+<div class="grid"><div class="field"><label for="versionPicker">AVAILABLE CLIENT VERSIONS</label><select id="versionPicker" disabled><option>Loading available versions…</option></select></div><div class="field"><label>SELECTED VERSION DETAILS</label><div class="info" id="versionInfo">Fetching GitHub release information…</div></div></div>
+<div class="file-links" id="versionFiles"><span class="sub">Select a version to see its downloadable files.</span></div>
+<div class="actions"><button id="check" type="button">↻ &nbsp; REFRESH VERSIONS</button><a class="btn" href="https://github.com/Plutana-eng-hash/1.16.5-Cli/releases" target="_blank" rel="noopener">ALL RELEASES ↗</a></div>
 </section>
+<section class="section"><div class="section-head"><div><h2 class="section-title">CLIENT FEATURES</h2><div class="sub">A quick look at what the Plutana client is built around.</div></div></div><div class="feature-grid"><div class="feature"><b>IN-GAME MENU</b><p>Open the custom client interface while playing Minecraft Java 1.16.5.</p></div><div class="feature"><b>HUD CUSTOMIZATION</b><p>Configure on-screen elements and arrange supported HUD components.</p></div><div class="feature"><b>PORTABLE SETUP</b><p>Keep the launcher, portable Java runtime and .minecraft data together.</p></div></div></section>
 </main>
-<footer class="footer"><span>PLUTANA CLIENT · COMMUNITY BUILD</span><span>MINECRAFT JAVA 1.16.5 · WORLD IMAGERY IS ILLUSTRATIVE</span></footer>
+<footer class="footer"><span>PLUTANA CLIENT · MINECRAFT JAVA 1.16.5</span><span>DOWNLOADS AND VERSION FILES SERVED FROM GITHUB RELEASES</span></footer>
 </div>
 <script>
 const API='https://api.github.com/repos/Plutana-eng-hash/1.16.5-Cli';
@@ -95,34 +68,36 @@ const PACKAGE_TAG='plutana-launcher-windows';
 const CLIENT_TAG='plutana-client-1.16.5-standalone';
 const $=id=>document.getElementById(id);
 let clientReleases=[];
-function stamp(value){if(!value)return 'Date unavailable';return new Date(value).toLocaleString(undefined,{year:'numeric',month:'short',day:'numeric'});}
-function setStatus(text,kind=''){$('statusText').textContent=text;$('statusDot').className='dot '+kind;}
-async function json(url){const r=await fetch(url,{headers:{Accept:'application/vnd.github+json'}});if(!r.ok)throw new Error('GitHub returned '+r.status);return r.json();}
-function usableClientRelease(r){const names=(r.assets||[]).map(a=>a.name.toLowerCase());return !r.draft&&names.some(n=>n.endsWith('.jar'))&&names.some(n=>n.endsWith('.json'));}
+function stamp(v){return v?new Date(v).toLocaleDateString(undefined,{year:'numeric',month:'short',day:'numeric'}):'Date unavailable'}
+function setStatus(id,text,kind=''){$(id+'Text').textContent=text;$(id+'Dot').className='dot '+kind}
+async function json(url){const r=await fetch(url,{headers:{Accept:'application/vnd.github+json'}});if(!r.ok)throw new Error('GitHub returned '+r.status);return r.json()}
+function usable(r){const a=(r.assets||[]).map(x=>x.name.toLowerCase());return !r.draft&&a.some(n=>n.endsWith('.jar'))&&a.some(n=>n.endsWith('.json'))}
 async function loadReleases(){
-$('download').disabled=true;$('download').textContent='↓  CHECKING LATEST BUILD…';setStatus('Checking GitHub releases…');
+$('download').disabled=true;$('download').textContent='↓  CHECKING LATEST BUILD…';setStatus('package','Checking package…');
 try{
-const [pkg,all]=await Promise.all([json(API+'/releases/tags/'+PACKAGE_TAG),json(API+'/releases?per_page=50')]);
+const [pkg,all]=await Promise.all([json(API+'/releases/tags/'+PACKAGE_TAG),json(API+'/releases?per_page=100')]);
 const zip=(pkg.assets||[]).find(a=>a.name==='Plutana-Client-Windows-x64.zip'||a.name==='Plutana-Launcher-Windows-x64.zip');
-if(!zip)throw new Error('The latest package release does not contain the portable ZIP yet.');
-$('download').disabled=false;$('download').textContent='↓  DOWNLOAD WINDOWS PACKAGE';
-$('download').onclick=()=>{window.location.href=zip.browser_download_url;};
-$('downloadNote').textContent='Latest package: '+pkg.tag_name+' · Published '+stamp(pkg.published_at)+'. Includes the launcher, client files, portable Java 8 and .minecraft.';
-clientReleases=all.filter(usableClientRelease).sort((a,b)=>new Date(b.published_at)-new Date(a.published_at));
+if(!zip)throw new Error('The launcher release has no portable Windows ZIP asset.');
+$('download').disabled=false;$('download').textContent='↓  DOWNLOAD WINDOWS LAUNCHER';$('download').onclick=()=>{window.location.href=zip.browser_download_url};
+$('downloadNote').textContent='Package '+pkg.tag_name+' · Published '+stamp(pkg.published_at);
+setStatus('package','Windows package ready','ok');
+clientReleases=all.filter(usable).sort((a,b)=>new Date(b.published_at)-new Date(a.published_at));
 const preferred=clientReleases.find(r=>r.tag_name===CLIENT_TAG)||clientReleases[0];
 const picker=$('versionPicker');picker.innerHTML='';
-for(const r of clientReleases){const o=document.createElement('option');o.value=r.tag_name;o.textContent=(r.name||r.tag_name)+' · '+r.tag_name;picker.appendChild(o);}
-if(preferred)picker.value=preferred.tag_name;picker.disabled=clientReleases.length===0;showSelected();
-$('clientRelease').href=preferred?preferred.html_url:'https://github.com/Plutana-eng-hash/1.16.5-Cli/releases';setStatus('Latest package found','ok');
-}catch(e){setStatus('Release check failed','warn');$('download').textContent='PACKAGE NOT AVAILABLE';$('downloadNote').textContent=e.message+' · Open All Releases to check manually.';$('versionInfo').textContent='Could not load release data: '+e.message;}
+for(const r of clientReleases){const o=document.createElement('option');o.value=r.tag_name;o.textContent=(r.name||r.tag_name)+' · '+r.tag_name;picker.appendChild(o)}
+picker.disabled=!clientReleases.length;
+if(preferred){picker.value=preferred.tag_name;showSelected();$('latestClientLink').href=preferred.html_url;setStatus('status',clientReleases.length+' client version(s) available','ok')}
+else{$('versionInfo').textContent='No published release containing both a JAR and JSON file was found.';$('versionFiles').innerHTML='';setStatus('status','No client versions found','warn')}
+}catch(e){setStatus('package','Package unavailable','warn');$('download').textContent='PACKAGE NOT AVAILABLE';$('downloadNote').textContent=e.message;setStatus('status','Could not load releases','warn');$('versionInfo').textContent=e.message}
 }
 function showSelected(){
 const r=clientReleases.find(x=>x.tag_name===$('versionPicker').value);if(!r)return;
-const assets=(r.assets||[]).map(a=>a.name);
-const jar=assets.find(n=>n.toLowerCase().endsWith('.jar'))||'JAR unavailable';
-const manifest=assets.find(n=>n.toLowerCase().endsWith('.json'))||'JSON unavailable';
-$('versionInfo').textContent=(r.name||r.tag_name)+'\nTag: '+r.tag_name+'\nPublished: '+stamp(r.published_at)+'\nFiles: '+jar+' + '+manifest;
-$('clientRelease').href=r.html_url;
+const assets=r.assets||[];const jar=assets.find(a=>a.name.toLowerCase().endsWith('.jar'));const manifest=assets.find(a=>a.name.toLowerCase().endsWith('.json'));
+$('versionInfo').textContent=(r.name||r.tag_name)+'\nTag: '+r.tag_name+'\nPublished: '+stamp(r.published_at)+'\nDownloads: '+assets.length+' release asset(s)';
+$('versionFiles').innerHTML='';
+for(const [asset,label] of [[jar,'↓ DOWNLOAD JAR'],[manifest,'↓ DOWNLOAD JSON']])if(asset){const a=document.createElement('a');a.href=asset.browser_download_url;a.textContent=label+' · '+asset.name;a.download=asset.name;$('versionFiles').appendChild(a)}
+if(!jar&&!manifest)$('versionFiles').textContent='No downloadable JAR or JSON assets found.';
+$('latestClientLink').href=r.html_url;
 }
 $('versionPicker').addEventListener('change',showSelected);$('check').addEventListener('click',loadReleases);loadReleases();
 </script>

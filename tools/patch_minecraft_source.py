@@ -266,7 +266,7 @@ import java.util.*;
 public final class PlutanaScreen extends Screen {
  private final Screen parent;
  private int tab=0,scroll=0,max=0,x,y,w,h,top,bottom,dragX,dragY,scrollOffset;
- private boolean dragging=false,draggingWindow=false,pickerOpen=false,pickerOutline=false,dragWheel=false,pickerHeart=false; private int sliderMode=-1;
+ private boolean dragging=false,draggingWindow=false,pickerOpen=false,pickerOutline=false,dragWheel=false,pickerHeart=false,pickerWaypoint=false; private int sliderMode=-1;
  private int pendingAccent=0;
  private final List<Row> rows=new ArrayList<Row>();
  private static final int WHITE=0xFFF2F3F7,MUTED=0xFF9AA2AF,PANEL=0xC9141922,ROW=0xA51C222D;
@@ -297,11 +297,11 @@ public final class PlutanaScreen extends Screen {
    t("Beacon light columns","Show glowing particle beams at visible waypoints",PlutanaSettings.waypointBeacons,()->PlutanaSettings.waypointBeacons=!PlutanaSettings.waypointBeacons);
    a("＋  Add waypoint here","Create another named marker at your current position",()->{if(minecraft.player!=null){net.minecraft.util.math.BlockPos p=minecraft.player.getPosition();PlutanaSettings.addWaypoint("Waypoint "+(PlutanaSettings.waypoints.size()+1),p.getX(),p.getY(),p.getZ());}});
    a(PlutanaSettings.selected()==null?"No waypoint selected":"Selected: "+PlutanaSettings.selected().name,"Cycle through saved waypoint markers",()->{if(!PlutanaSettings.waypoints.isEmpty()){PlutanaSettings.selectedWaypoint=(PlutanaSettings.selectedWaypoint+1)%PlutanaSettings.waypoints.size();PlutanaSettings.syncLegacy();}});
-   a("Waypoint color","Customize the selected marker color",()->{PlutanaSettings.Waypoint wp=PlutanaSettings.selected();if(wp!=null){pickerOutline=false;pickerHeart=false;pendingAccent=wp.color&0xFFFFFF;pickerOpen=true;}});
+   a("Waypoint color","Customize the selected marker color",()->{PlutanaSettings.Waypoint wp=PlutanaSettings.selected();if(wp!=null){pickerOutline=false;pickerHeart=false;pickerWaypoint=true;pendingAccent=wp.color&0xFFFFFF;pickerOpen=true;}});
    a("Delete selected waypoint","Remove only the selected marker",()->{if(!PlutanaSettings.waypoints.isEmpty()){PlutanaSettings.waypoints.remove(Math.floorMod(PlutanaSettings.selectedWaypoint,PlutanaSettings.waypoints.size()));PlutanaSettings.selectedWaypoint=Math.max(0,PlutanaSettings.selectedWaypoint-1);PlutanaSettings.syncLegacy();}});
   } else if(tab==2){
    t("Block outline","Show the custom targeted-block outline",PlutanaSettings.blockOutlineEnabled,()->PlutanaSettings.blockOutlineEnabled=!PlutanaSettings.blockOutlineEnabled);
-   a("Outline color: "+PlutanaSettings.outlineName(),"Open the outline color wheel",()->{pickerOutline=true;int[] c=PlutanaSettings.outline();pendingAccent=(c[0]<<16)|(c[1]<<8)|c[2];pickerOpen=true;});
+   a("Outline color: "+PlutanaSettings.outlineName(),"Open the outline color wheel",()->{pickerOutline=true;pickerWaypoint=false;int[] c=PlutanaSettings.outline();pendingAccent=(c[0]<<16)|(c[1]<<8)|c[2];pickerOpen=true;});
   } else if(tab==3){
    t("Entity outlines","Enable local entity outlines",PlutanaSettings.entityEsp,()->PlutanaSettings.entityEsp=!PlutanaSettings.entityEsp);
    t("Players","Include player entities",PlutanaSettings.espPlayers,()->PlutanaSettings.espPlayers=!PlutanaSettings.espPlayers);
@@ -382,20 +382,20 @@ public final class PlutanaScreen extends Screen {
  }
  private void renderColorPicker(MatrixStack m){
   int px=(width-254)/2,py=(height-270)/2;AbstractGui.fill(m,px-3,py-3,px+257,py+273,0xF0060910);AbstractGui.fill(m,px,py,px+254,py+270,0xFF171E28);AbstractGui.fill(m,px,py,px+254,py+3,accent());
-  label(m,pickerOutline?"OUTLINE COLOR":tab==1?"WAYPOINT COLOR":"ACCENT COLOR",px+13,py+13,WHITE);label(m,"X",px+234,py+13,WHITE);drawWheel(m,px+91,py+121,78,pendingAccent);
+  label(m,pickerOutline?"OUTLINE COLOR":pickerWaypoint?"WAYPOINT COLOR":"ACCENT COLOR",px+13,py+13,WHITE);label(m,"X",px+234,py+13,WHITE);drawWheel(m,px+91,py+121,78,pendingAccent);
   AbstractGui.fill(m,px+184,py+91,px+237,py+119,0xFF000000|pendingAccent);label(m,String.format("#%06X",pendingAccent&0xFFFFFF),px+184,py+130,WHITE);
-  if(!pickerOutline&&tab!=1){AbstractGui.fill(m,px+14,py+158,px+240,py+186,PlutanaSettings.rainbowAccent?accent():0xFF29313D);label(m,PlutanaSettings.rainbowAccent?"✓ RAINBOW ACCENT":"○ RAINBOW ACCENT",px+24,py+168,WHITE);}
+  if(!pickerOutline&&!pickerWaypoint){AbstractGui.fill(m,px+14,py+158,px+240,py+186,PlutanaSettings.rainbowAccent?accent():0xFF29313D);label(m,PlutanaSettings.rainbowAccent?"✓ RAINBOW ACCENT":"○ RAINBOW ACCENT",px+24,py+168,WHITE);}
   AbstractGui.fill(m,px+176,py+222,px+238,py+246,accent());label(m,"SAVE",px+194,py+230,WHITE);
  }
- private void chooseColor(double mx,double my){int px=(width-254)/2,py=(height-270)/2,cx=px+91,cy=py+121;double dx=mx-cx,dy=my-cy,d=Math.sqrt(dx*dx+dy*dy);if(d<=79.5D){float hue=(float)((Math.atan2(dy,dx)/(Math.PI*2)+1)%1);pendingAccent=java.awt.Color.HSBtoRGB(hue,(float)Math.min(1.0D,d/78.0D),1.0F)&0xFFFFFF;if(!pickerOutline&&tab!=1)PlutanaSettings.rainbowAccent=false;}}
- private void selectColor(){if(tab==1&&PlutanaSettings.selected()!=null)PlutanaSettings.selected().color=pendingAccent;else if(pickerOutline)PlutanaSettings.customOutlineColor=pendingAccent;else if(!PlutanaSettings.rainbowAccent)PlutanaSettings.customAccentColor=pendingAccent;PlutanaSettings.save();pickerOpen=false;build();}
- @Override public boolean mouseClicked(double mx,double my,int b){if(b==0){if(pickerOpen){int px=(width-254)/2,py=(height-270)/2;if(mx>=px+226&&mx<=px+253&&my>=py+3&&my<=py+29){pickerOpen=false;return true;}if(!pickerOutline&&tab!=1&&mx>=px+12&&mx<=px+242&&my>=py+156&&my<=py+188){PlutanaSettings.rainbowAccent=!PlutanaSettings.rainbowAccent;if(PlutanaSettings.rainbowAccent)PlutanaSettings.customAccentColor=0;PlutanaSettings.save();return true;}if(mx>=px+174&&mx<=px+241&&my>=py+219&&my<=py+250){selectColor();return true;}chooseColor(mx,my);return true;}
+ private void chooseColor(double mx,double my){int px=(width-254)/2,py=(height-270)/2,cx=px+91,cy=py+121;double dx=mx-cx,dy=my-cy,d=Math.sqrt(dx*dx+dy*dy);if(d<=79.5D){float hue=(float)((Math.atan2(dy,dx)/(Math.PI*2)+1)%1);pendingAccent=java.awt.Color.HSBtoRGB(hue,(float)Math.min(1.0D,d/78.0D),1.0F)&0xFFFFFF;if(!pickerOutline&&!pickerWaypoint)PlutanaSettings.rainbowAccent=false;}}
+ private void selectColor(){if(pickerWaypoint&&PlutanaSettings.selected()!=null)PlutanaSettings.selected().color=pendingAccent;else if(pickerOutline)PlutanaSettings.customOutlineColor=pendingAccent;else if(!PlutanaSettings.rainbowAccent)PlutanaSettings.customAccentColor=pendingAccent;PlutanaSettings.save();pickerOpen=false;build();}
+ @Override public boolean mouseClicked(double mx,double my,int b){if(b==0){if(pickerOpen){int px=(width-254)/2,py=(height-270)/2;if(mx>=px+226&&mx<=px+253&&my>=py+3&&my<=py+29){pickerOpen=false;return true;}if(!pickerOutline&&!pickerWaypoint&&mx>=px+12&&mx<=px+242&&my>=py+156&&my<=py+188){PlutanaSettings.rainbowAccent=!PlutanaSettings.rainbowAccent;if(PlutanaSettings.rainbowAccent)PlutanaSettings.customAccentColor=0;PlutanaSettings.save();return true;}if(mx>=px+174&&mx<=px+241&&my>=py+219&&my<=py+250){selectColor();return true;}chooseColor(mx,my);return true;}
   if(mx>=x&&mx<=x+w&&my>=y+3&&my<=y+47){draggingWindow=true;dragX=(int)mx-x;dragY=(int)my-y;return true;}
   int navW=(w-32)/5;for(int i=0;i<5;i++){int nx=x+16+i*navW;if(mx>=nx&&mx<=nx+navW-4&&my>=y+53&&my<=y+81){tab=i;scroll=0;build();return true;}}
   int left=x+16,leftW=(w-42)*56/100,mid=left+leftW+10,midW=x+w-16-mid,ct=y+91,cb=y+h-38;
   
   if(mx>=left&&mx<=left+leftW&&my>=top&&my<=bottom)for(Row r:rows)if(my>=r.y&&my<=r.y+28&&mx<=left+leftW-9){r.run.run();save();return true;}
-  if(mx>=mid+10&&mx<=mid+midW-10&&my>=ct+64&&my<=ct+94){pickerOutline=false;pickerHeart=false;pendingAccent=PlutanaSettings.customAccentColor!=0?PlutanaSettings.customAccentColor:(accent()&0xFFFFFF);pickerOpen=true;return true;}
+  if(mx>=mid+10&&mx<=mid+midW-10&&my>=ct+64&&my<=ct+94){pickerOutline=false;pickerHeart=false;pickerWaypoint=false;pendingAccent=PlutanaSettings.customAccentColor!=0?PlutanaSettings.customAccentColor:(accent()&0xFFFFFF);pickerOpen=true;return true;}
   if(mx>=mid+10&&mx<=mid+midW-10&&my>=ct+143&&my<=ct+173){pickerOutline=true;int[] c=PlutanaSettings.outline();pendingAccent=(c[0]<<16)|(c[1]<<8)|c[2];pickerOpen=true;return true;}
   
   int track=bottom-top,thumb=max==0?track:Math.max(18,track*track/(track+max)),ty=top+(max==0?0:(track-thumb)*scroll/Math.max(1,max));if(mx>=left+leftW-9&&mx<=left+leftW+2&&my>=top&&my<=bottom){dragging=true;scrollOffset=(int)my-ty;return true;}

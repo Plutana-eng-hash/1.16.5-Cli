@@ -27,8 +27,16 @@ Push to `main` or manually run **Build Standalone Plutana Minecraft 1.16.5 Clien
 Extract the ZIP into `.minecraft/versions/Plutana-1.16.5/`. The directory must contain `Plutana-1.16.5.jar` and `Plutana-1.16.5.json`. Select **Plutana-1.16.5** in your launcher. The JSON uses vanilla 1.16.5 metadata with the download section removed so the launcher uses the modified JAR in that folder. A compatible Java runtime is still required.
 
 
-## Windows launcher (separate build)
+## Windows launcher
 
-The Go launcher is in `Launcher/` and is built independently from the Minecraft client. Run the **Build Plutana Launcher (Windows EXE)** GitHub Actions workflow to produce `Plutana-Launcher.exe`.
+The Windows launcher is a self-contained **Windows Forms EXE** built from `LauncherGUI/`. It uses a dark Plutana-style interface with Home, Settings, and Console pages, a client-file check, launch status, and a live output console.
 
-Keep the launcher executable in the same folder as `Plutana-1.16.5.jar` and `Plutana-1.16.5.json`. The launcher checks that the JAR and JSON match, downloads required Minecraft libraries and assets into a local `.minecraft` folder, and can install a portable Eclipse Temurin Java 8 runtime into `runtime/`. It does not bundle the game JAR, JSON, or Java runtime into the EXE. The launcher-only workflow publishes its own EXE artifact and release without running or changing the client build.
+Keep these three files together in one folder:
+
+- `Plutana-Launcher.exe`
+- `Plutana-1.16.5.jar`
+- `Plutana-1.16.5.json`
+
+The launcher reads the matching JSON and JAR from its own folder. It does not replace, rename, or move either client file. The embedded launch engine downloads missing Minecraft libraries/assets into the selected game directory and launches the standalone client. The Settings page supports an offline profile name, memory allocation, game directory, portable Java 8 installation/preference, and a custom Java executable path. Settings are saved in the user's AppData folder.
+
+Run the **Build Plutana Launcher (Windows Forms EXE)** GitHub Actions workflow to build the self-contained Windows x64 executable. The launcher workflow is independent from the Minecraft client build.

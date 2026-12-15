@@ -196,7 +196,7 @@ public sealed class LauncherForm : Form
             var p = new Process { StartInfo = psi, EnableRaisingEvents = true };
             p.OutputDataReceived += (_, e) => { if (e.Data != null) AppendLog(e.Data); };
             p.ErrorDataReceived += (_, e) => { if (e.Data != null) AppendLog(e.Data); };
-            p.Exited += (_, _) => BeginInvoke(() => { launchButton.Enabled = true; SetStatus(p.ExitCode == 0 ? "READY" : "CHECK CONSOLE"); AppendLog("Process finished with exit code " + p.ExitCode); });
+            p.Exited += (_, _) => BeginInvoke(new Action(() => { launchButton.Enabled = true; SetStatus(p.ExitCode == 0 ? "READY" : "CHECK CONSOLE"); AppendLog("Process finished with exit code " + p.ExitCode); }));
             if (!p.Start()) throw new InvalidOperationException("Could not start launcher engine.");
             activeProcess = p;
             p.BeginOutputReadLine(); p.BeginErrorReadLine();
@@ -246,8 +246,8 @@ public sealed class LauncherForm : Form
         b.FlatAppearance.BorderSize = 0; b.FlatAppearance.MouseOverBackColor = ControlPaint.Light(back, .12f); return b;
     }
     private static void StyleButton(Button b, Color back, Color fore) { b.BackColor = back; b.ForeColor = fore; b.FlatStyle = FlatStyle.Flat; b.FlatAppearance.BorderSize = 0; b.Cursor = Cursors.Hand; }
-    private void SetStatus(string text) { if (InvokeRequired) { BeginInvoke(() => SetStatus(text)); return; } status.Text = text; }
-    private void AppendLog(string line) { if (IsDisposed) return; if (InvokeRequired) { BeginInvoke(() => AppendLog(line)); return; } log.AppendText(line + Environment.NewLine); log.SelectionStart = log.TextLength; log.ScrollToCaret(); }
+    private void SetStatus(string text) { if (InvokeRequired) { BeginInvoke(new Action(() => SetStatus(text))); return; } status.Text = text; }
+    private void AppendLog(string line) { if (IsDisposed) return; if (InvokeRequired) { BeginInvoke(new Action(() => AppendLog(line))); return; } log.AppendText(line + Environment.NewLine); log.SelectionStart = log.TextLength; log.ScrollToCaret(); }
     private void LoadSettings()
     {
         try

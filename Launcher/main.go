@@ -76,6 +76,15 @@ func setupLibraries(v Version,mc,jar string)(string,string,error){
 	return strings.Join(cp,string(os.PathListSeparator)),nativeDir,nil
 }
 func rawArgs(raw []json.RawMessage)[]string{out:=[]string{};for _,r:=range raw{var s string;if json.Unmarshal(r,&s)==nil{out=append(out,s);continue};var obj struct{Rules []Rule `json:"rules"`;Value json.RawMessage `json:"value"`};if json.Unmarshal(r,&obj)==nil&&allowed(obj.Rules){var one string;if json.Unmarshal(obj.Value,&one)==nil{out=append(out,one)}else{var many []string;if json.Unmarshal(obj.Value,&many)==nil{out=append(out,many...)}}}};return out}
+func appendOptionIfMissing(args []string, option, value string) []string {
+	for _, arg := range args {
+		if arg == option || strings.HasPrefix(arg, option+"=") {
+			return args
+		}
+	}
+	return append(args, option, value)
+}
+
 func launch(v Version,jar,dir string)error{
 	mc:=filepath.Join(dir,".minecraft");os.MkdirAll(mc,0755);fmt.Println("\nPreparing Minecraft libraries and assets...");fmt.Println("  Live per-file progress is displayed; verified files are reused on later launches.")
 	fmt.Println("\n[1/2] Checking Minecraft assets");if e:=ensureAssets(v,mc);e!=nil{return fmt.Errorf("assets setup: %w",e)}
@@ -92,7 +101,16 @@ func launch(v Version,jar,dir string)error{
 	game:=[]string{}
 	if len(v.Arguments.Game)>0{game=rawArgs(v.Arguments.Game)}else if v.MinecraftArguments!=""{game=strings.Fields(v.MinecraftArguments)}
 	for i:=range game{game[i]=repl.Replace(game[i])}
-	game=append(game,"--username",user,"--version",v.ID,"--gameDir",mc,"--assetsDir",filepath.Join(mc,"assets"),"--assetIndex",assetID,"--uuid","00000000-0000-0000-0000-000000000000","--accessToken","0","--userType","legacy")
+	// Version manifests already provide many of these options. Add only missing
+	// options so joptsimple never receives duplicate single-value flags.
+	game=appendOptionIfMissing(game,"--username",user)
+	game=appendOptionIfMissing(game,"--version",v.ID)
+	game=appendOptionIfMissing(game,"--gameDir",mc)
+	game=appendOptionIfMissing(game,"--assetsDir",filepath.Join(mc,"assets"))
+	game=appendOptionIfMissing(game,"--assetIndex",assetID)
+	game=appendOptionIfMissing(game,"--uuid","00000000-0000-0000-0000-000000000000")
+	game=appendOptionIfMissing(game,"--accessToken","0")
+	game=appendOptionIfMissing(game,"--userType","legacy")
 	args:=append(jvm,v.MainClass);args=append(args,game...)
 	fmt.Println("\nAll required files are ready.");fmt.Println("Launching "+v.ID+" with "+java+" ...")
 	logPath:=filepath.Join(dir,"plutana-launch.log")

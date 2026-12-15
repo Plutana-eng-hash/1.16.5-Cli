@@ -582,7 +582,7 @@ if "PlutanaLoadingScreen.render(" not in loading_source:
     # currentProgress is the smoothed value ResourceLoadProgressGui itself updates
     # from IAsyncReloader.getActualProgress() during its original render routine.
     # Inject after the vanilla routine so this frame's value is current.
-    loading_source = loading_source[:loading_end] + "\n        PlutanaLoadingScreen.render(" + loading_stack + ", PlutanaLoadingScreen.progress(this));\n    " + loading_source[loading_end:]
+    loading_source = loading_source[:loading_end] + "\n        PlutanaLoadingScreen.render(" + loading_stack + ", PlutanaLoadingScreen.readProgress(this));\n    " + loading_source[loading_end:]
 loading.write_text(loading_source, encoding="utf-8")
 
 (pkg / "PlutanaLoadingScreen.java").write_text(r'''package com.plutana.client;
@@ -597,7 +597,7 @@ public final class PlutanaLoadingScreen {
     private PlutanaLoadingScreen() {}
 
     /** Resolve the reload task without depending on MCP field names. */
-    public static float progress(Object screen) {
+    public static float readProgress(Object screen) {
         if (screen == null) return 0.0F;
         float value = 0.0F;
         // ResourceLoadProgressGui has one primitive float field: its smoothed

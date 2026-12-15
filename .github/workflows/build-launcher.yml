@@ -85,7 +85,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: Plutana-Launcher-Windows-x64
-          path: dist/Plutana-Launcher.exe
+          path: dist/Plutana-Launcher-Windows-x64.zip
           if-no-files-found: error
           retention-days: 30
       - name: Publish launcher release
@@ -95,10 +95,12 @@ jobs:
           tag_name: plutana-launcher-windows
           name: Plutana Launcher (Windows Forms)
           body: |
-            Compressed, self-contained Windows Forms launcher for Plutana Client 1.16.5.
-            Keep Plutana-Launcher.exe in the same folder as Plutana-1.16.5.jar and Plutana-1.16.5.json.
-            Startup exceptions are logged to %LOCALAPPDATA%\Plutana\launcher-startup.log.
+            Self-contained Windows launcher package for Plutana Client 1.16.5.
+            Extract the ZIP, then run Plutana-Launcher.exe from the extracted folder.
+            Keep Plutana-1.16.5.jar and Plutana-1.16.5.json beside the EXE.
+            This multi-file build does not require .NET single-file bundle extraction.
+            Startup exceptions are logged to Plutana-Launcher.log or %LOCALAPPDATA%\\Plutana\\Plutana-Launcher.log.
             Launcher engine is embedded inside the EXE.
-          files: dist/Plutana-Launcher.exe
+          files: dist/Plutana-Launcher-Windows-x64.zip
           overwrite_files: true
           make_latest: false

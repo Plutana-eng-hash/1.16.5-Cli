@@ -1,50 +1,68 @@
 using System.Diagnostics;
 using System.Reflection;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 
 namespace PlutanaLauncher;
 
 public sealed class LauncherForm : Form
 {
-    private static readonly Color Bg = Color.FromArgb(9, 12, 19);
-    private static readonly Color Panel = Color.FromArgb(17, 23, 34);
-    private static readonly Color Panel2 = Color.FromArgb(22, 30, 43);
-    private static readonly Color Purple = Color.FromArgb(177, 119, 255);
-    private static readonly Color Muted = Color.FromArgb(143, 155, 176);
-    private readonly Panel content = new() { Dock = DockStyle.Fill, BackColor = Bg, Padding = new Padding(28) };
-    private readonly Panel nav = new() { Dock = DockStyle.Left, Width = 206, BackColor = Color.FromArgb(12, 16, 25), Padding = new Padding(16) };
+    private static readonly Color Bg = Color.FromArgb(10, 10, 10);
+    private static readonly Color Surface = Color.FromArgb(20, 20, 20);
+    private static readonly Color Surface2 = Color.FromArgb(30, 30, 30);
+    private static readonly Color Line = Color.FromArgb(48, 48, 48);
+    private static readonly Color White = Color.White;
+    private static readonly Color Muted = Color.FromArgb(155, 155, 155);
+
+    private readonly Panel nav = new() { Dock = DockStyle.Left, Width = 196, BackColor = Color.FromArgb(14, 14, 14) };
+    private readonly Panel pageHost = new() { Dock = DockStyle.Fill, BackColor = Bg, Padding = new Padding(30, 24, 30, 24) };
     private readonly Label status = new() { AutoSize = true, ForeColor = Muted, Text = "READY" };
-    private readonly Label clientInfo = new() { AutoSize = true, ForeColor = Muted };
-    private readonly Button launchButton = new() { Text = "LAUNCH CLIENT  →", Width = 230, Height = 48 };
-    private readonly TextBox username = new() { Text = "Player", Width = 280 };
-    private readonly TrackBar memory = new() { Minimum = 2, Maximum = 12, Value = 4, TickFrequency = 1, Width = 300 };
-    private readonly Label memoryValue = new() { AutoSize = true, ForeColor = Color.White };
+    private readonly Button launchButton = new() { Text = "PLAY  >", Width = 190, Height = 46 };
+    private readonly TextBox username = new() { Text = "Player", Width = 260 };
+    private readonly TextBox skinName = new() { Width = 250 };
+    private readonly PictureBox avatar = new() { Width = 92, Height = 92, SizeMode = PictureBoxSizeMode.Zoom, BackColor = Surface2 };
+    private readonly ComboBox versionPicker = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 360 };
+    private readonly Label versionDetails = new() { AutoSize = true, ForeColor = Muted };
+    private readonly TrackBar memory = new() { Minimum = 2, Maximum = 12, Value = 4, TickFrequency = 1, Width = 280 };
+    private readonly Label memoryValue = new() { AutoSize = true, ForeColor = White };
     private readonly TextBox gameDirectory = new() { Width = 360 };
     private readonly TextBox javaPath = new() { Width = 360 };
-    private readonly CheckBox portableJava = new() { Text = "Prefer portable Java 8 beside the launcher", Checked = true, AutoSize = true };
-    private readonly RichTextBox log = new() { ReadOnly = true, BackColor = Color.FromArgb(7, 10, 16), ForeColor = Color.FromArgb(203, 213, 226), BorderStyle = BorderStyle.None, Font = new Font("Consolas", 9.5f), Dock = DockStyle.Fill };
-    private readonly Dictionary<string, Control> pages = new();
+    private readonly CheckBox portableJava = new() { Text = "Use portable Java 8 when available", Checked = true, AutoSize = true };
+    private readonly RichTextBox log = new() { ReadOnly = true, BackColor = Color.FromArgb(7, 7, 7), ForeColor = Color.FromArgb(220, 220, 220), BorderStyle = BorderStyle.None, Font = new Font("Consolas", 9.5f), Dock = DockStyle.Fill };
+    private readonly string settingsPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Plutana", "launcher.json");
+    private readonly List<VersionEntry> versions = new();
     private Process? activeProcess;
     private string corePath = "";
     private string currentPage = "Home";
-    private readonly string settingsPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Plutana", "launcher.json");
+    private string skinLookup = "Player";
+
+    private sealed class VersionEntry
+    {
+        public string Name { get; init; } = "";
+        public string Directory { get; init; } = "";
+        public string Id { get; init; } = "";
+        public string Jar { get; init; } = "";
+        public string Json { get; init; } = "";
+        public override string ToString() => Name;
+    }
 
     public LauncherForm()
     {
         Text = "Plutana Launcher";
         Program.Log("LauncherForm constructor entered.");
         StartPosition = FormStartPosition.CenterScreen;
-        MinimumSize = new Size(1000, 680);
-        Size = new Size(1180, 760);
+        MinimumSize = new Size(980, 650);
+        Size = new Size(1120, 740);
         BackColor = Bg;
-        ForeColor = Color.White;
-        Font = new Font("Segoe UI", 10f);
-        FormBorderStyle = FormBorderStyle.FixedSingle;
+        ForeColor = White;
+        Font = new Font("Segoe UI", 9.5f);
+        FormBorderStyle = FormBorderStyle.None;
         MaximizeBox = false;
         BuildShell();
         LoadSettings();
+        LoadVersions();
         ShowPage("Home");
-        Shown += (_, _) => { Program.Log("Launcher window shown."); ValidateClient(); };
+        Shown += (_, _) => { Program.Log("Launcher window shown."); UpdateAvatar(username.Text); };
         FormClosing += (_, _) => SaveSettings();
     }
 
@@ -52,42 +70,55 @@ public sealed class LauncherForm : Form
     {
         var root = new Panel { Dock = DockStyle.Fill, BackColor = Bg };
         Controls.Add(root);
-        root.Controls.Add(content);
+        var titleBar = new Panel { Dock = DockStyle.Top, Height = 38, BackColor = Color.FromArgb(14, 14, 14) };
+        root.Controls.Add(titleBar);
+        titleBar.MouseDown += DragWindow;
+        var title = new Label { Text = "PLUTANA", AutoSize = true, Font = new Font("Segoe UI", 9, FontStyle.Bold), ForeColor = White, Location = new Point(16, 10) };
+        titleBar.Controls.Add(title);
+        title.MouseDown += DragWindow;
+        status.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+        status.Location = new Point(Width - 150, 11);
+        titleBar.Controls.Add(status);
+        var minimize = new Button { Text = "—", Size = new Size(38, 30), Anchor = AnchorStyles.Top | AnchorStyles.Right, Location = new Point(Width - 90, 4) };
+        var close = new Button { Text = "×", Size = new Size(38, 30), Anchor = AnchorStyles.Top | AnchorStyles.Right, Location = new Point(Width - 46, 4) };
+        StyleButton(minimize, Surface2, White); StyleButton(close, Surface2, White);
+        minimize.Click += (_, _) => WindowState = FormWindowState.Minimized;
+        close.Click += (_, _) => Close();
+        titleBar.Controls.Add(minimize); titleBar.Controls.Add(close);
+        titleBar.Resize += (_, _) => { status.Left = titleBar.Width - 205; minimize.Left = titleBar.Width - 90; close.Left = titleBar.Width - 46; };
+
+        root.Controls.Add(pageHost);
         root.Controls.Add(nav);
-
-        var brand = new Label { Text = "PLUTANA", Font = new Font("Segoe UI", 19, FontStyle.Bold), ForeColor = Color.White, AutoSize = true, Location = new Point(14, 22) };
+        var brand = new Label { Text = "PLUTANA", Font = new Font("Segoe UI", 20, FontStyle.Bold), ForeColor = White, AutoSize = true, Location = new Point(18, 24) };
         nav.Controls.Add(brand);
-        var sub = new Label { Text = "MINECRAFT 1.16.5", Font = new Font("Segoe UI", 8.5f, FontStyle.Bold), ForeColor = Purple, AutoSize = true, Location = new Point(16, 54) };
-        nav.Controls.Add(sub);
+        var subtitle = new Label { Text = "MINECRAFT CLIENT", Font = new Font("Segoe UI", 8, FontStyle.Bold), ForeColor = Muted, AutoSize = true, Location = new Point(20, 56) };
+        nav.Controls.Add(subtitle);
+        AddNav("HOME", "Home", 110);
+        AddNav("VERSIONS", "Versions", 158);
+        AddNav("PROFILE", "Profile", 206);
+        AddNav("SETTINGS", "Settings", 254);
+        AddNav("CONSOLE", "Console", 302);
 
-        AddNav("HOME", "Home", 112);
-        AddNav("SETTINGS", "Settings", 164);
-        AddNav("CONSOLE", "Console", 216);
-
-        var bottom = new Label { Text = "STANDALONE CLIENT\nLOCAL JAR + JSON", ForeColor = Muted, Font = new Font("Segoe UI", 8, FontStyle.Bold), AutoSize = true, Location = new Point(16, 570) };
-        nav.Controls.Add(bottom);
-
-        var top = new Panel { Dock = DockStyle.Top, Height = 48, BackColor = Bg };
-        content.Controls.Add(top);
-        var title = new Label { Text = "YOUR GAME, YOUR WAY", AutoSize = true, Font = new Font("Segoe UI", 9, FontStyle.Bold), ForeColor = Muted, Location = new Point(0, 13) };
-        top.Controls.Add(title);
-        status.Location = new Point(780, 13);
-        top.Controls.Add(status);
-
-        var pageHost = new Panel { Name = "pageHost", Dock = DockStyle.Fill, BackColor = Bg };
-        content.Controls.Add(pageHost);
-        pages["__host"] = pageHost;
-
-        StyleButton(launchButton, Purple, Color.FromArgb(15, 12, 24));
+        StyleButton(launchButton, White, Color.Black);
         launchButton.Font = new Font("Segoe UI", 10, FontStyle.Bold);
         launchButton.Click += async (_, _) => await LaunchClient();
     }
 
+    private void DragWindow(object? sender, MouseEventArgs e)
+    {
+        if (e.Button != MouseButtons.Left) return;
+        ReleaseCapture();
+        SendMessage(Handle, 0xA1, 0x2, 0);
+    }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern bool ReleaseCapture();
+    [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern nint SendMessage(nint hWnd, int msg, nint wParam, nint lParam);
+
     private void AddNav(string text, string page, int y)
     {
-        var b = new Button { Text = "   " + text, Tag = page, Location = new Point(8, y), Size = new Size(168, 42), TextAlign = ContentAlignment.MiddleLeft, FlatStyle = FlatStyle.Flat, BackColor = nav.BackColor, ForeColor = Muted, Font = new Font("Segoe UI", 9, FontStyle.Bold), Cursor = Cursors.Hand };
+        var b = new Button { Text = text, Tag = page, Location = new Point(12, y), Size = new Size(168, 38), TextAlign = ContentAlignment.MiddleLeft, FlatStyle = FlatStyle.Flat, BackColor = nav.BackColor, ForeColor = Muted, Font = new Font("Segoe UI", 8.5f, FontStyle.Bold), Cursor = Cursors.Hand, Padding = new Padding(12, 0, 0, 0) };
         b.FlatAppearance.BorderSize = 0;
-        b.FlatAppearance.MouseOverBackColor = Panel2;
+        b.FlatAppearance.MouseOverBackColor = Surface2;
         b.Click += (_, _) => ShowPage(page);
         nav.Controls.Add(b);
     }
@@ -95,86 +126,198 @@ public sealed class LauncherForm : Form
     private void ShowPage(string page)
     {
         currentPage = page;
-        var host = (Panel)pages["__host"];
-        host.Controls.Clear();
-        if (page == "Home") BuildHome(host);
-        else if (page == "Settings") BuildSettings(host);
-        else BuildConsole(host);
+        pageHost.Controls.Clear();
+        if (page == "Home") BuildHome();
+        else if (page == "Versions") BuildVersions();
+        else if (page == "Profile") BuildProfile();
+        else if (page == "Settings") BuildSettings();
+        else BuildConsole();
         foreach (Control c in nav.Controls)
-            if (c is Button b) { bool selected = Equals(b.Tag, page); b.ForeColor = selected ? Color.White : Muted; b.BackColor = selected ? Panel2 : nav.BackColor; b.FlatAppearance.BorderColor = selected ? Purple : nav.BackColor; }
+            if (c is Button b && b.Tag is string tag)
+            {
+                bool selected = tag == page;
+                b.ForeColor = selected ? White : Muted;
+                b.BackColor = selected ? Surface2 : nav.BackColor;
+                b.FlatAppearance.BorderSize = 0;
+            }
     }
 
-    private void BuildHome(Panel host)
+    private Label Heading(string text, int y = 0)
     {
-        var heading = MakeLabel("WELCOME BACK", 22, true, Color.White);
-        heading.Location = new Point(0, 8); host.Controls.Add(heading);
-        var desc = MakeLabel("Your Plutana client is ready when you are.", 10, false, Muted);
-        desc.Location = new Point(2, 45); host.Controls.Add(desc);
-
-        var hero = new Panel { Location = new Point(0, 92), Size = new Size(890, 270), BackColor = Panel };
-        hero.Paint += (_, e) => { using var p = new Pen(Color.FromArgb(50, Purple), 1); e.Graphics.DrawRectangle(p, 0, 0, hero.Width - 1, hero.Height - 1); using var brush = new SolidBrush(Color.FromArgb(26, Purple)); e.Graphics.FillRectangle(brush, 0, 0, hero.Width, 3); };
-        host.Controls.Add(hero);
-        var version = MakeLabel("PLUTANA CLIENT", 23, true, Color.White); version.Location = new Point(28, 28); hero.Controls.Add(version);
-        var ver = MakeLabel("MINECRAFT JAVA 1.16.5  •  STANDALONE", 9, true, Purple); ver.Location = new Point(30, 66); hero.Controls.Add(ver);
-        clientInfo.Location = new Point(30, 105); hero.Controls.Add(clientInfo);
-        launchButton.Location = new Point(30, 174); hero.Controls.Add(launchButton);
-        var quick = MakeLabel("LOCAL PROFILE     •     NO EXTRA MOD LOADER REQUIRED", 8, true, Muted); quick.Location = new Point(30, 238); hero.Controls.Add(quick);
-
-        var runtime = new Panel { Location = new Point(0, 386), Size = new Size(430, 132), BackColor = Panel };
-        host.Controls.Add(runtime);
-        var rt = MakeLabel("RUNTIME", 9, true, Purple); rt.Location = new Point(20, 18); runtime.Controls.Add(rt);
-        var rtd = MakeLabel("Portable Java 8 or a Java executable on your PC.", 9, false, Muted); rtd.Location = new Point(20, 48); runtime.Controls.Add(rtd);
-        var manage = MakeButton("MANAGE SETTINGS", Panel2, Color.White, 160, 36); manage.Location = new Point(20, 82); manage.Click += (_, _) => ShowPage("Settings"); runtime.Controls.Add(manage);
-
-        var files = new Panel { Location = new Point(452, 386), Size = new Size(438, 132), BackColor = Panel };
-        host.Controls.Add(files);
-        var ft = MakeLabel("CLIENT FILES", 9, true, Purple); ft.Location = new Point(20, 18); files.Controls.Add(ft);
-        var fd = MakeLabel("The matching .jar and .json stay beside this launcher EXE.", 9, false, Muted); fd.Location = new Point(20, 48); files.Controls.Add(fd);
-        var refresh = MakeButton("CHECK FILES", Panel2, Color.White, 130, 36); refresh.Location = new Point(20, 82); refresh.Click += (_, _) => ValidateClient(); files.Controls.Add(refresh);
+        var l = MakeLabel(text, 22, true, White);
+        l.Location = new Point(0, y);
+        pageHost.Controls.Add(l);
+        return l;
     }
 
-    private void BuildSettings(Panel host)
+    private void BuildHome()
     {
-        var title = MakeLabel("LAUNCHER SETTINGS", 22, true, Color.White); title.Location = new Point(0, 8); host.Controls.Add(title);
-        var card = new Panel { Location = new Point(0, 68), Size = new Size(890, 470), BackColor = Panel, Padding = new Padding(24) }; host.Controls.Add(card);
-        int y = 22;
-        AddFieldLabel(card, "OFFLINE PROFILE NAME", ref y);
-        username.Location = new Point(24, y); username.BackColor = Panel2; username.ForeColor = Color.White; username.BorderStyle = BorderStyle.FixedSingle; card.Controls.Add(username); y += 55;
+        Heading("PLAY", 0);
+        var welcome = MakeLabel("Choose a client version and jump into the game.", 9.5f, false, Muted);
+        welcome.Location = new Point(2, 38); pageHost.Controls.Add(welcome);
+
+        var profileCard = Card(0, 82, 780, 140);
+        pageHost.Controls.Add(profileCard);
+        avatar.Location = new Point(22, 22); profileCard.Controls.Add(avatar);
+        var playerLabel = MakeLabel("PLAYER PROFILE", 8, true, Muted); playerLabel.Location = new Point(136, 26); profileCard.Controls.Add(playerLabel);
+        var playerName = MakeLabel(username.Text, 17, true, White); playerName.Name = "homePlayerName"; playerName.Location = new Point(136, 52); profileCard.Controls.Add(playerName);
+        var edit = MakeButton("EDIT PROFILE", Surface2, White, 130, 34); edit.Location = new Point(136, 92); edit.Click += (_, _) => ShowPage("Profile"); profileCard.Controls.Add(edit);
+
+        var versionCard = Card(0, 246, 780, 172);
+        pageHost.Controls.Add(versionCard);
+        var versionTitle = MakeLabel("SELECTED VERSION", 8, true, Muted); versionTitle.Location = new Point(22, 20); versionCard.Controls.Add(versionTitle);
+        versionPicker.Location = new Point(22, 50); StyleCombo(versionPicker); versionPicker.Width = 380; versionCard.Controls.Add(versionPicker);
+        versionDetails.Location = new Point(22, 94); versionCard.Controls.Add(versionDetails);
+        var manage = MakeButton("MANAGE VERSIONS", Surface2, White, 155, 38); manage.Location = new Point(430, 48); manage.Click += (_, _) => ShowPage("Versions"); versionCard.Controls.Add(manage);
+        launchButton.Location = new Point(22, 124); versionCard.Controls.Add(launchButton);
+
+        var hint = MakeLabel("Versions are loaded from  versions\\<client-folder>\\  (JAR + JSON inside each folder).", 8.5f, false, Muted);
+        hint.Location = new Point(2, 444); pageHost.Controls.Add(hint);
+        RefreshHomePlayerName();
+        UpdateVersionDetails();
+    }
+
+    private void BuildVersions()
+    {
+        Heading("VERSIONS", 0);
+        var desc = MakeLabel("Every folder inside the versions directory is scanned for its matching JAR and JSON.", 9.5f, false, Muted);
+        desc.Location = new Point(2, 38); pageHost.Controls.Add(desc);
+        var card = Card(0, 82, 780, 330); pageHost.Controls.Add(card);
+        var label = MakeLabel("INSTALLED CLIENTS", 8, true, Muted); label.Location = new Point(22, 20); card.Controls.Add(label);
+        versionPicker.Location = new Point(22, 54); versionPicker.Width = 500; StyleCombo(versionPicker); card.Controls.Add(versionPicker);
+        versionDetails.Location = new Point(22, 102); card.Controls.Add(versionDetails);
+        var refresh = MakeButton("REFRESH", Surface2, White, 110, 36); refresh.Location = new Point(22, 154); refresh.Click += (_, _) => LoadVersions(); card.Controls.Add(refresh);
+        var open = MakeButton("OPEN VERSIONS FOLDER", Surface2, White, 190, 36); open.Location = new Point(144, 154); open.Click += (_, _) => { var p = Path.Combine(AppContext.BaseDirectory, "versions"); Directory.CreateDirectory(p); Process.Start(new ProcessStartInfo("explorer.exe", p) { UseShellExecute = true }); }; card.Controls.Add(open);
+        launchButton.Location = new Point(22, 220); card.Controls.Add(launchButton);
+        var structure = MakeLabel("Example: versions\\Plutana-1.16.5\\Plutana-1.16.5.jar + Plutana-1.16.5.json", 8.5f, false, Muted);
+        structure.Location = new Point(2, 436); pageHost.Controls.Add(structure);
+    }
+
+    private void BuildProfile()
+    {
+        Heading("PLAYER PROFILE", 0);
+        var desc = MakeLabel("Set the offline player name and choose a skin preview.", 9.5f, false, Muted);
+        desc.Location = new Point(2, 38); pageHost.Controls.Add(desc);
+        var card = Card(0, 82, 780, 380); pageHost.Controls.Add(card);
+        avatar.Location = new Point(28, 28); avatar.Size = new Size(116, 116); card.Controls.Add(avatar);
+        var nameLabel = MakeLabel("PLAYER NAME", 8, true, Muted); nameLabel.Location = new Point(174, 30); card.Controls.Add(nameLabel);
+        username.Location = new Point(174, 56); StyleTextBox(username); username.Width = 300; card.Controls.Add(username);
+        var nameHint = MakeLabel("Offline profile name used when starting Minecraft.", 8.5f, false, Muted); nameHint.Location = new Point(174, 90); card.Controls.Add(nameHint);
+        var skinLabel = MakeLabel("SKIN LOOKUP", 8, true, Muted); skinLabel.Location = new Point(28, 174); card.Controls.Add(skinLabel);
+        skinName.Location = new Point(28, 202); StyleTextBox(skinName); skinName.Width = 300; skinName.Text = skinLookup; card.Controls.Add(skinName);
+        var apply = MakeButton("PREVIEW SKIN", White, Color.Black, 140, 36); apply.Location = new Point(342, 200); apply.Click += (_, _) => { skinLookup = skinName.Text.Trim(); UpdateAvatar(skinLookup); }; card.Controls.Add(apply);
+        var usePlayer = MakeButton("USE MY NAME", Surface2, White, 130, 36); usePlayer.Location = new Point(492, 200); usePlayer.Click += (_, _) => { skinLookup = username.Text.Trim(); skinName.Text = skinLookup; UpdateAvatar(skinLookup); }; card.Controls.Add(usePlayer);
+        var save = MakeButton("SAVE PROFILE", White, Color.Black, 150, 40); save.Location = new Point(28, 274); save.Click += (_, _) => { if (!IsValidPlayerName(username.Text)) { MessageBox.Show(this, "Use a Minecraft-compatible name (3–16 letters, numbers or underscores)."); return; } SaveSettings(); RefreshHomePlayerName(); UpdateAvatar(username.Text); SetStatus("PROFILE SAVED"); }; card.Controls.Add(save);
+        var api = MakeLabel("Avatar and skin previews provided free by MCHeads. Offline name changes work locally; applying a custom in-game skin requires skin support in the client or an authenticated skin service.", 8.2f, false, Muted);
+        api.MaximumSize = new Size(710, 0); api.Location = new Point(28, 330); card.Controls.Add(api);
+    }
+
+    private void BuildSettings()
+    {
+        Heading("SETTINGS", 0);
+        var card = Card(0, 68, 780, 490); pageHost.Controls.Add(card);
+        int y = 24;
         AddFieldLabel(card, "MEMORY ALLOCATION", ref y);
-        memory.Location = new Point(18, y); memory.BackColor = Panel; memory.ValueChanged += (_, _) => memoryValue.Text = memory.Value + " GB"; card.Controls.Add(memory);
-        memoryValue.Location = new Point(340, y + 12); card.Controls.Add(memoryValue); y += 62;
+        memory.Location = new Point(22, y); memory.BackColor = Surface; memory.ValueChanged += (_, _) => memoryValue.Text = memory.Value + " GB"; card.Controls.Add(memory);
+        memoryValue.Location = new Point(320, y + 12); card.Controls.Add(memoryValue); y += 64;
         AddFieldLabel(card, "GAME DIRECTORY", ref y);
-        gameDirectory.Location = new Point(24, y); StyleTextBox(gameDirectory); card.Controls.Add(gameDirectory);
-        var browseGame = MakeButton("BROWSE", Panel2, Color.White, 100, 29); browseGame.Location = new Point(400, y - 2); browseGame.Click += (_, _) => BrowseFolder(gameDirectory); card.Controls.Add(browseGame); y += 52;
+        gameDirectory.Location = new Point(22, y); StyleTextBox(gameDirectory); card.Controls.Add(gameDirectory);
+        var browseGame = MakeButton("BROWSE", Surface2, White, 100, 30); browseGame.Location = new Point(398, y - 2); browseGame.Click += (_, _) => BrowseFolder(gameDirectory); card.Controls.Add(browseGame); y += 56;
         AddFieldLabel(card, "JAVA RUNTIME", ref y);
-        portableJava.Location = new Point(24, y); portableJava.ForeColor = Color.White; portableJava.BackColor = Panel; card.Controls.Add(portableJava); y += 35;
-        javaPath.Location = new Point(24, y); StyleTextBox(javaPath); card.Controls.Add(javaPath);
-        var browseJava = MakeButton("JAVA.EXE", Panel2, Color.White, 100, 29); browseJava.Location = new Point(400, y - 2); browseJava.Click += (_, _) => BrowseJava(); card.Controls.Add(browseJava); y += 48;
-        var install = MakeButton("INSTALL PORTABLE JAVA 8", Panel2, Color.White, 220, 38); install.Location = new Point(24, y); install.Click += async (_, _) => await RunCore("--install-java"); card.Controls.Add(install);
-        var save = MakeButton("SAVE SETTINGS", Purple, Color.White, 160, 38); save.Location = new Point(260, y); save.Click += (_, _) => { SaveSettings(); SetStatus("SETTINGS SAVED"); }; card.Controls.Add(save);
+        portableJava.Location = new Point(22, y); portableJava.ForeColor = White; portableJava.BackColor = Surface; card.Controls.Add(portableJava); y += 36;
+        javaPath.Location = new Point(22, y); StyleTextBox(javaPath); card.Controls.Add(javaPath);
+        var browseJava = MakeButton("JAVA.EXE", Surface2, White, 100, 30); browseJava.Location = new Point(398, y - 2); browseJava.Click += (_, _) => BrowseJava(); card.Controls.Add(browseJava); y += 54;
+        var install = MakeButton("INSTALL PORTABLE JAVA 8", Surface2, White, 220, 38); install.Location = new Point(22, y); install.Click += async (_, _) => await RunCore("--install-java"); card.Controls.Add(install);
+        var save = MakeButton("SAVE SETTINGS", White, Color.Black, 160, 38); save.Location = new Point(258, y); save.Click += (_, _) => { SaveSettings(); SetStatus("SETTINGS SAVED"); }; card.Controls.Add(save);
         memoryValue.Text = memory.Value + " GB";
     }
 
-    private void BuildConsole(Panel host)
+    private void BuildConsole()
     {
-        var title = MakeLabel("LAUNCH CONSOLE", 22, true, Color.White); title.Location = new Point(0, 8); host.Controls.Add(title);
-        var frame = new Panel { Location = new Point(0, 68), Size = new Size(890, 500), BackColor = Panel, Padding = new Padding(14) }; host.Controls.Add(frame);
+        Heading("CONSOLE", 0);
+        var frame = Card(0, 58, 780, 500); frame.Padding = new Padding(14); pageHost.Controls.Add(frame);
         frame.Controls.Add(log);
-        var clear = MakeButton("CLEAR", Panel2, Color.White, 90, 32); clear.Location = new Point(0, 578); clear.Click += (_, _) => log.Clear(); host.Controls.Add(clear);
+        var clear = MakeButton("CLEAR", Surface2, White, 90, 32); clear.Location = new Point(0, 572); clear.Click += (_, _) => log.Clear(); pageHost.Controls.Add(clear);
     }
 
     private void AddFieldLabel(Panel p, string text, ref int y)
     {
-        var l = MakeLabel(text, 8, true, Muted); l.Location = new Point(24, y); p.Controls.Add(l); y += 22;
+        var l = MakeLabel(text, 8, true, Muted); l.Location = new Point(22, y); p.Controls.Add(l); y += 22;
+    }
+
+    private Panel Card(int x, int y, int width, int height)
+    {
+        var p = new Panel { Location = new Point(x, y), Size = new Size(width, height), BackColor = Surface, Padding = new Padding(1) };
+        p.Paint += (_, e) => { using var pen = new Pen(Line); e.Graphics.DrawRectangle(pen, 0, 0, p.Width - 1, p.Height - 1); };
+        return p;
+    }
+
+    private void LoadVersions()
+    {
+        versions.Clear();
+        var root = Path.Combine(AppContext.BaseDirectory, "versions");
+        Directory.CreateDirectory(root);
+        foreach (var dir in Directory.GetDirectories(root).OrderBy(Path.GetFileName, StringComparer.OrdinalIgnoreCase))
+        {
+            try
+            {
+                var jsonFiles = Directory.GetFiles(dir, "*.json");
+                foreach (var json in jsonFiles)
+                {
+                    using var doc = JsonDocument.Parse(File.ReadAllText(json));
+                    var id = doc.RootElement.TryGetProperty("id", out var idNode) ? idNode.GetString() : null;
+                    if (string.IsNullOrWhiteSpace(id)) continue;
+                    var jar = Path.Combine(dir, id + ".jar");
+                    if (!File.Exists(jar))
+                    {
+                        var candidate = Path.Combine(dir, Path.GetFileNameWithoutExtension(json) + ".jar");
+                        if (File.Exists(candidate)) jar = candidate;
+                        else continue;
+                    }
+                    versions.Add(new VersionEntry { Name = Path.GetFileName(dir), Directory = dir, Id = id, Jar = jar, Json = json });
+                    break;
+                }
+            }
+            catch (Exception ex) { Program.Log("Skipping invalid version folder " + dir + ": " + ex.Message); }
+        }
+        var previous = (versionPicker.SelectedItem as VersionEntry)?.Directory;
+        versionPicker.BeginUpdate();
+        versionPicker.Items.Clear();
+        foreach (var v in versions) versionPicker.Items.Add(v);
+        var index = previous == null ? -1 : versions.FindIndex(v => string.Equals(v.Directory, previous, StringComparison.OrdinalIgnoreCase));
+        if (index < 0 && versions.Count > 0) index = 0;
+        if (index >= 0) versionPicker.SelectedIndex = index;
+        versionPicker.EndUpdate();
+        versionPicker.SelectedIndexChanged -= VersionChanged;
+        versionPicker.SelectedIndexChanged += VersionChanged;
+        UpdateVersionDetails();
+        SetStatus(versions.Count == 0 ? "NO VERSIONS" : $"{versions.Count} VERSION(S)");
+    }
+
+    private void VersionChanged(object? sender, EventArgs e) => UpdateVersionDetails();
+
+    private VersionEntry? SelectedVersion => versionPicker.SelectedItem as VersionEntry;
+
+    private void UpdateVersionDetails()
+    {
+        var v = SelectedVersion;
+        versionDetails.Text = v == null ? "No valid versions found. Add a client folder under versions." : $"Minecraft {v.Id}    •    {Path.GetFileName(v.Jar)}    •    JAR + JSON detected";
+        versionDetails.ForeColor = v == null ? Muted : Color.FromArgb(210, 210, 210);
     }
 
     private async Task LaunchClient()
     {
         SaveSettings();
-        ValidateClient();
-        if (!File.Exists(Path.Combine(AppContext.BaseDirectory, "Plutana-1.16.5.jar")) || !File.Exists(Path.Combine(AppContext.BaseDirectory, "Plutana-1.16.5.json")))
+        var selected = SelectedVersion;
+        if (selected == null)
         {
-            MessageBox.Show(this, "Put Plutana-1.16.5.jar and Plutana-1.16.5.json in the same folder as Plutana-Launcher.exe.", "Client files missing", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            MessageBox.Show(this, "No valid client versions were found. Put a folder containing a matching .jar and .json inside the versions folder.", "No versions found", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return;
+        }
+        if (!IsValidPlayerName(username.Text))
+        {
+            MessageBox.Show(this, "Use a Minecraft-compatible player name (3–16 letters, numbers or underscores).", "Invalid name", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            ShowPage("Profile");
             return;
         }
         await RunCore("--launch");
@@ -186,9 +329,9 @@ public sealed class LauncherForm : Form
         {
             SaveSettings();
             var core = EnsureCore();
-            Program.Log("Launcher core path: " + core);
             var psi = new ProcessStartInfo(core, argument) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true };
             psi.Environment["PLUTANA_ROOT_DIR"] = AppContext.BaseDirectory;
+            psi.Environment["PLUTANA_VERSION_DIR"] = SelectedVersion?.Directory ?? "";
             psi.Environment["PLUTANA_USERNAME"] = string.IsNullOrWhiteSpace(username.Text) ? "Player" : username.Text.Trim();
             psi.Environment["PLUTANA_MEMORY"] = memory.Value.ToString();
             psi.Environment["PLUTANA_GAME_DIR"] = string.IsNullOrWhiteSpace(gameDirectory.Text) ? Path.Combine(AppContext.BaseDirectory, ".minecraft") : gameDirectory.Text.Trim();
@@ -208,7 +351,13 @@ public sealed class LauncherForm : Form
             ShowPage("Console");
             await Task.CompletedTask;
         }
-        catch (Exception ex) { Program.Log("Launcher core start failed: " + ex); launchButton.Enabled = true; SetStatus("ERROR"); MessageBox.Show(this, ex.Message + "\\n\\nLog: " + Program.LogPath, "Plutana Launcher", MessageBoxButtons.OK, MessageBoxIcon.Error); }
+        catch (Exception ex)
+        {
+            Program.Log("Launcher core start failed: " + ex);
+            launchButton.Enabled = true;
+            SetStatus("ERROR");
+            MessageBox.Show(this, ex.Message + "\n\nLog: " + Program.LogPath, "Plutana Launcher", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
     }
 
     private string EnsureCore()
@@ -223,41 +372,57 @@ public sealed class LauncherForm : Form
         return corePath;
     }
 
-    private void ValidateClient()
+    private void UpdateAvatar(string player)
     {
-        var jar = Path.Combine(AppContext.BaseDirectory, "Plutana-1.16.5.jar");
-        var json = Path.Combine(AppContext.BaseDirectory, "Plutana-1.16.5.json");
-        bool ok = File.Exists(jar) && File.Exists(json);
-        clientInfo.Text = ok ? "✓  JAR and JSON detected in launcher folder" : "!  Place the matching JAR and JSON beside this EXE";
-        clientInfo.ForeColor = ok ? Color.FromArgb(139, 220, 174) : Color.FromArgb(255, 190, 105);
-        SetStatus(ok ? "CLIENT DETECTED" : "FILES MISSING");
+        var safe = Regex.Replace(player.Trim(), "[^A-Za-z0-9_]", "");
+        if (safe.Length == 0) safe = "MHF_Steve";
+        try { avatar.LoadAsync("https://mc-heads.net/avatar/" + Uri.EscapeDataString(safe) + "/120"); }
+        catch { }
     }
+
+    private void RefreshHomePlayerName()
+    {
+        foreach (Control c in pageHost.Controls)
+            if (c is Panel p)
+                foreach (Control child in p.Controls)
+                    if (child.Name == "homePlayerName") child.Text = username.Text;
+    }
+
+    private static bool IsValidPlayerName(string value) => Regex.IsMatch(value.Trim(), "^[A-Za-z0-9_]{3,16}$");
 
     private void BrowseFolder(TextBox target)
     {
         using var d = new FolderBrowserDialog(); if (d.ShowDialog(this) == DialogResult.OK) target.Text = d.SelectedPath;
     }
+
     private void BrowseJava()
     {
         using var d = new OpenFileDialog { Filter = "Java executable|java.exe|All files|*.*" }; if (d.ShowDialog(this) == DialogResult.OK) javaPath.Text = d.FileName;
     }
-    private static void StyleTextBox(TextBox t) { t.BackColor = Panel2; t.ForeColor = Color.White; t.BorderStyle = BorderStyle.FixedSingle; }
+
+    private static void StyleTextBox(TextBox t) { t.BackColor = Surface2; t.ForeColor = White; t.BorderStyle = BorderStyle.FixedSingle; }
+    private static void StyleCombo(ComboBox c) { c.BackColor = Surface2; c.ForeColor = White; c.FlatStyle = FlatStyle.Flat; }
     private static Label MakeLabel(string text, float size, bool bold, Color color) => new() { Text = text, AutoSize = true, ForeColor = color, Font = new Font("Segoe UI", size, bold ? FontStyle.Bold : FontStyle.Regular) };
+
     private static Button MakeButton(string text, Color back, Color fore, int width, int height)
     {
         var b = new Button { Text = text, Width = width, Height = height, BackColor = back, ForeColor = fore, FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 8.5f, FontStyle.Bold), Cursor = Cursors.Hand };
         b.FlatAppearance.BorderSize = 0; b.FlatAppearance.MouseOverBackColor = ControlPaint.Light(back, .12f); return b;
     }
+
     private static void StyleButton(Button b, Color back, Color fore) { b.BackColor = back; b.ForeColor = fore; b.FlatStyle = FlatStyle.Flat; b.FlatAppearance.BorderSize = 0; b.Cursor = Cursors.Hand; }
+
     private void SetStatus(string text) { if (InvokeRequired) { BeginInvoke(new Action(() => SetStatus(text))); return; } status.Text = text; }
     private void AppendLog(string line) { Program.Log(line); if (IsDisposed) return; if (InvokeRequired) { BeginInvoke(new Action(() => AppendLog(line))); return; } log.AppendText(line + Environment.NewLine); log.SelectionStart = log.TextLength; log.ScrollToCaret(); }
+
     private void LoadSettings()
     {
         try
         {
-            if (!File.Exists(settingsPath)) { gameDirectory.Text = Path.Combine(AppContext.BaseDirectory, ".minecraft"); return; }
+            if (!File.Exists(settingsPath)) { gameDirectory.Text = Path.Combine(AppContext.BaseDirectory, ".minecraft"); skinLookup = username.Text; return; }
             using var doc = JsonDocument.Parse(File.ReadAllText(settingsPath)); var root = doc.RootElement;
             if (root.TryGetProperty("username", out var u)) username.Text = u.GetString() ?? "Player";
+            if (root.TryGetProperty("skinLookup", out var s)) skinLookup = s.GetString() ?? username.Text;
             if (root.TryGetProperty("memory", out var m)) memory.Value = Math.Clamp(m.GetInt32(), memory.Minimum, memory.Maximum);
             if (root.TryGetProperty("gameDirectory", out var g)) gameDirectory.Text = g.GetString() ?? "";
             if (root.TryGetProperty("javaPath", out var j)) javaPath.Text = j.GetString() ?? "";
@@ -265,14 +430,15 @@ public sealed class LauncherForm : Form
         }
         catch { gameDirectory.Text = Path.Combine(AppContext.BaseDirectory, ".minecraft"); }
     }
+
     private void SaveSettings()
     {
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(settingsPath)!);
-            var data = new { username = username.Text.Trim(), memory = memory.Value, gameDirectory = gameDirectory.Text, javaPath = javaPath.Text, portableJava = portableJava.Checked };
+            var data = new { username = username.Text.Trim(), skinLookup, memory = memory.Value, gameDirectory = gameDirectory.Text, javaPath = javaPath.Text, portableJava = portableJava.Checked };
             File.WriteAllText(settingsPath, JsonSerializer.Serialize(data, new JsonSerializerOptions { WriteIndented = true }));
         }
-        catch (Exception ex) { AppendLog("Settings save failed: " + ex.Message); }
+        catch (Exception ex) { Program.Log("Settings save failed: " + ex.Message); }
     }
 }

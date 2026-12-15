@@ -80,7 +80,7 @@ def replace_outline_call(body):
         if end < 0: continue
         args = split_args(body[opening + 1:end])
         if len(args) < 10: continue
-        args[-4:] = ["PlutanaSettings.outlineRed()", "PlutanaSettings.outlineGreen()", "PlutanaSettings.outlineBlue()", "1.0F"]
+        args[-4:] = ["PlutanaSettings.outlineRed()", "PlutanaSettings.outlineGreen()", "PlutanaSettings.outlineBlue()", "PlutanaSettings.outlineAlpha()"]
         return body[:pos] + name + "(" + ", ".join(args) + ")" + body[end + 1:]
     raise SystemExit("Could not find the block-outline shape call to recolor")
 
@@ -89,13 +89,6 @@ s = pause.read_text(encoding="utf-8")
 s = add_import(s, "net.minecraft.client.gui.widget.button.Button")
 s = add_import(s, "net.minecraft.util.text.StringTextComponent")
 s = add_import(s, "com.plutana.client.PlutanaScreen")
-if "new PlutanaScreen(this)" not in s:
-    _, _, cl = method_span(s, r"(?:protected|public)\s+void\s+init\s*\(\s*\)", "IngameMenuScreen.init()")
-    s = s[:cl] + """
-        this.addButton(new Button(this.width / 2 - 100, this.height / 4 + 168, 200, 20,
-                new StringTextComponent("Plutana Client"),
-                button -> this.minecraft.displayGuiScreen(new PlutanaScreen(this))));
-""" + s[cl:]
 pause.write_text(s, encoding="utf-8")
 
 pkg = ROOT / "com" / "plutana" / "client"
@@ -149,6 +142,7 @@ public final class PlutanaSettings {
     public static int hudY(String key,int fallback){int[] p=HUD_POSITIONS.get(key);return p==null?fallback:p[1];}
     public static void setHudPosition(String key,int x,int y){HUD_POSITIONS.put(key,new int[]{Math.max(0,x),Math.max(0,y)});}
     public static int customOutlineColor = 0;
+    public static int outlineAnimation = 0; // 0 static, 1 pulse, 2 rainbow
     public static int heartColor = 0xFFFF5555;
     private PlutanaSettings() {}
     public static void load() {
@@ -174,6 +168,7 @@ public final class PlutanaSettings {
             rainbowSpeed = Math.max(1, Math.min(100, Integer.parseInt(p.getProperty("visuals.rainbowSpeed", "20"))));
             lastMenuTab = Math.max(0, Math.min(4, Integer.parseInt(p.getProperty("menu.lastTab", "0"))));
             customOutlineColor = Integer.parseInt(p.getProperty("world.customOutlineColor", "0"));
+            outlineAnimation = Math.max(0, Math.min(2, Integer.parseInt(p.getProperty("world.outlineAnimation", "0"))));
             heartColor = (int)Long.parseLong(p.getProperty("hud.heartColor", "4294923605"));
             espOnlyTarget = Boolean.parseBoolean(p.getProperty("entity.onlyTarget", "false"));
             customAccentColor = Integer.parseInt(p.getProperty("visuals.customAccent", "0"));
@@ -227,6 +222,7 @@ public final class PlutanaSettings {
         p.setProperty("visuals.rainbowSpeed", Integer.toString(rainbowSpeed));
         p.setProperty("menu.lastTab", Integer.toString(Math.max(0, Math.min(4, lastMenuTab))));
         p.setProperty("world.customOutlineColor", Integer.toString(customOutlineColor));
+        p.setProperty("world.outlineAnimation", Integer.toString(outlineAnimation));
         p.setProperty("hud.heartColor", Long.toString(heartColor & 0xFFFFFFFFL));
         p.setProperty("entity.onlyTarget", Boolean.toString(espOnlyTarget));
         p.setProperty("visuals.customAccent", Integer.toString(customAccentColor));
@@ -264,7 +260,8 @@ public final class PlutanaSettings {
         float hue = (float)(phaseNanos / (double)periodNanos);
         return 0xFF000000 | (java.awt.Color.HSBtoRGB(hue, 0.90F, 1.0F) & 0xFFFFFF);
     }
-    public static int[] outline() { if (rainbowOutline) { int c=rainbowColor(); return new int[]{(c>>16)&255,(c>>8)&255,c&255}; } if (customOutlineColor != 0) return new int[]{(customOutlineColor>>16)&255,(customOutlineColor>>8)&255,customOutlineColor&255}; return OUTLINE[Math.floorMod(outlineColorIndex, OUTLINE.length)]; }
+    public static int[] outline() { if (rainbowOutline || outlineAnimation == 2) { int c=rainbowColor(); return new int[]{(c>>16)&255,(c>>8)&255,c&255}; } if (customOutlineColor != 0) return new int[]{(customOutlineColor>>16)&255,(customOutlineColor>>8)&255,customOutlineColor&255}; return OUTLINE[Math.floorMod(outlineColorIndex, OUTLINE.length)]; }
+    public static float outlineAlpha() { if (outlineAnimation != 1) return 1.0F; return 0.48F + 0.52F * (float)(0.5D + 0.5D * Math.sin(System.nanoTime() / 360000000.0D)); }
     public static float outlineRed() { load(); return outline()[0] / 255.0F; }
     public static float outlineGreen() { load(); return outline()[1] / 255.0F; }
     public static float outlineBlue() { load(); return outline()[2] / 255.0F; }
@@ -347,6 +344,7 @@ public final class PlutanaScreen extends Screen {
    a("Delete selected waypoint","Remove only the selected marker",()->{if(!PlutanaSettings.waypoints.isEmpty()){PlutanaSettings.waypoints.remove(Math.floorMod(PlutanaSettings.selectedWaypoint,PlutanaSettings.waypoints.size()));PlutanaSettings.selectedWaypoint=Math.max(0,PlutanaSettings.selectedWaypoint-1);PlutanaSettings.syncLegacy();}});
   } else if(tab==2){
    t("Block outline","Show the custom targeted-block outline",PlutanaSettings.blockOutlineEnabled,()->PlutanaSettings.blockOutlineEnabled=!PlutanaSettings.blockOutlineEnabled);
+   a("Highlight animation: "+new String[]{"Static","Pulse","Rainbow"}[PlutanaSettings.outlineAnimation],"Cycle animated targeted-block outline styles",()->{PlutanaSettings.outlineAnimation=(PlutanaSettings.outlineAnimation+1)%3;});
    a("Choose outline color","Open the block outline color wheel",()->{pickerOutline=true;pickerWaypoint=false;int[] c=PlutanaSettings.outline();pendingAccent=(c[0]<<16)|(c[1]<<8)|c[2];pickerOpen=true;});
   } else if(tab==3){
    t("Entity outlines","Enable local entity outlines",PlutanaSettings.entityEsp,()->PlutanaSettings.entityEsp=!PlutanaSettings.entityEsp);

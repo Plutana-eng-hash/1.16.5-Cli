@@ -2,7 +2,6 @@
 """Apply Plutana's client customizations to generated Minecraft 1.16.5 sources."""
 from pathlib import Path
 import re
-from PIL import Image
 import sys
 
 ROOT = Path(sys.argv[1] if len(sys.argv) > 1 else "mcp/src/main/java")
@@ -101,36 +100,11 @@ pause.write_text(s, encoding="utf-8")
 
 pkg = ROOT / "com" / "plutana" / "client"
 pkg.mkdir(parents=True, exist_ok=True)
-forest_source = Path(__file__).resolve().parents[1] / "assets" / "loading_forest.jpg"
+# The build workflow copies the repository's existing PNG resource into the MCP
+# source tree before this patch runs. Never convert or regenerate the background here.
 forest_target = ROOT.parent / "resources" / "assets" / "plutana_client" / "textures" / "gui" / "loading_forest.png"
-forest_target.parent.mkdir(parents=True, exist_ok=True)
-if not forest_source.is_file():
-    raise SystemExit("Missing source forest background: " + str(forest_source))
-try:
-    with Image.open(forest_source) as image:
-        image.convert("RGB").save(forest_target, format="PNG", optimize=True)
-except Exception:
-    # The checked-in JPEG has been damaged. Generate a lightweight, valid
-    # dark-forest fallback so the client build never depends on that broken file.
-    from PIL import ImageDraw
-    image = Image.new("RGB", (512, 288))
-    pixels = image.load()
-    for py in range(288):
-        shade = int(7 + 16 * (py / 287.0))
-        for px in range(512):
-            pixels[px, py] = (max(2, shade // 2), shade, max(3, shade // 2))
-    draw = ImageDraw.Draw(image)
-    # Layered pine silhouettes create depth without a large texture download.
-    for layer, color, step, base in [(0, (5, 12, 10), 46, 288), (1, (7, 19, 14), 58, 270), (2, (10, 27, 18), 72, 252)]:
-        for tx in range(-40, 560, step):
-            height = 90 + ((tx * 17 + layer * 31) % 105)
-            width = 28 + layer * 9
-            draw.polygon([(tx, base), (tx + width // 2, base - height), (tx + width, base)], fill=color)
-            draw.rectangle((tx + width // 2 - 3, base - height // 2, tx + width // 2 + 3, base), fill=color)
-    image.save(forest_target, format="PNG", optimize=True)
-with Image.open(forest_target) as image:
-    if image.format != "PNG" or image.width < 2 or image.height < 2:
-        raise SystemExit("Loading background is not a valid PNG")
+if not forest_target.is_file():
+    raise SystemExit("Missing checked-in loading background PNG: " + str(forest_target))
 (pkg / "PlutanaSettings.java").write_text(r'''package com.plutana.client;
 import java.io.*;
 import java.nio.file.*;

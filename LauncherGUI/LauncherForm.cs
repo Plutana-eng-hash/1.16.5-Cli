@@ -185,7 +185,8 @@ public sealed class LauncherForm : Form
         try
         {
             SaveSettings();
-            var core = EnsureCore();\n            Program.Log("Launcher core path: " + core);
+            var core = EnsureCore();
+            Program.Log("Launcher core path: " + core);
             var psi = new ProcessStartInfo(core, argument) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true };
             psi.Environment["PLUTANA_ROOT_DIR"] = AppContext.BaseDirectory;
             psi.Environment["PLUTANA_USERNAME"] = string.IsNullOrWhiteSpace(username.Text) ? "Player" : username.Text.Trim();
@@ -198,7 +199,8 @@ public sealed class LauncherForm : Form
             p.OutputDataReceived += (_, e) => { if (e.Data != null) AppendLog(e.Data); };
             p.ErrorDataReceived += (_, e) => { if (e.Data != null) AppendLog(e.Data); };
             p.Exited += (_, _) => BeginInvoke(new Action(() => { launchButton.Enabled = true; SetStatus(p.ExitCode == 0 ? "READY" : "CHECK CONSOLE"); AppendLog("Process finished with exit code " + p.ExitCode); }));
-            if (!p.Start()) throw new InvalidOperationException("Could not start launcher engine.");\n            Program.Log("Launcher core process started. PID: " + p.Id);
+            if (!p.Start()) throw new InvalidOperationException("Could not start launcher engine.");
+            Program.Log("Launcher core process started. PID: " + p.Id);
             activeProcess = p;
             p.BeginOutputReadLine(); p.BeginErrorReadLine();
             launchButton.Enabled = false;

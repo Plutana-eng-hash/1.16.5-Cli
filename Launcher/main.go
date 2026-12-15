@@ -111,7 +111,7 @@ func launch(v Version,jar,dir string)error{
 	portableBin:=filepath.Join(dir,"portable-java","jdk8u514-b01-jre","bin")
 	// java.exe keeps JVM startup errors visible; javaw.exe hides them.
 	java:=filepath.Join(portableBin,"java.exe")
-	if _,e:=os.Stat(java);e!=nil { java="java.exe" }
+	if custom:=os.Getenv("PLUTANA_JAVA_PATH");custom!=""{java=custom}else if os.Getenv("PLUTANA_USE_PORTABLE")=="0"{java="java.exe"}else if _,e:=os.Stat(java);e!=nil { java="java.exe" }
 	user:=os.Getenv("PLUTANA_USERNAME");if user==""{user="Player"}
 	assetID:=v.Assets;if assetID==""{assetID=v.AssetIndex.ID}
 	repl:=strings.NewReplacer("${auth_player_name}",user,"${version_name}",v.ID,"${game_directory}",mc,"${assets_root}",filepath.Join(mc,"assets"),"${assets_index_name}",assetID,"${auth_uuid}",offlineUUID(user),"${auth_access_token}","0","${user_type}","legacy","${version_type}",v.Type,"${user_properties}","{}","${clientid}","","${auth_xuid}","")

@@ -50,6 +50,8 @@ jobs:
           mkdir -p src/main/resources/assets/plutana_client/textures/gui
           cp ../src/main/resources/assets/plutana_client/textures/gui/loading_forest.png src/main/resources/assets/plutana_client/textures/gui/loading_forest.png
           test -s src/main/resources/assets/plutana_client/textures/gui/loading_forest.png
+          cp ../src/main/resources/assets/plutana_client/textures/gui/dragon_egg.png src/main/resources/assets/plutana_client/textures/gui/dragon_egg.png
+          test -s src/main/resources/assets/plutana_client/textures/gui/dragon_egg.png
 
       - name: Apply Plutana changes directly to Minecraft source
         working-directory: mcp
@@ -94,6 +96,7 @@ jobs:
                   "com/plutana/client/PlutanaHooks.class",
                   "com/plutana/client/PlutanaLoadingScreen.class",
                   "assets/plutana_client/textures/gui/loading_forest.png",
+                  "assets/plutana_client/textures/gui/dragon_egg.png",
               }
               missing = required - names
               assert not missing, "Missing classes/resources: " + ", ".join(sorted(missing))

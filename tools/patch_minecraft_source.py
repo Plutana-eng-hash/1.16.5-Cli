@@ -206,7 +206,7 @@ public final class PlutanaScreen extends Screen {
  private boolean dragging=false,draggingWindow=false,pickerOpen=false;
  private int pendingAccent=0;
  private final List<Row> rows=new ArrayList<Row>();
- private static final int PURPLE=0xFF9B59E8,WHITE=0xFFF0F2F7,MUTED=0xFF8993A5,CARD=0xFF171D27;
+ private static int PURPLE=0xFF9B59E8; private static final int WHITE=0xFFF0F2F7,MUTED=0xFF8993A5,CARD=0xFF171D27;
  private static class Row {String n,d;int y;boolean toggle,on;Runnable run;Row(String n,String d,boolean t,boolean o,Runnable r){this.n=n;this.d=d;toggle=t;on=o;run=r;}}
  public PlutanaScreen(Screen p){super(new StringTextComponent("Plutana"));parent=p;PlutanaSettings.load();}
  @Override protected void init(){w=Math.min(560,width-20);h=Math.min(360,height-20);x=(width-w)/2;y=(height-h)/2;top=y+96;bottom=y+h-44;tabWidth=Math.max(42,(w-176)/6);build();}
@@ -220,7 +220,7 @@ public final class PlutanaScreen extends Screen {
    t("HUD background","Draw a dark backing behind HUD text",PlutanaSettings.hudBackground,()->PlutanaSettings.hudBackground=!PlutanaSettings.hudBackground);
    t("Coordinates","Show your current XYZ position",PlutanaSettings.showCoordinates,()->PlutanaSettings.showCoordinates=!PlutanaSettings.showCoordinates);
    t("Crosshair dot","Add a small center-screen dot",PlutanaSettings.crosshairDot,()->PlutanaSettings.crosshairDot=!PlutanaSettings.crosshairDot);
-   a("Accent color: "+PlutanaSettings.accentName(),"Open the custom color wheel",()->pickerOpen=true);
+   a("Accent color: "+PlutanaSettings.accentName(),"Open the custom color wheel",()->{pendingAccent=PlutanaSettings.customAccentColor!=0?PlutanaSettings.customAccentColor:(PlutanaSettings.accent()&0xFFFFFF);pickerOpen=true;});
   } else if(tab==1){
    
    
@@ -253,7 +253,7 @@ public final class PlutanaScreen extends Screen {
  }
  private void save(){PlutanaSettings.save();build();}
  @Override public void render(MatrixStack m,int mx,int my,float pt){
-  renderBackground(m);AbstractGui.fill(m,0,0,width,height,0x9905070C);AbstractGui.fill(m,x,y,x+w,y+h,0xF00B0E14);AbstractGui.fill(m,x,y,x+w,y+3,PURPLE);AbstractGui.fill(m,x+1,y+4,x+148,y+h-1,0xF0141923);
+  PURPLE=PlutanaSettings.accent();renderBackground(m);AbstractGui.fill(m,0,0,width,height,0x9905070C);AbstractGui.fill(m,x,y,x+w,y+h,0xF00B0E14);AbstractGui.fill(m,x,y,x+w,y+3,PURPLE);AbstractGui.fill(m,x+1,y+4,x+148,y+h-1,0xF0141923);
   font.drawString(m,"PLUTANA",x+20,y+18,WHITE);font.drawString(m,"CLIENT",x+20,y+33,PURPLE);font.drawString(m,"CUSTOMIZATION",x+164,y+17,WHITE);font.drawString(m,"Minecraft 1.16.5",x+164,y+32,MUTED);renderProfile(m);
   String[] names={"VISUALS","WORLD","BLOCKS","ENTITY","PERFORMANCE","MISC"};
   for(int i=0;i<6;i++){int tx=x+156+i*tabWidth;int tw=Math.min(tabWidth-3,x+w-20-tx);AbstractGui.fill(m,tx,y+52,tx+tw,y+79,tab==i?0xFF332347:0xFF191F2B);if(tab==i)AbstractGui.fill(m,tx,y+52,tx+3,y+79,PURPLE);font.drawString(m,names[i],tx+5,y+62,tab==i?WHITE:MUTED);}

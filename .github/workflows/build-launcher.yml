@@ -68,6 +68,8 @@ jobs:
           if ($manifest.id -ne "Plutana-1.16.5") { throw "Client JSON does not match the expected Plutana version" }
           if (!(Test-Path "index.html")) { throw "index.html is missing" }
           Copy-Item "index.html" (Join-Path $root "index.html")
+          if (!(Test-Path "menu-preview.svg")) { throw "menu-preview.svg is missing" }
+          Copy-Item "menu-preview.svg" (Join-Path $root "menu-preview.svg")
           New-Item -ItemType Directory -Force (Join-Path $root ".minecraft") | Out-Null
           New-Item -ItemType Directory -Force (Join-Path $root "portable-java") | Out-Null
           Set-Content (Join-Path $root "README.txt") @"
@@ -104,7 +106,7 @@ jobs:
         shell: pwsh
         run: |
           $root = (Resolve-Path "dist/Plutana-Client").Path
-          $required = @("Plutana-Launcher.exe","versions/Plutana-1.16.5/Plutana-1.16.5.jar","versions/Plutana-1.16.5/Plutana-1.16.5.json","index.html","README.txt")
+          $required = @("Plutana-Launcher.exe","versions/Plutana-1.16.5/Plutana-1.16.5.jar","versions/Plutana-1.16.5/Plutana-1.16.5.json","index.html","menu-preview.svg","README.txt")
           foreach ($name in $required) { if (!(Test-Path (Join-Path $root $name))) { throw "Missing package file: $name" } }
           $manifest = Get-Content (Join-Path $root "versions/Plutana-1.16.5/Plutana-1.16.5.json") -Raw | ConvertFrom-Json
           if ($manifest.id -ne "Plutana-1.16.5") { throw "Version folder JSON ID does not match its JAR" }
@@ -132,7 +134,7 @@ jobs:
             Complete portable Plutana Client 1.16.5 package.
             Extract the ZIP, then manually run Plutana-Launcher.exe.
             The build never auto-starts the launcher or Minecraft.
-            Includes the matching client JAR and JSON, portable Java 8, index.html, and local .minecraft folder.
+            Includes the matching client JAR and JSON, portable Java 8, index.html, the launcher menu preview image, and local .minecraft folder.
             Keep the folder contents together.
           files: dist/Plutana-Client-Windows-x64.zip
           overwrite_files: true

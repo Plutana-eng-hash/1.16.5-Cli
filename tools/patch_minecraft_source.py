@@ -396,7 +396,7 @@ public final class PlutanaScreen extends Screen {
   
   if(mx>=left&&mx<=left+leftW&&my>=top&&my<=bottom)for(Row r:rows)if(my>=r.y&&my<=r.y+28&&mx<=left+leftW-9){r.run.run();save();return true;}
   if(mx>=mid+10&&mx<=mid+midW-10&&my>=ct+64&&my<=ct+94){pickerOutline=false;pickerHeart=false;pickerWaypoint=false;pendingAccent=PlutanaSettings.customAccentColor!=0?PlutanaSettings.customAccentColor:(accent()&0xFFFFFF);pickerOpen=true;return true;}
-  if(mx>=mid+10&&mx<=mid+midW-10&&my>=ct+143&&my<=ct+173){pickerOutline=true;int[] c=PlutanaSettings.outline();pendingAccent=(c[0]<<16)|(c[1]<<8)|c[2];pickerOpen=true;return true;}
+  if(mx>=mid+10&&mx<=mid+midW-10&&my>=ct+143&&my<=ct+173){pickerOutline=true;pickerWaypoint=false;int[] c=PlutanaSettings.outline();pendingAccent=(c[0]<<16)|(c[1]<<8)|c[2];pickerOpen=true;return true;}
   
   int track=bottom-top,thumb=max==0?track:Math.max(18,track*track/(track+max)),ty=top+(max==0?0:(track-thumb)*scroll/Math.max(1,max));if(mx>=left+leftW-9&&mx<=left+leftW+2&&my>=top&&my<=bottom){dragging=true;scrollOffset=(int)my-ty;return true;}
  }return super.mouseClicked(mx,my,b);}

@@ -362,6 +362,8 @@ public final class PlutanaScreen extends Screen {
   AbstractGui.fill(m,mid+12,contentTop+143,mid+midW-12,contentTop+173,0xFF202936);
   AbstractGui.fill(m,mid+19,contentTop+150,mid+39,contentTop+166,0xFF000000|(oc[0]<<16)|(oc[1]<<8)|oc[2]);
   label(m,"Choose outline color  ›",mid+48,contentTop+154,WHITE);
+  AbstractGui.fill(m,mid+12,contentBottom-76,mid+midW-12,contentBottom-47,0xFF202630);
+  label(m,"↻  RESET HUD SETTINGS",mid+23,contentBottom-66,WHITE);
   AbstractGui.fill(m,mid+12,contentBottom-37,mid+midW-12,contentBottom-10,0x552D1742);
   label(m,"NUMPAD 0  •  OPEN MENU",mid+22,contentBottom-28,WHITE);
   // Scrollbar and footer
@@ -402,7 +404,7 @@ public final class PlutanaScreen extends Screen {
   if(mx>=left&&mx<=left+leftW&&my>=top&&my<=bottom)for(Row r:rows)if(my>=r.y&&my<=r.y+28&&mx<=left+leftW-9){r.run.run();save();return true;}
   if(tab==0&&mx>=mid+10&&mx<=mid+midW-10&&my>=ct+64&&my<=ct+94){pickerOutline=false;pendingAccent=accent()&0xFFFFFF;pickerOpen=true;return true;}
   if(mx>=mid+10&&mx<=mid+midW-10&&my>=ct+143&&my<=ct+173){pickerOutline=true;int[] c=PlutanaSettings.outline();pendingAccent=(c[0]<<16)|(c[1]<<8)|c[2];pickerOpen=true;return true;}
-  if(mx>=mid+10&&mx<=mid+midW-10&&my>=cb-37&&my<=cb-10){PlutanaSettings.resetVisuals();save();return true;}
+  if(mx>=mid+10&&mx<=mid+midW-10&&my>=cb-76&&my<=cb-47){PlutanaSettings.resetVisuals();save();return true;}
   int track=bottom-top,thumb=max==0?track:Math.max(18,track*track/(track+max)),ty=top+(max==0?0:(track-thumb)*scroll/Math.max(1,max));if(mx>=left+leftW-9&&mx<=left+leftW+2&&my>=top&&my<=bottom){dragging=true;scrollOffset=(int)my-ty;return true;}
  }return super.mouseClicked(mx,my,b);}
  private void updateColorSlider(double mx,int l,int r){}

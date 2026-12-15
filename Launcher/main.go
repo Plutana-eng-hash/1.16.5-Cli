@@ -80,8 +80,10 @@ func launch(v Version,jar,dir string)error{
 	mc:=filepath.Join(dir,".minecraft");os.MkdirAll(mc,0755);fmt.Println("\nPreparing Minecraft libraries and assets...");fmt.Println("  Live per-file progress is displayed; verified files are reused on later launches.")
 	fmt.Println("\n[1/2] Checking Minecraft assets");if e:=ensureAssets(v,mc);e!=nil{return fmt.Errorf("assets setup: %w",e)}
 	cp,natives,e:=setupLibraries(v,mc,jar);if e!=nil{return e}
-	portableBin:=filepath.Join(dir,"portable-java","jdk8u514-b01-jre","bin");java:=filepath.Join(portableBin,"javaw.exe");if _,e=os.Stat(java);e!=nil{java=filepath.Join(portableBin,"java.exe")}
-	if _,e=os.Stat(java);e!=nil{java="javaw.exe"}
+	portableBin:=filepath.Join(dir,"portable-java","jdk8u514-b01-jre","bin")
+	// java.exe keeps JVM startup errors visible; javaw.exe hides them.
+	java:=filepath.Join(portableBin,"java.exe")
+	if _,e:=os.Stat(java);e!=nil { java="java.exe" }
 	user:=os.Getenv("USERNAME");if user==""{user="Player"}
 	assetID:=v.Assets;if assetID==""{assetID=v.AssetIndex.ID}
 	repl:=strings.NewReplacer("${auth_player_name}",user,"${version_name}",v.ID,"${game_directory}",mc,"${assets_root}",filepath.Join(mc,"assets"),"${assets_index_name}",assetID,"${auth_uuid}","00000000-0000-0000-0000-000000000000","${auth_access_token}","0","${user_type}","legacy","${version_type}",v.Type,"${user_properties}","{}","${clientid}","","${auth_xuid}","")
@@ -93,8 +95,18 @@ func launch(v Version,jar,dir string)error{
 	game=append(game,"--username",user,"--version",v.ID,"--gameDir",mc,"--assetsDir",filepath.Join(mc,"assets"),"--assetIndex",assetID,"--uuid","00000000-0000-0000-0000-000000000000","--accessToken","0","--userType","legacy")
 	args:=append(jvm,v.MainClass);args=append(args,game...)
 	fmt.Println("\nAll required files are ready.");fmt.Println("Launching "+v.ID+" with "+java+" ...")
-	cmd:=exec.Command(java,args...);cmd.Dir=mc;cmd.Stdout=os.Stdout;cmd.Stderr=os.Stderr;cmd.Stdin=os.Stdin
-	return cmd.Run()
+	logPath:=filepath.Join(dir,"plutana-launch.log")
+	logFile,logErr:=os.Create(logPath);if logErr!=nil{return fmt.Errorf("could not create launch log: %w",logErr)}
+	defer logFile.Close()
+	cmd:=exec.Command(java,args...);cmd.Dir=mc;cmd.Stdout=io.MultiWriter(os.Stdout,logFile);cmd.Stderr=io.MultiWriter(os.Stderr,logFile);cmd.Stdin=os.Stdin
+	if e:=cmd.Run();e!=nil {
+		fmt.Println("\n--- Java launch diagnostics ---")
+		if data,re:=os.ReadFile(logPath);re==nil&&len(data)>0 { fmt.Println(string(data)) } else { fmt.Println("Java produced no console output.") }
+		fmt.Println("--- End diagnostics ---")
+		if exit,ok:=e.(*exec.ExitError);ok{return fmt.Errorf("Minecraft exited with code %d. Full log: %s",exit.ExitCode(),logPath)}
+		return fmt.Errorf("could not start Java: %w. Log: %s",e,logPath)
+	}
+	return nil
 }
 func portableJava(dir string)error{
 	url:="https://api.adoptium.net/v3/binary/latest/8/ga/windows/x64/jre/hotspot/normal/eclipse"

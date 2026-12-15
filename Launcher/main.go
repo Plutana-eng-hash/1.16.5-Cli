@@ -4,6 +4,7 @@ import (
 	"archive/zip"
 	"bufio"
 	"crypto/sha1"
+	"crypto/md5"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -76,6 +77,23 @@ func setupLibraries(v Version,mc,jar string)(string,string,error){
 	return strings.Join(cp,string(os.PathListSeparator)),nativeDir,nil
 }
 func rawArgs(raw []json.RawMessage)[]string{out:=[]string{};for _,r:=range raw{var s string;if json.Unmarshal(r,&s)==nil{out=append(out,s);continue};var obj struct{Rules []Rule `json:"rules"`;Value json.RawMessage `json:"value"`};if json.Unmarshal(r,&obj)==nil&&allowed(obj.Rules){var one string;if json.Unmarshal(obj.Value,&one)==nil{out=append(out,one)}else{var many []string;if json.Unmarshal(obj.Value,&many)==nil{out=append(out,many...)}}}};return out}
+func offlineUUID(username string) string {
+	sum := md5.Sum([]byte("OfflinePlayer:" + username))
+	sum[6] = (sum[6] & 0x0f) | 0x30
+	sum[8] = (sum[8] & 0x3f) | 0x80
+	hexID := hex.EncodeToString(sum[:])
+	return hexID[0:8] + "-" + hexID[8:12] + "-" + hexID[12:16] + "-" + hexID[16:20] + "-" + hexID[20:32]
+}
+
+func removeDemoFlag(args []string) []string {
+	out := make([]string, 0, len(args))
+	for _, arg := range args {
+		if arg == "--demo" || strings.HasPrefix(arg, "--demo=") { continue }
+		out = append(out, arg)
+	}
+	return out
+}
+
 func appendOptionIfMissing(args []string, option, value string) []string {
 	for _, arg := range args {
 		if arg == option || strings.HasPrefix(arg, option+"=") {
@@ -93,9 +111,9 @@ func launch(v Version,jar,dir string)error{
 	// java.exe keeps JVM startup errors visible; javaw.exe hides them.
 	java:=filepath.Join(portableBin,"java.exe")
 	if _,e:=os.Stat(java);e!=nil { java="java.exe" }
-	user:=os.Getenv("USERNAME");if user==""{user="Player"}
+	user:=os.Getenv("PLUTANA_USERNAME");if user==""{user="Player"}
 	assetID:=v.Assets;if assetID==""{assetID=v.AssetIndex.ID}
-	repl:=strings.NewReplacer("${auth_player_name}",user,"${version_name}",v.ID,"${game_directory}",mc,"${assets_root}",filepath.Join(mc,"assets"),"${assets_index_name}",assetID,"${auth_uuid}","00000000-0000-0000-0000-000000000000","${auth_access_token}","0","${user_type}","legacy","${version_type}",v.Type,"${user_properties}","{}","${clientid}","","${auth_xuid}","")
+	repl:=strings.NewReplacer("${auth_player_name}",user,"${version_name}",v.ID,"${game_directory}",mc,"${assets_root}",filepath.Join(mc,"assets"),"${assets_index_name}",assetID,"${auth_uuid}",offlineUUID(user),"${auth_access_token}","0","${user_type}","legacy","${version_type}",v.Type,"${user_properties}","{}","${clientid}","","${auth_xuid}","")
 	jvm:=[]string{"-Xms512M","-Xmx3G","-Djava.library.path="+natives,"-cp",cp}
 	if len(v.Arguments.JVM)>0{jvm=append([]string{},rawArgs(v.Arguments.JVM)...);for i:=range jvm{jvm[i]=repl.Replace(jvm[i])};jvm=append(jvm,"-Djava.library.path="+natives,"-cp",cp)}
 	game:=[]string{}
@@ -108,7 +126,8 @@ func launch(v Version,jar,dir string)error{
 	game=appendOptionIfMissing(game,"--gameDir",mc)
 	game=appendOptionIfMissing(game,"--assetsDir",filepath.Join(mc,"assets"))
 	game=appendOptionIfMissing(game,"--assetIndex",assetID)
-	game=appendOptionIfMissing(game,"--uuid","00000000-0000-0000-0000-000000000000")
+	game=removeDemoFlag(game)
+	game=appendOptionIfMissing(game,"--uuid",offlineUUID(user))
 	game=appendOptionIfMissing(game,"--accessToken","0")
 	game=appendOptionIfMissing(game,"--userType","legacy")
 	args:=append(jvm,v.MainClass);args=append(args,game...)

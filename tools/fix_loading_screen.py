@@ -48,51 +48,49 @@ public final class PlutanaLoadingScreen {
     public static float progress(Object screen) {
         if (screen == null) return 0.0F;
 
-        // Prefer the live asynchronous reload task. ResourceLoadProgressGui's
-        // currentProgress is only a smoothed display value and can remain at
-        // zero during early reload frames; IAsyncReloader is the real source.
-        for (Class<?> type = screen.getClass(); type != null; type = type.getSuperclass()) {
-            for (java.lang.reflect.Field field : type.getDeclaredFields()) {
+        // Read only the reload task first. Other screen fields may contain
+        // unrelated objects that also expose progress-like methods.
+        float actual = -1.0F;
+        try {
+            for (Class<?> type = screen.getClass(); type != null; type = type.getSuperclass()) {
                 try {
+                    java.lang.reflect.Field reloadField = type.getDeclaredField("reload");
+                    reloadField.setAccessible(true);
+                    Object reload = reloadField.get(screen);
+                    if (reload != null) {
+                        java.lang.reflect.Method method = reload.getClass().getMethod("getActualProgress");
+                        Object value = method.invoke(reload);
+                        if (value instanceof Number) {
+                            actual = ((Number) value).floatValue();
+                            break;
+                        }
+                    }
+                } catch (NoSuchFieldException ignored) {
+                }
+            }
+        } catch (Throwable ignored) {}
+
+        // Minecraft also maintains a smoothed currentProgress value. Take the
+        // higher of the two so a temporary zero from the async task cannot
+        // pin the visible bar at 0 while the native loading screen advances.
+        float smoothed = -1.0F;
+        try {
+            for (Class<?> type = screen.getClass(); type != null; type = type.getSuperclass()) {
+                try {
+                    java.lang.reflect.Field field = type.getDeclaredField("currentProgress");
                     field.setAccessible(true);
                     Object value = field.get(screen);
-                    if (value == null) continue;
-                    for (Class<?> valueType = value.getClass(); valueType != null; valueType = valueType.getSuperclass()) {
-                        for (java.lang.reflect.Method method : valueType.getDeclaredMethods()) {
-                            if ("getActualProgress".equals(method.getName()) && method.getParameterTypes().length == 0) {
-                                method.setAccessible(true);
-                                Object result = method.invoke(value);
-                                if (result instanceof Number) {
-                                    return Math.max(0.0F, Math.min(1.0F, ((Number) result).floatValue()));
-                                }
-                            }
-                        }
+                    if (value instanceof Number) {
+                        smoothed = ((Number) value).floatValue();
+                        break;
                     }
-                    for (java.lang.reflect.Method method : value.getClass().getMethods()) {
-                        if ("getActualProgress".equals(method.getName()) && method.getParameterTypes().length == 0) {
-                            Object result = method.invoke(value);
-                            if (result instanceof Number) {
-                                return Math.max(0.0F, Math.min(1.0F, ((Number) result).floatValue()));
-                            }
-                        }
-                    }
-                } catch (Throwable ignored) {}
+                } catch (NoSuchFieldException ignored) {}
             }
-        }
+        } catch (Throwable ignored) {}
 
-        // Fallback to Minecraft's own smoothed progress field only when the
-        // asynchronous reload task does not expose its progress.
-        for (Class<?> type = screen.getClass(); type != null; type = type.getSuperclass()) {
-            try {
-                java.lang.reflect.Field field = type.getDeclaredField("currentProgress");
-                field.setAccessible(true);
-                Object value = field.get(screen);
-                if (value instanceof Number) {
-                    return Math.max(0.0F, Math.min(1.0F, ((Number) value).floatValue()));
-                }
-            } catch (Throwable ignored) {}
-        }
-        return 0.0F;
+        float result = Math.max(actual, smoothed);
+        if (result < 0.0F || Float.isNaN(result) || Float.isInfinite(result)) return 0.0F;
+        return Math.max(0.0F, Math.min(1.0F, result));
     }
 
     private static void ensureForestTexture(Minecraft mc) {

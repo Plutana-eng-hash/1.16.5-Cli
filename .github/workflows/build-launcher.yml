@@ -1,4 +1,4 @@
-name: Build Plutana Launcher (Windows Forms EXE)
+name: Build Plutana Client Package (Windows x64)
 
 on:
   push:
@@ -6,11 +6,13 @@ on:
     paths:
       - 'Launcher/**'
       - 'LauncherGUI/**'
+      - 'index.html'
       - '.github/workflows/build-launcher.yml'
   pull_request:
     paths:
       - 'Launcher/**'
       - 'LauncherGUI/**'
+      - 'index.html'
       - '.github/workflows/build-launcher.yml'
   workflow_dispatch:
 
@@ -20,20 +22,23 @@ permissions:
 jobs:
   launcher:
     runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - name: Check out launcher source
         uses: actions/checkout@v4
+
       - name: Set up Go
         uses: actions/setup-go@v5
         with:
           go-version: '1.23.x'
           cache-dependency-path: Launcher/go.mod
+
       - name: Set up .NET 8
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '8.0.x'
-      - name: Build and test launcher engine
+
+      - name: Build launcher engine
         working-directory: Launcher
         shell: pwsh
         run: |
@@ -41,66 +46,90 @@ jobs:
           gofmt -w main.go
           go test ./...
           go build -trimpath -ldflags="-s -w" -o ../LauncherGUI/LauncherCore.exe .
-      - name: Publish compact self-contained Windows Forms launcher (managed single-file)
+
+      - name: Publish Windows Forms EXE
         shell: pwsh
         run: |
-          dotnet publish LauncherGUI/PlutanaLauncher.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=false -p:DebugType=None -p:DebugSymbols=false -p:PublishReadyToRun=false -p:EmbeddedCorePath="$PWD/LauncherGUI/LauncherCore.exe" -o "$PWD/dist/launcher"
-          if (!(Test-Path dist/launcher/Plutana-Launcher.exe)) { throw "Windows Forms launcher EXE was not created" }
-          $size = (Get-Item dist/launcher/Plutana-Launcher.exe).Length
-          if ($size -lt 100000) { throw "Launcher EXE is unexpectedly small" }
-          Write-Host ("Launcher EXE size: {0:N1} MB" -f ($size / 1MB))
-          Compress-Archive -Path dist/launcher/* -DestinationPath dist/Plutana-Launcher-Windows-x64.zip -Force
-          Write-Host ("Portable launcher package size: {0:N1} MB" -f ((Get-Item dist/Plutana-Launcher-Windows-x64.zip).Length / 1MB))
-      - name: Smoke-test the actual Windows Forms EXE
+          dotnet publish LauncherGUI/PlutanaLauncher.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=false -p:DebugType=None -p:DebugSymbols=false -p:PublishReadyToRun=false -p:EmbeddedCorePath="$PWD/LauncherGUI/LauncherCore.exe" -o "$PWD/dist/Plutana-Client"
+          if (!(Test-Path dist/Plutana-Client/Plutana-Launcher.exe)) { throw "Launcher EXE was not created" }
+          if ((Get-Item dist/Plutana-Client/Plutana-Launcher.exe).Length -lt 100000) { throw "Launcher EXE is unexpectedly small" }
+
+      - name: Package matching Minecraft client files
         shell: pwsh
         run: |
-          $exe = (Resolve-Path "dist/launcher/Plutana-Launcher.exe").Path
-          $log = Join-Path (Split-Path $exe) "Plutana-Launcher.log"
-          Remove-Item $log -Force -ErrorAction SilentlyContinue
-          $process = Start-Process -FilePath $exe -WorkingDirectory (Split-Path $exe) -PassThru
-          Start-Sleep -Seconds 8
-          $process.Refresh()
-          if ($process.HasExited) {
-            Write-Host "Launcher exited during startup with code $($process.ExitCode)"
-            if (Test-Path $log) { Get-Content $log }
-            throw "Launcher smoke test failed: process exited during startup."
-          }
-          if (!(Test-Path $log)) {
-            Stop-Process -Id $process.Id -Force
-            throw "Launcher smoke test failed: startup log was not created."
-          }
-          $contents = Get-Content $log -Raw
-          Write-Host $contents
-          if ($contents -notmatch "PLUTANA LAUNCHER MODULE LOADED") {
-            Stop-Process -Id $process.Id -Force
-            throw "Launcher smoke test failed: module initializer did not log."
-          }
-          if ($contents -notmatch "Launcher window shown") {
-            Stop-Process -Id $process.Id -Force
-            throw "Launcher smoke test failed: Windows Forms window was not shown."
-          }
-          Stop-Process -Id $process.Id -Force
-          Write-Host "Launcher stayed alive and reached the shown-window stage."
-      - name: Upload Windows launcher
+          $root = (Resolve-Path "dist/Plutana-Client").Path
+          $release = "https://github.com/Plutana-eng-hash/1.16.5-Cli/releases/download/plutana-client-1.16.5-standalone"
+          Invoke-WebRequest "$release/Plutana-1.16.5.jar" -OutFile (Join-Path $root "Plutana-1.16.5.jar")
+          Invoke-WebRequest "$release/Plutana-1.16.5.json" -OutFile (Join-Path $root "Plutana-1.16.5.json")
+          if ((Get-Item (Join-Path $root "Plutana-1.16.5.jar")).Length -lt 1000000) { throw "Client JAR download is incomplete" }
+          $manifest = Get-Content (Join-Path $root "Plutana-1.16.5.json") -Raw | ConvertFrom-Json
+          if ($manifest.id -ne "Plutana-1.16.5") { throw "Client JSON does not match the expected Plutana version" }
+          if (!(Test-Path "index.html")) { throw "index.html is missing" }
+          Copy-Item "index.html" (Join-Path $root "index.html")
+          New-Item -ItemType Directory -Force (Join-Path $root ".minecraft") | Out-Null
+          New-Item -ItemType Directory -Force (Join-Path $root "portable-java") | Out-Null
+          Set-Content (Join-Path $root "README.txt") @"
+          PLUTANA CLIENT 1.16.5
+
+          Run Plutana-Launcher.exe manually to open the launcher.
+          The build does not automatically start the launcher or Minecraft.
+
+          Keep these files together in this folder:
+            Plutana-Launcher.exe
+            Plutana-1.16.5.jar
+            Plutana-1.16.5.json
+            portable-java\
+            .minecraft\
+
+          index.html is the simple Plutana Client page.
+          Minecraft data and launcher logs are stored beside the EXE.
+          "@
+
+      - name: Install portable Java 8 (Windows x64)
+        shell: pwsh
+        run: |
+          $root = (Resolve-Path "dist/Plutana-Client").Path
+          $javaRoot = Join-Path $root "portable-java"
+          $zip = Join-Path $env:RUNNER_TEMP "temurin8.zip"
+          $url = "https://api.adoptium.net/v3/binary/latest/8/ga/windows/x64/jre/hotspot/normal/eclipse"
+          Invoke-WebRequest $url -OutFile $zip
+          Expand-Archive -Path $zip -DestinationPath $javaRoot -Force
+          $java = Get-ChildItem $javaRoot -Filter java.exe -Recurse | Where-Object { $_.FullName -match '[\\/]bin[\\/]java\.exe$' } | Select-Object -First 1
+          if (!$java) { throw "Portable Java 8 extraction did not contain bin/java.exe" }
+          Write-Host "Portable Java found: $($java.FullName)"
+
+      - name: Verify package without running the EXE
+        shell: pwsh
+        run: |
+          $root = (Resolve-Path "dist/Plutana-Client").Path
+          $required = @("Plutana-Launcher.exe","Plutana-1.16.5.jar","Plutana-1.16.5.json","index.html","README.txt")
+          foreach ($name in $required) { if (!(Test-Path (Join-Path $root $name))) { throw "Missing package file: $name" } }
+          $java = Get-ChildItem (Join-Path $root "portable-java") -Filter java.exe -Recurse | Select-Object -First 1
+          if (!$java) { throw "Portable Java runtime is missing" }
+          $zip = "dist/Plutana-Client-Windows-x64.zip"
+          Compress-Archive -Path (Join-Path $root "*") -DestinationPath $zip -Force
+          Write-Host "Package created. The launcher EXE was not started during this build."
+
+      - name: Upload complete portable client folder
         uses: actions/upload-artifact@v4
         with:
-          name: Plutana-Launcher-Windows-x64
-          path: dist/Plutana-Launcher-Windows-x64.zip
+          name: Plutana-Client-Windows-x64
+          path: dist/Plutana-Client-Windows-x64.zip
           if-no-files-found: error
           retention-days: 30
-      - name: Publish launcher release
+
+      - name: Publish portable client release
         if: github.event_name != 'pull_request'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: plutana-launcher-windows
-          name: Plutana Launcher (Windows Forms)
+          name: Plutana Client (Windows x64)
           body: |
-            Self-contained Windows launcher package for Plutana Client 1.16.5.
-            Extract the ZIP, then run Plutana-Launcher.exe from the extracted folder.
-            Keep Plutana-1.16.5.jar and Plutana-1.16.5.json beside the EXE.
-            Managed assemblies are bundled into one EXE; native runtime files stay beside it to avoid extraction.
-            Startup exceptions are logged to Plutana-Launcher.log or %LOCALAPPDATA%\\Plutana\\Plutana-Launcher.log.
-            Launcher engine is embedded inside the EXE.
-          files: dist/Plutana-Launcher-Windows-x64.zip
+            Complete portable Plutana Client 1.16.5 package.
+            Extract the ZIP, then manually run Plutana-Launcher.exe.
+            The build never auto-starts the launcher or Minecraft.
+            Includes the matching client JAR and JSON, portable Java 8, index.html, and local .minecraft folder.
+            Keep the folder contents together.
+          files: dist/Plutana-Client-Windows-x64.zip
           overwrite_files: true
           make_latest: false

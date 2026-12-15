@@ -15,6 +15,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -52,7 +53,7 @@ func download(url,path,hash string) error {
 }
 func validHash(path,want string)bool{ f,e:=os.Open(path);if e!=nil{return false};defer f.Close();h:=sha1.New();io.Copy(h,f);return strings.EqualFold(hex.EncodeToString(h.Sum(nil)),want) }
 func allowed(rules []Rule)bool{if len(rules)==0{return true};ok:=false;for _,r:=range rules{match:=r.OS.Name==""||r.OS.Name=="windows";if match&&r.Action=="allow"{ok=true};if match&&r.Action=="disallow"{ok=false}};return ok}
-func rootDir()string{p,e:=os.Executable();if e!=nil{return "."};return filepath.Dir(p)}
+func rootDir()string{if p:=os.Getenv("PLUTANA_ROOT_DIR");p!=""{return p};p,e:=os.Executable();if e!=nil{return "."};return filepath.Dir(p)}
 func readVersion(dir string)(Version,string,error){var v Version; files,_:=filepath.Glob(filepath.Join(dir,"*.json"));if len(files)==0{return v,"",errors.New("No version JSON found beside launcher.")};if len(files)>1{return v,"",errors.New("More than one JSON found. Keep only the JSON matching your client JAR.")};b,e:=os.ReadFile(files[0]);if e!=nil{return v,"",e};e=json.Unmarshal(b,&v);if e!=nil{return v,"",e};if v.ID==""||v.MainClass==""{return v,"",errors.New("Version JSON is missing id or mainClass.")};jar:=filepath.Join(dir,v.ID+".jar");if _,e=os.Stat(jar);e!=nil{return v,"",fmt.Errorf("Matching client JAR not found: %s",filepath.Base(jar))};return v,jar,nil}
 func artifactPath(a Artifact,libRoot string)string{p:=a.Path;if p==""{return ""};return filepath.Join(libRoot,filepath.FromSlash(p))}
 func mavenURL(name,base string)string{parts:=strings.Split(name,":");if len(parts)<3{return ""};g:=strings.ReplaceAll(parts[0],".","/");artifact:=parts[1];ver:=parts[2];classifier:="";if len(parts)>3{classifier="-"+parts[3]};ext:="jar";if i:=strings.Index(ver,"@");i>=0{ext=ver[i+1:];ver=ver[:i]};return strings.TrimRight(base,"/")+"/"+g+"/"+artifact+"/"+ver+"/"+artifact+"-"+ver+classifier+"."+ext}
@@ -104,7 +105,7 @@ func appendOptionIfMissing(args []string, option, value string) []string {
 }
 
 func launch(v Version,jar,dir string)error{
-	mc:=filepath.Join(dir,".minecraft");os.MkdirAll(mc,0755);fmt.Println("\nPreparing Minecraft libraries and assets...");fmt.Println("  Live per-file progress is displayed; verified files are reused on later launches.")
+	mc:=filepath.Join(dir,".minecraft");if custom:=os.Getenv("PLUTANA_GAME_DIR");custom!=""{mc=custom};os.MkdirAll(mc,0755);fmt.Println("\nPreparing Minecraft libraries and assets...");fmt.Println("  Live per-file progress is displayed; verified files are reused on later launches.")
 	fmt.Println("\n[1/2] Checking Minecraft assets");if e:=ensureAssets(v,mc);e!=nil{return fmt.Errorf("assets setup: %w",e)}
 	cp,natives,e:=setupLibraries(v,mc,jar);if e!=nil{return e}
 	portableBin:=filepath.Join(dir,"portable-java","jdk8u514-b01-jre","bin")
@@ -114,7 +115,7 @@ func launch(v Version,jar,dir string)error{
 	user:=os.Getenv("PLUTANA_USERNAME");if user==""{user="Player"}
 	assetID:=v.Assets;if assetID==""{assetID=v.AssetIndex.ID}
 	repl:=strings.NewReplacer("${auth_player_name}",user,"${version_name}",v.ID,"${game_directory}",mc,"${assets_root}",filepath.Join(mc,"assets"),"${assets_index_name}",assetID,"${auth_uuid}",offlineUUID(user),"${auth_access_token}","0","${user_type}","legacy","${version_type}",v.Type,"${user_properties}","{}","${clientid}","","${auth_xuid}","")
-	jvm:=[]string{"-Xms512M","-Xmx3G","-Djava.library.path="+natives,"-cp",cp}
+	maxMemory:=os.Getenv("PLUTANA_MEMORY");if _,err:=strconv.Atoi(maxMemory);err!=nil||maxMemory==""{maxMemory="3"};jvm:=[]string{"-Xms512M","-Xmx"+maxMemory+"G","-Djava.library.path="+natives,"-cp",cp}
 	if len(v.Arguments.JVM)>0{jvm=append([]string{},rawArgs(v.Arguments.JVM)...);for i:=range jvm{jvm[i]=repl.Replace(jvm[i])};jvm=append(jvm,"-Djava.library.path="+natives,"-cp",cp)}
 	game:=[]string{}
 	if len(v.Arguments.Game)>0{game=rawArgs(v.Arguments.Game)}else if v.MinecraftArguments!=""{game=strings.Fields(v.MinecraftArguments)}
@@ -156,8 +157,10 @@ func portableJava(dir string)error{
 }
 func pause(){fmt.Println("\nPress Enter to continue...");bufio.NewReader(os.Stdin).ReadString('\n')}
 func main(){
-	if runtime.GOOS!="windows"{fmt.Println("Plutana Launcher is currently built for Windows.");pause();return}
-	dir:=rootDir();v,jar,verErr:=readVersion(dir);reader:=bufio.NewReader(os.Stdin)
+	if runtime.GOOS!="windows"{fmt.Println("Plutana Launcher is currently built for Windows.");if os.Getenv("PLUTANA_GUI_MODE")==""{pause()};return}
+	dir:=rootDir();v,jar,verErr:=readVersion(dir)
+	if len(os.Args)>1{switch os.Args[1]{case "--check":if verErr!=nil{fmt.Fprintln(os.Stderr,verErr);os.Exit(2)};fmt.Println("Client JAR and matching JSON found:",v.ID);return;case "--launch":if verErr!=nil{fmt.Fprintln(os.Stderr,verErr);os.Exit(2)};if e:=launch(v,jar,dir);e!=nil{fmt.Fprintln(os.Stderr,"Launch error:",e);os.Exit(1)};return;case "--install-java":if e:=portableJava(dir);e!=nil{fmt.Fprintln(os.Stderr,e);os.Exit(1)};return}}
+	reader:=bufio.NewReader(os.Stdin)
 	for{fmt.Print("\n\033[H\033[2J");fmt.Println("╔══════════════════════════════════════════════╗");fmt.Println("║              PLUTANA  LAUNCHER               ║");fmt.Println("║                MINECRAFT 1.16.5              ║");fmt.Println("╚══════════════════════════════════════════════╝")
 		if verErr==nil{fmt.Printf("  Client   %s\n  JAR      %s\n  JSON     %s.json\n",v.ID,filepath.Base(jar),v.ID)}else{fmt.Println("  Client   NOT READY — "+verErr.Error())}
 		java:="System Java";if _,e:=os.Stat(filepath.Join(dir,"portable-java","jdk8u514-b01-jre","bin","javaw.exe"));e==nil{java="Portable Java 8 (jdk8u514-b01-jre)"}else if _,e:=os.Stat(filepath.Join(dir,"portable-java","jdk8u514-b01-jre","bin","java.exe"));e==nil{java="Portable Java 8 (jdk8u514-b01-jre)"};fmt.Println("  Runtime  "+java)

@@ -708,14 +708,14 @@ r = r[:op + 1] + body + r[cl:]
 renderer.write_text(r, encoding="utf-8")
 
 # Draw entity ESP in the world pass, using the active camera's world position.
-world_render_pattern = r"(?:public|protected)\\s+void\\s+render\\s*\\(\\s*MatrixStack\\s+(\\w+)[^)]*ActiveRenderInfo\\s+(\\w+)[^)]*\\)"
+world_render_pattern = r"(?:public|protected)\s+void\s+render\s*\(\s*MatrixStack\s+(\w+)[^)]*ActiveRenderInfo\s+(\w+)[^)]*\)"
 world_render_match = re.search(world_render_pattern, r, re.S)
 if not world_render_match:
     raise SystemExit("Could not locate WorldRenderer.render(MatrixStack, ActiveRenderInfo, ...)")
 world_matrix, world_camera = world_render_match.group(1), world_render_match.group(2)
 _, _, world_render_end = method_span(r, world_render_pattern, "WorldRenderer.render()")
 if "PlutanaHooks.renderEntityEsp(" not in r:
-    r = r[:world_render_end] + "\\n        PlutanaHooks.renderEntityEsp(" + world_matrix + ", " + world_camera + ");\\n" + r[world_render_end:]
+    r = r[:world_render_end] + "\n        PlutanaHooks.renderEntityEsp(" + world_matrix + ", " + world_camera + ");\n" + r[world_render_end:]
 renderer.write_text(r, encoding="utf-8")
 # Wire the visible INSERT shortcut to the actual global keyboard handler. No floating toggle is created.
 keyboard = locate("KeyboardListener")

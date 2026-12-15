@@ -27,17 +27,27 @@ type Version struct { ID string `json:"id"`; MainClass string `json:"mainClass"`
 
 var client = &http.Client{Timeout: 0}
 func get(url string) (*http.Response,error) { req,_:=http.NewRequest("GET",url,nil); req.Header.Set("User-Agent","PlutanaLauncher/1.0"); return client.Do(req) }
+func renderProgress(name string, done, total int64) {
+	const width = 28
+	pct, filled := 0, 0
+	if total > 0 { pct = int(done*100/total); if pct > 100 { pct = 100 }; filled = int(done*width/total); if filled > width { filled = width } }
+	bar := strings.Repeat("=", filled) + strings.Repeat("-", width-filled)
+	if total > 0 { fmt.Printf("\r  [%s] %3d%%  %s / %s  %s", bar, pct, humanBytes(done), humanBytes(total), name) } else { fmt.Printf("\r  [%s] %s  %s", bar, humanBytes(done), name) }
+}
+func humanBytes(n int64) string { if n < 1024*1024 { return fmt.Sprintf("%.0f KB", float64(n)/1024) }; return fmt.Sprintf("%.1f MB", float64(n)/(1024*1024)) }
 func download(url,path,hash string) error {
 	if url=="" { return errors.New("download URL missing") }
-	if st,e:=os.Stat(path); e==nil && st.Size()>0 { if hash=="" { return nil }; if validHash(path,hash) { return nil } }
+	if st,e:=os.Stat(path); e==nil && st.Size()>0 { if hash=="" || validHash(path,hash) { return nil } }
 	if err:=os.MkdirAll(filepath.Dir(path),0755); err!=nil{return err}
-	fmt.Printf("  Downloading %s\n",filepath.Base(path))
-	resp,e:=get(url); if e!=nil{return e}; defer resp.Body.Close()
-	if resp.StatusCode!=200{return fmt.Errorf("HTTP %s for %s",resp.Status,url)}
+	resp,e:=get(url); if e!=nil{return fmt.Errorf("request %s: %w",url,e)}; defer resp.Body.Close()
+	if resp.StatusCode!=http.StatusOK{return fmt.Errorf("HTTP %s downloading %s",resp.Status,filepath.Base(path))}
 	tmp:=path+".part"; f,e:=os.Create(tmp); if e!=nil{return e}
-	_,e=io.Copy(f,resp.Body); ce:=f.Close(); if e!=nil{os.Remove(tmp);return e}; if ce!=nil{return ce}
+	buf:=make([]byte,64*1024); var done int64
+	for { n,re:=resp.Body.Read(buf); if n>0 { wn,we:=f.Write(buf[:n]); done+=int64(wn); renderProgress(filepath.Base(path),done,resp.ContentLength); if we!=nil { f.Close();os.Remove(tmp);fmt.Println();return we }; if wn!=n { f.Close();os.Remove(tmp);fmt.Println();return io.ErrShortWrite } }; if re==io.EOF { break }; if re!=nil { f.Close();os.Remove(tmp);fmt.Println();return re } }
+	if e=f.Close();e!=nil{os.Remove(tmp);fmt.Println();return e}
+	fmt.Printf("\r  [%-28s] 100%%  %s  %s\n",strings.Repeat("=",28),humanBytes(done),filepath.Base(path))
 	if hash!=""&&!validHash(tmp,hash){os.Remove(tmp);return errors.New("SHA-1 verification failed: "+filepath.Base(path))}
-	return os.Rename(tmp,path)
+	if e=os.Rename(tmp,path);e!=nil{return e};return nil
 }
 func validHash(path,want string)bool{ f,e:=os.Open(path);if e!=nil{return false};defer f.Close();h:=sha1.New();io.Copy(h,f);return strings.EqualFold(hex.EncodeToString(h.Sum(nil)),want) }
 func allowed(rules []Rule)bool{if len(rules)==0{return true};ok:=false;for _,r:=range rules{match:=r.OS.Name==""||r.OS.Name=="windows";if match&&r.Action=="allow"{ok=true};if match&&r.Action=="disallow"{ok=false}};return ok}
@@ -67,8 +77,8 @@ func setupLibraries(v Version,mc,jar string)(string,string,error){
 }
 func rawArgs(raw []json.RawMessage)[]string{out:=[]string{};for _,r:=range raw{var s string;if json.Unmarshal(r,&s)==nil{out=append(out,s);continue};var obj struct{Rules []Rule `json:"rules"`;Value json.RawMessage `json:"value"`};if json.Unmarshal(r,&obj)==nil&&allowed(obj.Rules){var one string;if json.Unmarshal(obj.Value,&one)==nil{out=append(out,one)}else{var many []string;if json.Unmarshal(obj.Value,&many)==nil{out=append(out,many...)}}}};return out}
 func launch(v Version,jar,dir string)error{
-	mc:=filepath.Join(dir,".minecraft");os.MkdirAll(mc,0755);fmt.Println("\nPreparing Minecraft libraries and assets...")
-	if e:=ensureAssets(v,mc);e!=nil{return e}
+	mc:=filepath.Join(dir,".minecraft");os.MkdirAll(mc,0755);fmt.Println("\nPreparing Minecraft libraries and assets...");fmt.Println("  Live per-file progress is displayed; verified files are reused on later launches.")
+	fmt.Println("\n[1/2] Checking Minecraft assets");if e:=ensureAssets(v,mc);e!=nil{return fmt.Errorf("assets setup: %w",e)}
 	cp,natives,e:=setupLibraries(v,mc,jar);if e!=nil{return e}
 	portableBin:=filepath.Join(dir,"portable-java","jdk8u514-b01-jre","bin");java:=filepath.Join(portableBin,"javaw.exe");if _,e=os.Stat(java);e!=nil{java=filepath.Join(portableBin,"java.exe")}
 	if _,e=os.Stat(java);e!=nil{java="javaw.exe"}
@@ -82,7 +92,7 @@ func launch(v Version,jar,dir string)error{
 	for i:=range game{game[i]=repl.Replace(game[i])}
 	game=append(game,"--username",user,"--version",v.ID,"--gameDir",mc,"--assetsDir",filepath.Join(mc,"assets"),"--assetIndex",assetID,"--uuid","00000000-0000-0000-0000-000000000000","--accessToken","0","--userType","legacy")
 	args:=append(jvm,v.MainClass);args=append(args,game...)
-	fmt.Println("Launching "+v.ID+" with "+java+" ...")
+	fmt.Println("\nAll required files are ready.");fmt.Println("Launching "+v.ID+" with "+java+" ...")
 	cmd:=exec.Command(java,args...);cmd.Dir=mc;cmd.Stdout=os.Stdout;cmd.Stderr=os.Stderr;cmd.Stdin=os.Stdin
 	return cmd.Run()
 }

@@ -80,7 +80,7 @@ def replace_outline_call(body):
         if end < 0: continue
         args = split_args(body[opening + 1:end])
         if len(args) < 10: continue
-        args[-4:] = ["PlutanaSettings.outlineRed()", "PlutanaSettings.outlineGreen()", "PlutanaSettings.outlineBlue()", "0.4F"]
+        args[-4:] = ["PlutanaSettings.outlineRed()", "PlutanaSettings.outlineGreen()", "PlutanaSettings.outlineBlue()", "1.0F"]
         return body[:pos] + name + "(" + ", ".join(args) + ")" + body[end + 1:]
     raise SystemExit("Could not find the block-outline shape call to recolor")
 
@@ -400,7 +400,7 @@ public final class PlutanaScreen extends Screen {
   label(m,"SPEED",px+14,py+229,MUTED);int sx=px+68,ex=px+238,sy=py+234;AbstractGui.fill(m,sx,sy,ex,sy+5,0xFF343D4A);int knob=sx+(ex-sx)*PlutanaSettings.rainbowSpeed/100;AbstractGui.fill(m,sx,sy,knob,sy+5,accent());AbstractGui.fill(m,knob-3,sy-3,knob+4,sy+8,0xFFF2F3F7);label(m,String.valueOf(PlutanaSettings.rainbowSpeed),px+14,py+245,WHITE);
   AbstractGui.fill(m,px+176,py+258,px+238,py+282,accent());label(m,"SAVE",px+194,py+266,WHITE);
  }
- private void chooseColor(double mx,double my){int px=(width-254)/2,py=(height-300)/2,cx=px+91,cy=py+112;double dx=mx-cx,dy=my-cy,d=Math.sqrt(dx*dx+dy*dy);if(d<=71.5D){float hue=(float)((Math.atan2(dy,dx)/(Math.PI*2)+1)%1);pendingAccent=java.awt.Color.HSBtoRGB(hue,(float)Math.min(1.0D,d/70.0D),1.0F)&0xFFFFFF;}}
+ private void chooseColor(double mx,double my){int px=(width-254)/2,py=(height-300)/2,cx=px+91,cy=py+112;double dx=mx-cx,dy=my-cy,d=Math.sqrt(dx*dx+dy*dy);if(d<=71.5D){float hue=(float)((Math.atan2(dy,dx)/(Math.PI*2)+1)%1);pendingAccent=java.awt.Color.HSBtoRGB(hue,(float)Math.min(1.0D,d/70.0D),1.0F)&0xFFFFFF;if(pickerOutline){PlutanaSettings.customOutlineColor=pendingAccent;}else if(pickerWaypoint&&PlutanaSettings.selected()!=null){PlutanaSettings.selected().color=pendingAccent;}else if(!pickerRainbow()){PlutanaSettings.customAccentColor=pendingAccent;}}}
  private void selectColor(){if(pickerWaypoint&&PlutanaSettings.selected()!=null)PlutanaSettings.selected().color=pendingAccent;else if(pickerOutline)PlutanaSettings.customOutlineColor=pendingAccent;else if(!pickerRainbow())PlutanaSettings.customAccentColor=pendingAccent;PlutanaSettings.save();pickerOpen=false;build();}
  @Override public boolean mouseClicked(double mx,double my,int b){if(b==0){if(pickerOpen){int px=(width-254)/2,py=(height-300)/2;if(mx>=px+226&&mx<=px+253&&my>=py+3&&my<=py+29){pickerOpen=false;sliderMode=-1;return true;}if(mx>=px+188&&mx<=px+240&&my>=py+188&&my<=py+210){togglePickerRainbow();if(!pickerOutline&&!pickerWaypoint&&!pickerHeart&&PlutanaSettings.rainbowAccent)PlutanaSettings.customAccentColor=0;PlutanaSettings.save();return true;}if(mx>=px+65&&mx<=px+241&&my>=py+225&&my<=py+251){sliderMode=1;PlutanaSettings.rainbowSpeed=Math.max(1,Math.min(100,(int)((mx-(px+68))*100.0D/170.0D)));PlutanaSettings.save();return true;}if(mx>=px+174&&mx<=px+241&&my>=py+255&&my<=py+286){selectColor();return true;}if(mx>=px+20&&mx<=px+162&&my>=py+40&&my<=py+184){dragWheel=true;chooseColor(mx,my);return true;}return true;}
   if(mx>=x&&mx<=x+w&&my>=y+3&&my<=y+47){draggingWindow=true;dragX=(int)mx-x;dragY=(int)my-y;return true;}

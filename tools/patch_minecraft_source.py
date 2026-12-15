@@ -279,7 +279,7 @@ import net.minecraft.util.text.StringTextComponent;
 import net.minecraft.util.ResourceLocation;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.DynamicTexture;
-import net.minecraft.client.renderer.texture.NativeImage;
+import net.minecraft.client.renderer.texture.NativeImage;\nimport net.minecraft.item.ItemStack;\nimport net.minecraft.item.Items;
 import java.io.InputStream;
 import java.util.*;
 public final class PlutanaScreen extends Screen {
@@ -350,7 +350,7 @@ public final class PlutanaScreen extends Screen {
   panel(m,x,y,x+w,y+h,0xE80A0D13);AbstractGui.fill(m,x,y,x+w,y+2,ac);
   AbstractGui.fill(m,x+1,y+3,x+w-1,y+48,0xF510141C);
   // Brand header and account area
-  try{ensurePlutanaIcon();RenderSystem.enableTexture();RenderSystem.enableBlend();RenderSystem.color4f(1.0F,1.0F,1.0F,1.0F);minecraft.getTextureManager().bindTexture(PLUTANA_ICON);AbstractGui.blit(m,x+12,y+6,0,0,36,36,48,48,48,48);RenderSystem.color4f(1.0F,1.0F,1.0F,1.0F);RenderSystem.disableBlend();}catch(Throwable iconFailure){AbstractGui.fill(m,x+12,y+6,x+48,y+42,0xFF171E28);}
+  AbstractGui.fill(m,x+12,y+6,x+48,y+42,0xFF171E28);AbstractGui.fill(m,x+12,y+6,x+48,y+8,accent());try{minecraft.getItemRenderer().renderItemAndEffectIntoGUI(new ItemStack(Items.DRAGON_EGG),x+22,y+16);}catch(Throwable iconFailure){AbstractGui.fill(m,x+22,y+16,x+38,y+32,0xFF9B59E8);}
   label(m,"PLUTANA CLIENT",x+58,y+10,WHITE);label(m,"MINECRAFT 1.16.5",x+59,y+27,MUTED);
   renderProfile(m,mx,my);
   AbstractGui.fill(m,x+1,y+49,x+w-1,y+84,0xD80B1018);

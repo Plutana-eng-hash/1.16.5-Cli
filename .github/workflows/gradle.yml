@@ -17,7 +17,7 @@ concurrency:
 jobs:
   build-client:
     name: Decompile, customize, and rebuild the actual 1.16.5 client
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04
     timeout-minutes: 90
     steps:
       - name: Check out Plutana patch sources

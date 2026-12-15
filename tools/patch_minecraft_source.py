@@ -273,7 +273,7 @@ public final class PlutanaScreen extends Screen {
  private String hoverName="",hoverDescription=""; private int hoverX,hoverY;
  private static class Row {String n,d;int y;boolean toggle,on;Runnable run;Row(String n,String d,boolean t,boolean o,Runnable r){this.n=n;this.d=d;toggle=t;on=o;run=r;}}
  public PlutanaScreen(Screen p){super(new StringTextComponent("Plutana"));parent=p;PlutanaSettings.load();}
- @Override protected void init(){w=Math.min(900,width-24);h=Math.min(470,height-24);x=(width-w)/2;y=(height-h)/2;top=y+105;bottom=y+h-42;build();}
+ @Override protected void init(){w=Math.min(760,width-24);h=Math.min(390,height-24);x=(width-w)/2;y=(height-h)/2;top=y+105;bottom=y+h-42;build();}
  private void t(String n,String d,boolean v,Runnable r){rows.add(new Row(n,d,true,v,r));}
  private void a(String n,String d,Runnable r){rows.add(new Row(n,d,false,false,r));}
  private void build(){
@@ -404,9 +404,9 @@ public final class PlutanaScreen extends Screen {
  @Override public boolean mouseDragged(double mx,double my,int b,double dx,double dy){if(sliderMode>=0&&b==0){return true;}if(pickerOpen&&b==0){chooseColor(mx,my);return true;}if(draggingWindow&&b==0){x=Math.max(4,Math.min(width-w-4,(int)mx-dragX));y=Math.max(4,Math.min(height-h-4,(int)my-dragY));top=y+129;bottom=y+h-46;return true;}if(dragging&&b==0){int track=bottom-top,thumb=max==0?track:Math.max(18,track*track/(track+max)),travel=Math.max(1,track-thumb),pos=Math.max(0,Math.min(travel,(int)my-scrollOffset-top));scroll=max*pos/travel;return true;}return super.mouseDragged(mx,my,b,dx,dy);}
  @Override public boolean mouseReleased(double mx,double my,int b){if(b==0){dragging=false;draggingWindow=false;sliderMode=-1;}return super.mouseReleased(mx,my,b);}
  @Override public boolean mouseScrolled(double mx,double my,double d){if(mx>=x+12&&mx<=x+w*0.4&&my>=top&&my<=bottom){scroll=Math.max(0,Math.min(max,scroll-(int)Math.signum(d)*32));return true;}return super.mouseScrolled(mx,my,d);}
- @Override public boolean keyPressed(int k,int s,int m){if(k==256){if(pickerOpen){pickerOpen=false;return true;}minecraft.displayGuiScreen(parent);return true;}return super.keyPressed(k,s,m);}
+ @Override public boolean keyPressed(int k,int s,int m){if(k==256){if(pickerOpen){pickerOpen=false;return true;}minecraft.displayGuiScreen(null);return true;}return super.keyPressed(k,s,m);}
  private void renderProfile(MatrixStack m){if(minecraft==null||minecraft.player==null)return;String username=minecraft.player.getName().getString();if(username==null||username.trim().isEmpty())username="Player";int px=x+w-150,py=y+5;AbstractGui.fill(m,px,py,px+136,py+38,0xFF1B222D);AbstractGui.fill(m,px,py,px+2,py+38,accent());int ax=px+6,ay=py+5;try{minecraft.getTextureManager().bindTexture(minecraft.player.getLocationSkin());AbstractGui.blit(m,ax,ay,28,28,8.0F,8.0F,8,8,64,64);AbstractGui.blit(m,ax,ay,28,28,40.0F,8.0F,8,8,64,64);}catch(Throwable ignored){AbstractGui.fill(m,ax,ay,ax+28,ay+28,0xFF6E4A91);}label(m,username.length()>12?username.substring(0,11)+"…":username,px+40,py+11,WHITE);label(m,"● ONLINE",px+40,py+24,0xFF75D69A);}
- @Override public boolean isPauseScreen(){return false;}
+ @Override public boolean isPauseScreen(){return true;}
 }
 
 ''', encoding="utf-8")
@@ -543,7 +543,7 @@ key_name, action_name = key_match.group(1), key_match.group(2)
 _, key_open, key_close = method_span(k, key_pattern, "KeyboardListener.onKeyEvent")
 key_body = k[key_open + 1:key_close]
 if "GLFW_KEY_KP_0" not in key_body:
-    key_body = "\n        if (" + action_name + " == GLFW.GLFW_PRESS && " + key_name + " == GLFW.GLFW_KEY_KP_0 && Minecraft.getInstance().currentScreen == null) {\n            Minecraft.getInstance().displayGuiScreen(new PlutanaScreen(null));\n        }\n" + key_body
+    key_body = "\n        if (" + action_name + " == GLFW.GLFW_PRESS && " + key_name + " == GLFW.GLFW_KEY_KP_0) {\n            if (Minecraft.getInstance().currentScreen instanceof PlutanaScreen) {\n                Minecraft.getInstance().displayGuiScreen(null);\n            } else if (Minecraft.getInstance().currentScreen == null) {\n                Minecraft.getInstance().displayGuiScreen(new PlutanaScreen(null));\n            }\n        }\n" + key_body
     k = k[:key_open + 1] + key_body + k[key_close:]
 keyboard.write_text(k, encoding="utf-8")
 print("Patched standalone client: compact draggable menu, expanded visual settings, forest loading background, Numpad 0 shortcut.")

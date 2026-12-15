@@ -8,6 +8,9 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>Plutana-Launcher</AssemblyName>
     <RootNamespace>PlutanaLauncher</RootNamespace>
+    <DebugType>none</DebugType>
+    <DebugSymbols>false</DebugSymbols>
+    <PublishReadyToRun>false</PublishReadyToRun>
   </PropertyGroup>
   <ItemGroup Condition="'$(EmbeddedCorePath)' != ''">
     <EmbeddedResource Include="$(EmbeddedCorePath)" LogicalName="Plutana.LauncherCore.exe" />

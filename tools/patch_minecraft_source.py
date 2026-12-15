@@ -352,7 +352,7 @@ public final class PlutanaScreen extends Screen {
   // Brand header and account area
   try{ensurePlutanaIcon();RenderSystem.enableTexture();RenderSystem.enableBlend();RenderSystem.color4f(1.0F,1.0F,1.0F,1.0F);minecraft.getTextureManager().bindTexture(PLUTANA_ICON);AbstractGui.blit(m,x+12,y+6,0,0,36,36,48,48,48,48);RenderSystem.color4f(1.0F,1.0F,1.0F,1.0F);RenderSystem.disableBlend();}catch(Throwable iconFailure){AbstractGui.fill(m,x+12,y+6,x+48,y+42,0xFF171E28);}
   label(m,"PLUTANA CLIENT",x+58,y+10,WHITE);label(m,"MINECRAFT 1.16.5",x+59,y+27,MUTED);
-  renderProfile(m);
+  renderProfile(m,mx,my);
   AbstractGui.fill(m,x+1,y+49,x+w-1,y+84,0xD80B1018);
   String[] names={"HUD","WAYPOINTS","BLOCKS","ENTITY","PERFORMANCE"};
   int navW=(w-32)/5;
@@ -403,7 +403,7 @@ public final class PlutanaScreen extends Screen {
  @Override public boolean mouseClicked(double mx,double my,int b){if(b==0){if(pickerOpen){int px=(width-254)/2,py=(height-300)/2;if(mx>=px+226&&mx<=px+253&&my>=py+3&&my<=py+29){pickerOpen=false;sliderMode=-1;return true;}if(mx>=px+12&&mx<=px+242&&my>=py+151&&my<=py+182){togglePickerRainbow();if(!pickerOutline&&!pickerWaypoint&&!pickerHeart&&PlutanaSettings.rainbowAccent)PlutanaSettings.customAccentColor=0;PlutanaSettings.save();return true;}if(mx>=px+65&&mx<=px+241&&my>=py+190&&my<=py+213){sliderMode=1;PlutanaSettings.rainbowSpeed=Math.max(1,Math.min(100,(int)((mx-(px+68))*100.0D/170.0D)));PlutanaSettings.save();return true;}if(mx>=px+174&&mx<=px+241&&my>=py+255&&my<=py+286){selectColor();return true;}chooseColor(mx,my);return true;}
   if(mx>=x&&mx<=x+w&&my>=y+3&&my<=y+47){draggingWindow=true;dragX=(int)mx-x;dragY=(int)my-y;return true;}
   int navW=(w-32)/5;for(int i=0;i<5;i++){int nx=x+16+i*navW;if(mx>=nx&&mx<=nx+navW-4&&my>=y+53&&my<=y+81){tab=i;scroll=0;build();return true;}}
-  int left=x+16,leftW=(w-42)*56/100,mid=left+leftW+10,midW=x+w-16-mid,ct=y+91,cb=y+h-38;
+  int left=x+16,leftW=w-32,mid=left,midW=leftW,ct=y+91,cb=y+h-38;
   
   if(mx>=left&&mx<=left+leftW&&my>=top&&my<=bottom)for(Row r:rows)if(my>=r.y&&my<=r.y+28&&mx<=left+leftW-9){r.run.run();save();return true;}
   
@@ -414,7 +414,7 @@ public final class PlutanaScreen extends Screen {
  @Override public boolean mouseReleased(double mx,double my,int b){if(b==0){dragging=false;draggingWindow=false;sliderMode=-1;}return super.mouseReleased(mx,my,b);}
  @Override public boolean mouseScrolled(double mx,double my,double d){if(mx>=x+12&&mx<=x+w-12&&my>=top&&my<=bottom){scroll=Math.max(0,Math.min(max,scroll-(int)Math.signum(d)*32));return true;}return super.mouseScrolled(mx,my,d);}
  @Override public boolean keyPressed(int k,int s,int m){if(k==256){if(pickerOpen){pickerOpen=false;return true;}minecraft.displayGuiScreen(null);return true;}return super.keyPressed(k,s,m);}
- private void renderProfile(MatrixStack m){if(minecraft==null||minecraft.player==null)return;String username=minecraft.player.getName().getString();if(username==null||username.trim().isEmpty())username="Player";int px=x+w-170,py=y+3;AbstractGui.fill(m,px,py,px+158,py+43,0xFF1B222D);AbstractGui.fill(m,px,py,px+2,py+43,accent());try{float spin=(float)Math.tan(Math.sin(System.currentTimeMillis()/850.0D)*1.30D)*40.0F;InventoryScreen.drawEntityOnScreen(px+27,py+41,19,spin,0.0F,minecraft.player);}catch(Throwable ignored){}label(m,username.length()>13?username.substring(0,12)+"…":username,px+54,py+18,WHITE);}
+ private void renderProfile(MatrixStack m,int mouseX,int mouseY){if(minecraft==null||minecraft.player==null)return;String username=minecraft.player.getName().getString();if(username==null||username.trim().isEmpty())username="Player";int px=x+w-170,py=y+3;AbstractGui.fill(m,px,py,px+158,py+43,0xFF1B222D);AbstractGui.fill(m,px,py,px+2,py+43,accent());try{float lookX=(float)(mouseX-(px+27));float lookY=(float)(mouseY-(py+21));InventoryScreen.drawEntityOnScreen(px+27,py+41,19,lookX,lookY,minecraft.player);}catch(Throwable ignored){}label(m,username.length()>13?username.substring(0,12)+"…":username,px+54,py+18,WHITE);}
  @Override public boolean isPauseScreen(){return true;}
 }
 

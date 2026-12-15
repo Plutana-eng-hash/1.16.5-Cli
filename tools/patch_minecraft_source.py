@@ -361,7 +361,7 @@ public final class PlutanaHooks {
  private static final Map<Entity,Boolean> ESP_ORIGINAL=new WeakHashMap<Entity,Boolean>();
  private static final Deque<Long> LEFT_CLICKS=new ArrayDeque<Long>(),RIGHT_CLICKS=new ArrayDeque<Long>();
  private static boolean leftDown=false,rightDown=false;
- private static long sessionStart=System.currentTimeMillis(),lastCacheTick=-1L,lastEspTick=-1L;
+ private static long sessionStart=System.currentTimeMillis(),lastCacheTick=-1L,lastEspTick=-1L,fpsWindowStart=System.currentTimeMillis();\n private static int fpsFrames=0,fpsValue=0;
  private static String cachedTarget="";
  private static final int WHITE=0xFFF1F3F7;
  private static void updateEsp(Minecraft mc){
@@ -390,10 +390,10 @@ public final class PlutanaHooks {
  public static void render(MatrixStack s){
   PlutanaSettings.load();Minecraft mc=Minecraft.getInstance();if(mc==null||mc.player==null||mc.world==null)return;
   long tick=mc.player.ticksExisted;int scanInterval=PlutanaSettings.lowUpdateRate?5:1;if(lastEspTick<0||tick-lastEspTick>=scanInterval){updateEsp(mc);lastEspTick=tick;}if(mc.gameSettings.hideGUI)return;
-  if(lastCacheTick<0||tick-lastCacheTick>=scanInterval){updateTarget(mc);lastCacheTick=tick;}pollClicks(mc);
+  if(lastCacheTick<0||tick-lastCacheTick>=scanInterval){updateTarget(mc);lastCacheTick=tick;}pollClicks(mc);\n  fpsFrames++;long fpsNow=System.currentTimeMillis();if(fpsNow-fpsWindowStart>=1000L){fpsValue=fpsFrames;fpsFrames=0;fpsWindowStart=fpsNow;}
   int sw=mc.getMainWindow().getScaledWidth(),sh=mc.getMainWindow().getScaledHeight();
   if(PlutanaSettings.watermark){String brand="PLUTANA / 1.16.5";AbstractGui.fill(s,3,4,mc.fontRenderer.getStringWidth(brand)+18,24,0xB80A1019);AbstractGui.fill(s,3,4,mc.fontRenderer.getStringWidth(brand)+18,6,PlutanaSettings.accent());mc.fontRenderer.drawStringWithShadow(s,brand,8,10,WHITE);}
-  int y=30;java.util.List<String> status=new java.util.ArrayList<String>();if(PlutanaSettings.showFps)status.add("FPS  "+Minecraft.getDebugFPS());if(PlutanaSettings.showMemory){Runtime rt=Runtime.getRuntime();status.add("MEM  "+((rt.totalMemory()-rt.freeMemory())/1048576L)+" / "+(rt.maxMemory()/1048576L)+" MB");}if(PlutanaSettings.showCoordinates){BlockPos p=mc.player.getPosition();status.add("XYZ  "+p.getX()+" "+p.getY()+" "+p.getZ());}
+  int y=30;java.util.List<String> status=new java.util.ArrayList<String>();if(PlutanaSettings.showFps)status.add("FPS  "+fpsValue);if(PlutanaSettings.showMemory){Runtime rt=Runtime.getRuntime();status.add("MEM  "+((rt.totalMemory()-rt.freeMemory())/1048576L)+" / "+(rt.maxMemory()/1048576L)+" MB");}if(PlutanaSettings.showCoordinates){BlockPos p=mc.player.getPosition();status.add("XYZ  "+p.getX()+" "+p.getY()+" "+p.getZ());}
   if(!status.isEmpty()){if(PlutanaSettings.hudBackground)panel(s,mc,8,y,"STATUS",status.toArray(new String[0]));else for(String line:status){mc.fontRenderer.drawStringWithShadow(s,line,8,y,WHITE);y+=12;}}
   if(PlutanaSettings.keystrokes)drawKeys(s,mc,8,sh-108);
   if(PlutanaSettings.cpsCounter){String cps="LMB "+LEFT_CLICKS.size()+" CPS   RMB "+RIGHT_CLICKS.size()+" CPS";panel(s,mc,sw-mc.fontRenderer.getStringWidth(cps)-34,8,"INPUT",new String[]{cps});}
@@ -402,7 +402,7 @@ public final class PlutanaHooks {
   if(PlutanaSettings.targetInfo&&!cachedTarget.isEmpty())panel(s,mc,(sw-190)/2,sh-78,"TARGET",new String[]{cachedTarget});
   if(PlutanaSettings.waypointHud&&PlutanaSettings.waypointSet){double dx=PlutanaSettings.waypointX-mc.player.getPosX(),dy=PlutanaSettings.waypointY-mc.player.getPosY(),dz=PlutanaSettings.waypointZ-mc.player.getPosZ();double dist=Math.sqrt(dx*dx+dy*dy+dz*dz);panel(s,mc,sw-150,38,"WAYPOINT",new String[]{String.format(java.util.Locale.ROOT,"%.1fm",dist),"XYZ "+PlutanaSettings.waypointX+" "+PlutanaSettings.waypointY+" "+PlutanaSettings.waypointZ});}
   if(PlutanaSettings.compassHud){float yaw=mc.player.rotationYaw%360.0F;if(yaw<0)yaw+=360.0F;String[] dirs={"S","SW","W","NW","N","NE","E","SE"};int index=Math.round(yaw/45.0F)%8;panel(s,mc,(sw-78)/2,8,"COMPASS",new String[]{dirs[index]+"  "+Math.round(yaw)+"°"});}
-  if(PlutanaSettings.targetBlockInfo&&mc.objectMouseOver instanceof net.minecraft.util.math.BlockRayTraceResult){BlockPos bp=((net.minecraft.util.math.BlockRayTraceResult)mc.objectMouseOver).getPos();String block=mc.world.getBlockState(bp).getBlock().getName().getString();panel(s,mc,(sw-190)/2,sh-48,"BLOCK",new String[]{block+"  "+bp.getX()+" "+bp.getY()+" "+bp.getZ()});}
+  if(PlutanaSettings.targetBlockInfo&&mc.objectMouseOver instanceof net.minecraft.util.math.BlockRayTraceResult){BlockPos bp=((net.minecraft.util.math.BlockRayTraceResult)mc.objectMouseOver).getPos();String block=mc.world.getBlockState(bp).getBlock().getTranslationKey();panel(s,mc,(sw-190)/2,sh-48,"BLOCK",new String[]{block+"  "+bp.getX()+" "+bp.getY()+" "+bp.getZ()});}
   if(PlutanaSettings.crosshairDot){int cx=sw/2,cy=sh/2;AbstractGui.fill(s,cx-1,cy-1,cx+2,cy+2,0xFFFFFFFF);}
  }
 }

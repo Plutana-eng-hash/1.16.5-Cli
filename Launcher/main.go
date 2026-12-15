@@ -1,0 +1,115 @@
+package main
+
+import (
+	"archive/zip"
+	"bufio"
+	"crypto/sha1"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"time"
+)
+
+type Rule struct { Action string `json:"action"`; OS struct { Name string `json:"name"` } `json:"os"` }
+type Artifact struct { Path string `json:"path"`; URL string `json:"url"`; SHA1 string `json:"sha1"` }
+type LibraryDownloads struct { Artifact Artifact `json:"artifact"`; Classifiers map[string]Artifact `json:"classifiers"` }
+type Library struct { Name string `json:"name"`; URL string `json:"url"`; Rules []Rule `json:"rules"`; Natives map[string]string `json:"natives"`; Downloads LibraryDownloads `json:"downloads"`; Extract struct { Exclude []string `json:"exclude"` } `json:"extract"` }
+type AssetIndex struct { ID string `json:"id"`; URL string `json:"url"`; Objects map[string]struct{ Hash string `json:"hash"`; Size int64 `json:"size"` } `json:"objects"` }
+type Version struct { ID string `json:"id"`; MainClass string `json:"mainClass"`; Assets string `json:"assets"`; AssetIndex AssetIndex `json:"assetIndex"`; Libraries []Library `json:"libraries"`; Arguments struct { Game []json.RawMessage `json:"game"`; JVM []json.RawMessage `json:"jvm"` } `json:"arguments"`; MinecraftArguments string `json:"minecraftArguments"`; Type string `json:"type"` }
+
+var client = &http.Client{Timeout: 0}
+func get(url string) (*http.Response,error) { req,_:=http.NewRequest("GET",url,nil); req.Header.Set("User-Agent","PlutanaLauncher/1.0"); return client.Do(req) }
+func download(url,path,hash string) error {
+	if url=="" { return errors.New("download URL missing") }
+	if st,e:=os.Stat(path); e==nil && st.Size()>0 { if hash=="" { return nil }; if validHash(path,hash) { return nil } }
+	if err:=os.MkdirAll(filepath.Dir(path),0755); err!=nil{return err}
+	fmt.Printf("  Downloading %s\n",filepath.Base(path))
+	resp,e:=get(url); if e!=nil{return e}; defer resp.Body.Close()
+	if resp.StatusCode!=200{return fmt.Errorf("HTTP %s for %s",resp.Status,url)}
+	tmp:=path+".part"; f,e:=os.Create(tmp); if e!=nil{return e}
+	_,e=io.Copy(f,resp.Body); ce:=f.Close(); if e!=nil{os.Remove(tmp);return e}; if ce!=nil{return ce}
+	if hash!=""&&!validHash(tmp,hash){os.Remove(tmp);return errors.New("SHA-1 verification failed: "+filepath.Base(path))}
+	return os.Rename(tmp,path)
+}
+func validHash(path,want string)bool{ f,e:=os.Open(path);if e!=nil{return false};defer f.Close();h:=sha1.New();io.Copy(h,f);return strings.EqualFold(hex.EncodeToString(h.Sum(nil)),want) }
+func allowed(rules []Rule)bool{if len(rules)==0{return true};ok:=false;for _,r:=range rules{match:=r.OS.Name==""||r.OS.Name=="windows";if match&&r.Action=="allow"{ok=true};if match&&r.Action=="disallow"{ok=false}};return ok}
+func rootDir()string{p,e:=os.Executable();if e!=nil{return "."};return filepath.Dir(p)}
+func readVersion(dir string)(Version,string,error){var v Version; files,_:=filepath.Glob(filepath.Join(dir,"*.json"));if len(files)==0{return v,"",errors.New("No version JSON found beside launcher.")};if len(files)>1{return v,"",errors.New("More than one JSON found. Keep only the JSON matching your client JAR.")};b,e:=os.ReadFile(files[0]);if e!=nil{return v,"",e};e=json.Unmarshal(b,&v);if e!=nil{return v,"",e};if v.ID==""||v.MainClass==""{return v,"",errors.New("Version JSON is missing id or mainClass.")};jar:=filepath.Join(dir,v.ID+".jar");if _,e=os.Stat(jar);e!=nil{return v,"",fmt.Errorf("Matching client JAR not found: %s",filepath.Base(jar))};return v,jar,nil}
+func artifactPath(a Artifact,libRoot string)string{p:=a.Path;if p==""{return ""};return filepath.Join(libRoot,filepath.FromSlash(p))}
+func mavenURL(name,base string)string{parts:=strings.Split(name,":");if len(parts)<3{return ""};g:=strings.ReplaceAll(parts[0],".","/");artifact:=parts[1];ver:=parts[2];classifier:="";if len(parts)>3{classifier="-"+parts[3]};ext:="jar";if i:=strings.Index(ver,"@");i>=0{ext=ver[i+1:];ver=ver[:i]};return strings.TrimRight(base,"/")+"/"+g+"/"+artifact+"/"+ver+"/"+artifact+"-"+ver+classifier+"."+ext}
+func extractNatives(src,dst string)error{z,e:=zip.OpenReader(src);if e!=nil{return e};defer z.Close();for _,f:=range z.File{n:=filepath.ToSlash(f.Name);if strings.HasPrefix(n,"META-INF/")||strings.HasSuffix(n,"/") {continue};if strings.Contains(n,".."){continue};out:=filepath.Join(dst,filepath.FromSlash(n));os.MkdirAll(filepath.Dir(out),0755);in,e:=f.Open();if e!=nil{return e};o,e:=os.Create(out);if e!=nil{in.Close();return e};_,e=io.Copy(o,in);o.Close();in.Close();if e!=nil{return e}};return nil}
+func ensureAssets(v Version,mc string)error{
+	idx:=v.AssetIndex
+	if idx.URL=="" { idx.ID=v.Assets;idx.URL="https://launchermeta.mojang.com/v1/packages/"+idx.ID+"/legacy.json" }
+	if idx.ID==""{idx.ID=v.Assets};if idx.ID==""{return errors.New("Asset index is missing from version JSON")}
+	indexPath:=filepath.Join(mc,"assets","indexes",idx.ID+".json")
+	if _,e:=os.Stat(indexPath);e!=nil{if e=download(idx.URL,indexPath,"");e!=nil{return e}}
+	data,e:=os.ReadFile(indexPath);if e!=nil{return e};var parsed AssetIndex;if e=json.Unmarshal(data,&parsed);e!=nil{return e}
+	for _,o:=range parsed.Objects{if len(o.Hash)<2{continue};p:=filepath.Join(mc,"assets","objects",o.Hash[:2],o.Hash);u:="https://resources.download.minecraft.net/"+o.Hash[:2]+"/"+o.Hash;if e=download(u,p,o.Hash);e!=nil{return e}}
+	return nil
+}
+func setupLibraries(v Version,mc,jar string)(string,string,error){
+	libRoot:=filepath.Join(mc,"libraries");nativeDir:=filepath.Join(mc,"natives");os.MkdirAll(nativeDir,0755);cp:=[]string{jar}
+	for _,l:=range v.Libraries{if !allowed(l.Rules){continue};a:=l.Downloads.Artifact
+		if a.Path==""{a.Path=filepath.ToSlash(filepath.Join(strings.ReplaceAll(strings.Split(l.Name,":")[0],".","/"),strings.Split(l.Name,":")[1],strings.Split(l.Name,":")[2],strings.Split(l.Name,":")[1]+"-"+strings.Split(l.Name,":")[2]+".jar"));a.URL=mavenURL(l.Name,l.URL);if a.URL==""{a.URL=mavenURL(l.Name,"https://libraries.minecraft.net")};if a.URL==""{a.URL=mavenURL(l.Name,"https://repo.maven.apache.org/maven2")}}
+		if a.Path!=""{p:=artifactPath(a,libRoot);if e:=download(a.URL,p,a.SHA1);e!=nil{return "","",e};cp=append(cp,p)}
+		if l.Natives!=nil{classifier:=strings.ReplaceAll(l.Natives["windows"],"${arch}", "64");na,ok:=l.Downloads.Classifiers[classifier];if ok{p:=artifactPath(na,libRoot);if e:=download(na.URL,p,na.SHA1);e!=nil{return "","",e};if e:=extractNatives(p,nativeDir);e!=nil{return "","",e}}}
+	}
+	return strings.Join(cp,string(os.PathListSeparator)),nativeDir,nil
+}
+func rawArgs(raw []json.RawMessage)[]string{out:=[]string{};for _,r:=range raw{var s string;if json.Unmarshal(r,&s)==nil{out=append(out,s);continue};var obj struct{Rules []Rule `json:"rules"`;Value json.RawMessage `json:"value"`};if json.Unmarshal(r,&obj)==nil&&allowed(obj.Rules){var one string;if json.Unmarshal(obj.Value,&one)==nil{out=append(out,one)}else{var many []string;if json.Unmarshal(obj.Value,&many)==nil{out=append(out,many...)}}}};return out}
+func launch(v Version,jar,dir string)error{
+	mc:=filepath.Join(dir,".minecraft");os.MkdirAll(mc,0755);fmt.Println("\nPreparing Minecraft libraries and assets...")
+	if e:=ensureAssets(v,mc);e!=nil{return e}
+	cp,natives,e:=setupLibraries(v,mc,jar);if e!=nil{return e}
+	java:=filepath.Join(dir,"runtime","bin","javaw.exe");if _,e=os.Stat(java);e!=nil{java=filepath.Join(dir,"runtime","bin","java.exe")}
+	if _,e=os.Stat(java);e!=nil{java="javaw.exe"}
+	user:=os.Getenv("USERNAME");if user==""{user="Player"}
+	assetID:=v.Assets;if assetID==""{assetID=v.AssetIndex.ID}
+	repl:=strings.NewReplacer("${auth_player_name}",user,"${version_name}",v.ID,"${game_directory}",mc,"${assets_root}",filepath.Join(mc,"assets"),"${assets_index_name}",assetID,"${auth_uuid}","00000000-0000-0000-0000-000000000000","${auth_access_token}","0","${user_type}","legacy","${version_type}",v.Type,"${user_properties}","{}","${clientid}","","${auth_xuid}","")
+	jvm:=[]string{"-Xms512M","-Xmx3G","-Djava.library.path="+natives,"-cp",cp}
+	if len(v.Arguments.JVM)>0{jvm=append([]string{},rawArgs(v.Arguments.JVM)...);for i:=range jvm{jvm[i]=repl.Replace(jvm[i])};jvm=append(jvm,"-Djava.library.path="+natives,"-cp",cp)}
+	game:=[]string{}
+	if len(v.Arguments.Game)>0{game=rawArgs(v.Arguments.Game)}else if v.MinecraftArguments!=""{game=strings.Fields(v.MinecraftArguments)}
+	for i:=range game{game[i]=repl.Replace(game[i])}
+	game=append(game,"--username",user,"--version",v.ID,"--gameDir",mc,"--assetsDir",filepath.Join(mc,"assets"),"--assetIndex",assetID,"--uuid","00000000-0000-0000-0000-000000000000","--accessToken","0","--userType","legacy")
+	args:=append(jvm,v.MainClass);args=append(args,game...)
+	fmt.Println("Launching "+v.ID+" with "+java+" ...")
+	cmd:=exec.Command(java,args...);cmd.Dir=mc;cmd.Stdout=os.Stdout;cmd.Stderr=os.Stderr;cmd.Stdin=os.Stdin
+	return cmd.Run()
+}
+func portableJava(dir string)error{
+	url:="https://api.adoptium.net/v3/binary/latest/8/ga/windows/x64/jre/hotspot/normal/eclipse"
+	dst:=filepath.Join(dir,"runtime");os.MkdirAll(dst,0755);zipPath:=filepath.Join(dir,"portable-java.zip")
+	fmt.Println("Downloading portable Eclipse Temurin Java 8 (Windows x64)...")
+	if e:=download(url,zipPath,"");e!=nil{return e}
+	z,e:=zip.OpenReader(zipPath);if e!=nil{return e};defer z.Close()
+	for _,f:=range z.File{n:=filepath.ToSlash(f.Name);if strings.Contains(n,".."){continue};parts:=strings.SplitN(n,"/",2);if len(parts)<2||parts[1]==""{continue};rel:=filepath.FromSlash(parts[1]);out:=filepath.Join(dst,rel);if f.FileInfo().IsDir(){os.MkdirAll(out,0755);continue};os.MkdirAll(filepath.Dir(out),0755);in,e:=f.Open();if e!=nil{return e};o,e:=os.Create(out);if e!=nil{in.Close();return e};_,e=io.Copy(o,in);o.Close();in.Close();if e!=nil{return e}}
+	os.Remove(zipPath);if _,e=os.Stat(filepath.Join(dst,"bin","javaw.exe"));e!=nil{return errors.New("Java archive extracted, but bin/javaw.exe was not found")};fmt.Println("Portable Java installed in ./runtime");return nil
+}
+func pause(){fmt.Println("\nPress Enter to continue...");bufio.NewReader(os.Stdin).ReadString('\n')}
+func main(){
+	if runtime.GOOS!="windows"{fmt.Println("Plutana Launcher is currently built for Windows.");pause();return}
+	dir:=rootDir();v,jar,verErr:=readVersion(dir);reader:=bufio.NewReader(os.Stdin)
+	for{fmt.Print("\n\033[H\033[2J");fmt.Println("╔══════════════════════════════════════════════╗");fmt.Println("║              PLUTANA  LAUNCHER               ║");fmt.Println("║                MINECRAFT 1.16.5              ║");fmt.Println("╚══════════════════════════════════════════════╝")
+		if verErr==nil{fmt.Printf("  Client   %s\n  JAR      %s\n  JSON     %s.json\n",v.ID,filepath.Base(jar),v.ID)}else{fmt.Println("  Client   NOT READY — "+verErr.Error())}
+		java:="System Java";if _,e:=os.Stat(filepath.Join(dir,"runtime","bin","javaw.exe"));e==nil{java="Portable Java 8"};fmt.Println("  Runtime  "+java)
+		fmt.Println("\n  [1] Launch client\n  [2] Install / update portable Java 8\n  [3] Open game data folder\n  [4] Check client files\n  [5] Exit");fmt.Print("\n  Select: ")
+		line,_:=reader.ReadString('\n');switch strings.TrimSpace(line){
+		case "1":if verErr!=nil{fmt.Println(verErr)}else if e:=launch(v,jar,dir);e!=nil{fmt.Println("Launch error:",e)};pause()
+		case "2":if e:=portableJava(dir);e!=nil{fmt.Println("Java install error:",e)};pause()
+		case "3":p:=filepath.Join(dir,".minecraft");os.MkdirAll(p,0755);exec.Command("explorer",p).Start()
+		case "4":v,jar,verErr=readVersion(dir);if verErr==nil{fmt.Println("Client JAR and matching JSON found.")}else{fmt.Println(verErr)};pause()
+		case "5":return
+		default:fmt.Println("Choose 1–5.");time.Sleep(900*time.Millisecond)
+		}
+	}
+}

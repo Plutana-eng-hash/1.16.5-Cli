@@ -47,31 +47,50 @@ public final class PlutanaLoadingScreen {
 
     public static float progress(Object screen) {
         if (screen == null) return 0.0F;
-        // ResourceLoadProgressGui updates this smoothed field every render.
-        // Read it first: the reload object can be a wrapper around the task.
-        for (Class<?> type = screen.getClass(); type != null; type = type.getSuperclass()) {
-            try {
-                java.lang.reflect.Field field = type.getDeclaredField("currentProgress");
-                field.setAccessible(true);
-                Object value = field.get(screen);
-                if (value instanceof Number) return Math.max(0.0F, Math.min(1.0F, ((Number) value).floatValue()));
-            } catch (Throwable ignored) {}
-        }
-        // Fallback to the underlying asynchronous reload task.
+
+        // Prefer the live asynchronous reload task. ResourceLoadProgressGui's
+        // currentProgress is only a smoothed display value and can remain at
+        // zero during early reload frames; IAsyncReloader is the real source.
         for (Class<?> type = screen.getClass(); type != null; type = type.getSuperclass()) {
             for (java.lang.reflect.Field field : type.getDeclaredFields()) {
                 try {
                     field.setAccessible(true);
                     Object value = field.get(screen);
                     if (value == null) continue;
+                    for (Class<?> valueType = value.getClass(); valueType != null; valueType = valueType.getSuperclass()) {
+                        for (java.lang.reflect.Method method : valueType.getDeclaredMethods()) {
+                            if ("getActualProgress".equals(method.getName()) && method.getParameterTypes().length == 0) {
+                                method.setAccessible(true);
+                                Object result = method.invoke(value);
+                                if (result instanceof Number) {
+                                    return Math.max(0.0F, Math.min(1.0F, ((Number) result).floatValue()));
+                                }
+                            }
+                        }
+                    }
                     for (java.lang.reflect.Method method : value.getClass().getMethods()) {
                         if ("getActualProgress".equals(method.getName()) && method.getParameterTypes().length == 0) {
                             Object result = method.invoke(value);
-                            if (result instanceof Number) return Math.max(0.0F, Math.min(1.0F, ((Number) result).floatValue()));
+                            if (result instanceof Number) {
+                                return Math.max(0.0F, Math.min(1.0F, ((Number) result).floatValue()));
+                            }
                         }
                     }
                 } catch (Throwable ignored) {}
             }
+        }
+
+        // Fallback to Minecraft's own smoothed progress field only when the
+        // asynchronous reload task does not expose its progress.
+        for (Class<?> type = screen.getClass(); type != null; type = type.getSuperclass()) {
+            try {
+                java.lang.reflect.Field field = type.getDeclaredField("currentProgress");
+                field.setAccessible(true);
+                Object value = field.get(screen);
+                if (value instanceof Number) {
+                    return Math.max(0.0F, Math.min(1.0F, ((Number) value).floatValue()));
+                }
+            } catch (Throwable ignored) {}
         }
         return 0.0F;
     }

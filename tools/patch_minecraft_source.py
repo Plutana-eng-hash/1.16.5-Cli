@@ -2,6 +2,7 @@
 """Apply Plutana's client customizations to generated Minecraft 1.16.5 sources."""
 from pathlib import Path
 import re
+import shutil
 import sys
 
 ROOT = Path(sys.argv[1] if len(sys.argv) > 1 else "mcp/src/main/java")
@@ -100,6 +101,10 @@ pause.write_text(s, encoding="utf-8")
 
 pkg = ROOT / "com" / "plutana" / "client"
 pkg.mkdir(parents=True, exist_ok=True)
+forest_source = Path(__file__).resolve().parents[1] / "assets" / "loading_forest.jpg"
+forest_target = ROOT.parent / "resources" / "assets" / "plutana_client" / "textures" / "gui" / "loading_forest.jpg"
+forest_target.parent.mkdir(parents=True, exist_ok=True)
+shutil.copyfile(forest_source, forest_target)
 (pkg / "PlutanaSettings.java").write_text(r'''package com.plutana.client;
 import java.io.*;
 import java.nio.file.*;
@@ -455,20 +460,15 @@ public final class PlutanaLoadingScreen {
         int top = (height - panelHeight) / 2;
         int percent = Math.max(0, Math.min(100, Math.round(progress * 100.0F)));
 
-        // Fully opaque, pixel-block dark forest backdrop.
-        AbstractGui.fill(matrices, 0, 0, width, height, 0xFF050907);
-        AbstractGui.fill(matrices, 0, height / 2, width, height, 0xFF0A1510);
-        for (int i = 0; i < 24; i++) {
-            int base = (i * 97) % Math.max(1, width);
-            int trunk = 9 + (i * 11) % 18;
-            int crown = 42 + (i * 19) % Math.max(44, height / 2);
-            int ground = height - 10 - (i * 13) % 35;
-            int leaf = (i % 3 == 0) ? 0xFF10271A : 0xFF0B1D14;
-            AbstractGui.fill(matrices, base, Math.max(0, ground - crown), base + trunk * 3, ground, leaf);
-            AbstractGui.fill(matrices, base + trunk, Math.max(0, ground - crown - 18), base + trunk * 2, Math.max(0, ground - crown + 12), 0xFF142C1C);
-            AbstractGui.fill(matrices, base + trunk, ground - 12, base + trunk * 2, ground, 0xFF241D15);
+        // Use the exact forest image supplied for this client, scaled to fill the screen.
+        try {
+            mc.getTextureManager().bindTexture(new net.minecraft.util.ResourceLocation("plutana_client", "textures/gui/loading_forest.jpg"));
+            AbstractGui.blit(matrices, 0, 0, width, height, 0.0F, 0.0F, 512, 288, 512, 288);
+        } catch (Throwable missingTexture) {
+            AbstractGui.fill(matrices, 0, 0, width, height, 0xFF050907);
         }
-        AbstractGui.fill(matrices, 0, height - 22, width, height, 0xFF08120E);
+        // Opaque dark treatment keeps the centered loading panel legible.
+        AbstractGui.fill(matrices, 0, 0, width, height, 0x5503080D);
         AbstractGui.fill(matrices, left, top, left + panelWidth, top + panelHeight, 0xFF101820);
         AbstractGui.fill(matrices, left, top, left + panelWidth, top + 3, PURPLE);
         AbstractGui.fill(matrices, left + 20, top + 22, left + 24, top + 50, PURPLE);
@@ -488,8 +488,9 @@ public final class PlutanaLoadingScreen {
         // frame's text and retry next frame while the opaque background stays up.
         if (mc.fontRenderer != null) {
             try {
-                mc.fontRenderer.drawStringWithShadow(matrices, "PLUTANA", left + 34, top + 22, 0xFFFFFFFF);
-                mc.fontRenderer.drawStringWithShadow(matrices, "MINECRAFT 1.16.5  /  CLIENT", left + 34, top + 38, 0xFFB7A0D2);
+                mc.fontRenderer.drawStringWithShadow(matrices, "MOJANG STUDIOS", left + 20, top + 13, 0xFFFFFFFF);
+                mc.fontRenderer.drawStringWithShadow(matrices, "PLUTANA", left + 34, top + 29, 0xFFFFFFFF);
+                mc.fontRenderer.drawStringWithShadow(matrices, "MINECRAFT 1.16.5  /  CLIENT", left + 34, top + 45, 0xFFB7A0D2);
                 mc.fontRenderer.drawStringWithShadow(matrices, "Loading Minecraft resources...", left + 20, top + 59, 0xFFE0E5ED);
                 String value = percent + "%";
                 mc.fontRenderer.drawStringWithShadow(matrices, value,

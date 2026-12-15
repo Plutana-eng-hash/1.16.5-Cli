@@ -127,6 +127,10 @@ public final class PlutanaSettings {
     public static int accentColorIndex = 1;
     public static int customAccentColor = 0;
     public static boolean entityEsp = false, espPlayers = true, espMobs = true;
+    public static boolean watermark = true, keystrokes = true, cpsCounter = true;
+    public static boolean sessionTimer = true, armorDisplay = true, targetInfo = true;
+    public static boolean waypointHud = true, waypointSet = false, lowUpdateRate = false;
+    public static int waypointX = 0, waypointY = 0, waypointZ = 0;
     private static boolean loaded = false;
     private static final int[][] OUTLINE = {{80,190,255},{180,110,255},{255,190,70},{100,230,150},{255,255,255},{255,100,130}};
     private static final int[][] ACCENT = {{80,190,255},{180,110,255},{100,220,160},{255,170,80},{245,105,145}};
@@ -151,6 +155,18 @@ public final class PlutanaSettings {
             entityEsp = Boolean.parseBoolean(p.getProperty("entity.esp", "false"));
             espPlayers = Boolean.parseBoolean(p.getProperty("entity.players", "true"));
             espMobs = Boolean.parseBoolean(p.getProperty("entity.mobs", "true"));
+            watermark = Boolean.parseBoolean(p.getProperty("hud.watermark", "true"));
+            keystrokes = Boolean.parseBoolean(p.getProperty("hud.keystrokes", "true"));
+            cpsCounter = Boolean.parseBoolean(p.getProperty("hud.cps", "true"));
+            sessionTimer = Boolean.parseBoolean(p.getProperty("hud.sessionTimer", "true"));
+            armorDisplay = Boolean.parseBoolean(p.getProperty("hud.armor", "true"));
+            targetInfo = Boolean.parseBoolean(p.getProperty("hud.targetInfo", "true"));
+            waypointHud = Boolean.parseBoolean(p.getProperty("world.waypointHud", "true"));
+            waypointSet = Boolean.parseBoolean(p.getProperty("world.waypointSet", "false"));
+            waypointX = Integer.parseInt(p.getProperty("world.waypointX", "0"));
+            waypointY = Integer.parseInt(p.getProperty("world.waypointY", "0"));
+            waypointZ = Integer.parseInt(p.getProperty("world.waypointZ", "0"));
+            lowUpdateRate = Boolean.parseBoolean(p.getProperty("performance.lowUpdateRate", "false"));
         } catch (Exception ignored) {}
     }
     public static void save() {
@@ -167,6 +183,18 @@ public final class PlutanaSettings {
         p.setProperty("entity.esp", Boolean.toString(entityEsp));
         p.setProperty("entity.players", Boolean.toString(espPlayers));
         p.setProperty("entity.mobs", Boolean.toString(espMobs));
+        p.setProperty("hud.watermark", Boolean.toString(watermark));
+        p.setProperty("hud.keystrokes", Boolean.toString(keystrokes));
+        p.setProperty("hud.cps", Boolean.toString(cpsCounter));
+        p.setProperty("hud.sessionTimer", Boolean.toString(sessionTimer));
+        p.setProperty("hud.armor", Boolean.toString(armorDisplay));
+        p.setProperty("hud.targetInfo", Boolean.toString(targetInfo));
+        p.setProperty("world.waypointHud", Boolean.toString(waypointHud));
+        p.setProperty("world.waypointSet", Boolean.toString(waypointSet));
+        p.setProperty("world.waypointX", Integer.toString(waypointX));
+        p.setProperty("world.waypointY", Integer.toString(waypointY));
+        p.setProperty("world.waypointZ", Integer.toString(waypointZ));
+        p.setProperty("performance.lowUpdateRate", Boolean.toString(lowUpdateRate));
         Path path = Paths.get("config", "plutana-client.properties");
         try { Files.createDirectories(path.getParent()); try (OutputStream out = Files.newOutputStream(path)) { p.store(out, "Plutana Client settings"); } }
         catch (IOException ignored) {}
@@ -215,38 +243,32 @@ public final class PlutanaScreen extends Screen {
  private void build(){
   rows.clear();
   if(tab==0){
-   t("FPS counter","Show the live frames-per-second counter",PlutanaSettings.showFps,()->PlutanaSettings.showFps=!PlutanaSettings.showFps);
-   t("Memory meter","Show JVM memory usage on the HUD",PlutanaSettings.showMemory,()->PlutanaSettings.showMemory=!PlutanaSettings.showMemory);
-   t("HUD background","Draw a dark backing behind HUD text",PlutanaSettings.hudBackground,()->PlutanaSettings.hudBackground=!PlutanaSettings.hudBackground);
-   t("Coordinates","Show your current XYZ position",PlutanaSettings.showCoordinates,()->PlutanaSettings.showCoordinates=!PlutanaSettings.showCoordinates);
-   t("Crosshair dot","Add a small center-screen dot",PlutanaSettings.crosshairDot,()->PlutanaSettings.crosshairDot=!PlutanaSettings.crosshairDot);
+   t("Plutana watermark","Show the custom client brand tag",PlutanaSettings.watermark,()->PlutanaSettings.watermark=!PlutanaSettings.watermark);
+   t("Keystrokes","Show live WASD and jump/sprint indicators",PlutanaSettings.keystrokes,()->PlutanaSettings.keystrokes=!PlutanaSettings.keystrokes);
+   t("Click rate","Show live left/right clicks per second",PlutanaSettings.cpsCounter,()->PlutanaSettings.cpsCounter=!PlutanaSettings.cpsCounter);
+   t("Session timer","Show time since this game session started",PlutanaSettings.sessionTimer,()->PlutanaSettings.sessionTimer=!PlutanaSettings.sessionTimer);
+   t("Armor display","Show equipped armor durability",PlutanaSettings.armorDisplay,()->PlutanaSettings.armorDisplay=!PlutanaSettings.armorDisplay);
+   t("Target information","Show target name, health and distance",PlutanaSettings.targetInfo,()->PlutanaSettings.targetInfo=!PlutanaSettings.targetInfo);
    a("Accent color: "+PlutanaSettings.accentName(),"Open the custom color wheel",()->{pendingAccent=PlutanaSettings.customAccentColor!=0?PlutanaSettings.customAccentColor:(PlutanaSettings.accent()&0xFFFFFF);pickerOpen=true;});
   } else if(tab==1){
-   
-   
-   
-   t("Subtitles","Show captions for nearby sounds",minecraft.gameSettings.showSubtitles,()->minecraft.gameSettings.showSubtitles=!minecraft.gameSettings.showSubtitles);
-   t("Entity shadows","Render shadows beneath entities",minecraft.gameSettings.entityShadows,()->minecraft.gameSettings.entityShadows=!minecraft.gameSettings.entityShadows);
-   a("Brightness","Cycle world brightness preset",()->{double g=minecraft.gameSettings.gamma;minecraft.gameSettings.gamma=g<1.0?1.0:g<4.0?4.0:g<8.0?8.0:g<16.0?16.0:0.0;});
-   a("Field of view","Cycle FOV preset",()->{double f=minecraft.gameSettings.fov;minecraft.gameSettings.fov=f<80?80:f<100?100:f<110?110:70;});
+   t("Waypoint HUD","Show distance to your saved waypoint",PlutanaSettings.waypointHud,()->PlutanaSettings.waypointHud=!PlutanaSettings.waypointHud);
+   a(PlutanaSettings.waypointSet?"Update waypoint here":"Set waypoint here","Save your current position as a Plutana waypoint",()->{if(minecraft.player!=null){net.minecraft.util.math.BlockPos p=minecraft.player.getPosition();PlutanaSettings.waypointX=p.getX();PlutanaSettings.waypointY=p.getY();PlutanaSettings.waypointZ=p.getZ();PlutanaSettings.waypointSet=true;}});
+   a("Clear waypoint","Remove the saved waypoint",()->PlutanaSettings.waypointSet=false);
   } else if(tab==2){
-   t("Block outline","Show the outline around the targeted block",PlutanaSettings.blockOutlineEnabled,()->PlutanaSettings.blockOutlineEnabled=!PlutanaSettings.blockOutlineEnabled);
-   a("Outline color: "+PlutanaSettings.outlineName(),"Cycle the targeted-block outline color",()->PlutanaSettings.outlineColorIndex++);
-   
+   t("Block outline","Show the custom targeted-block outline",PlutanaSettings.blockOutlineEnabled,()->PlutanaSettings.blockOutlineEnabled=!PlutanaSettings.blockOutlineEnabled);
+   a("Outline color: "+PlutanaSettings.outlineName(),"Cycle the Plutana block-outline color",()->PlutanaSettings.outlineColorIndex++);
   } else if(tab==3){
-   t("Entity outlines","Enable local entity glow outlines",PlutanaSettings.entityEsp,()->PlutanaSettings.entityEsp=!PlutanaSettings.entityEsp);
+   t("Entity outlines","Enable local Plutana entity outlines",PlutanaSettings.entityEsp,()->PlutanaSettings.entityEsp=!PlutanaSettings.entityEsp);
    t("Players","Include player entities in outlines",PlutanaSettings.espPlayers,()->PlutanaSettings.espPlayers=!PlutanaSettings.espPlayers);
    t("Mobs","Include living mobs in outlines",PlutanaSettings.espMobs,()->PlutanaSettings.espMobs=!PlutanaSettings.espMobs);
-   t("Entity shadows","Render shadows beneath entities",minecraft.gameSettings.entityShadows,()->minecraft.gameSettings.entityShadows=!minecraft.gameSettings.entityShadows);
+   t("Target card","Show target information while looking at an entity",PlutanaSettings.targetInfo,()->PlutanaSettings.targetInfo=!PlutanaSettings.targetInfo);
   } else if(tab==4){
-   a("Render distance","Cycle render distance for low-end PCs",()->minecraft.gameSettings.renderDistanceChunks=minecraft.gameSettings.renderDistanceChunks>=12?4:minecraft.gameSettings.renderDistanceChunks+2);
-   a("Particles","Cycle particle quality",()->minecraft.gameSettings.particles=minecraft.gameSettings.particles==net.minecraft.client.settings.ParticleStatus.ALL?net.minecraft.client.settings.ParticleStatus.DECREASED:minecraft.gameSettings.particles==net.minecraft.client.settings.ParticleStatus.DECREASED?net.minecraft.client.settings.ParticleStatus.MINIMAL:net.minecraft.client.settings.ParticleStatus.ALL);
-   a("Clouds","Toggle clouds to reduce rendering work",()->minecraft.gameSettings.clouds=!minecraft.gameSettings.clouds);
-   a("Entity shadows","Toggle entity shadows for better FPS",()->minecraft.gameSettings.entityShadows=!minecraft.gameSettings.entityShadows);
-   a("FPS limit","Cycle frame-rate cap",()->minecraft.gameSettings.maxFps=minecraft.gameSettings.maxFps>=240?60:minecraft.gameSettings.maxFps+60);
+   t("Low-update HUD","Refresh custom HUD data every 5 ticks",PlutanaSettings.lowUpdateRate,()->PlutanaSettings.lowUpdateRate=!PlutanaSettings.lowUpdateRate);
+   a("Lightweight HUD mode","Disable nonessential custom overlays",()->{PlutanaSettings.watermark=false;PlutanaSettings.keystrokes=false;PlutanaSettings.armorDisplay=false;PlutanaSettings.save();});
+   a("Restore custom HUD","Enable all custom Plutana overlays",()->{PlutanaSettings.watermark=true;PlutanaSettings.keystrokes=true;PlutanaSettings.cpsCounter=true;PlutanaSettings.sessionTimer=true;PlutanaSettings.armorDisplay=true;PlutanaSettings.targetInfo=true;PlutanaSettings.save();});
   } else {
-   a("Reset HUD","Restore the default Plutana HUD options",()->PlutanaSettings.resetVisuals());
-   a("Reset menu accent","Return the menu accent to violet",()->PlutanaSettings.accentColorIndex=1);
+   a("Reset custom HUD","Restore Plutana overlay defaults",()->PlutanaSettings.resetVisuals());
+   a("Reset menu accent","Return the menu accent to violet",()->{PlutanaSettings.accentColorIndex=1;PlutanaSettings.customAccentColor=0;});
    a("Reset outline color","Return block outline color to sky blue",()->PlutanaSettings.outlineColorIndex=0);
   }
   max=Math.max(0,rows.size()*54-(bottom-top));scroll=Math.max(0,Math.min(scroll,max));
@@ -255,7 +277,7 @@ public final class PlutanaScreen extends Screen {
  @Override public void render(MatrixStack m,int mx,int my,float pt){
   PURPLE=PlutanaSettings.accent();renderBackground(m);AbstractGui.fill(m,0,0,width,height,0x9905070C);AbstractGui.fill(m,x,y,x+w,y+h,0xF00B0E14);AbstractGui.fill(m,x,y,x+w,y+3,PURPLE);AbstractGui.fill(m,x+1,y+4,x+148,y+h-1,0xF0141923);
   font.drawString(m,"PLUTANA",x+20,y+18,WHITE);font.drawString(m,"CLIENT",x+20,y+33,PURPLE);font.drawString(m,"CUSTOMIZATION",x+164,y+17,WHITE);font.drawString(m,"Minecraft 1.16.5",x+164,y+32,MUTED);renderProfile(m);
-  String[] names={"VISUALS","WORLD","BLOCKS","ENTITY","PERFORMANCE","MISC"};
+  String[] names={"HUD","WAYPOINTS","BLOCKS","ENTITY","PERFORMANCE","MISC"};
   for(int i=0;i<6;i++){int tx=x+156+i*tabWidth;int tw=Math.min(tabWidth-3,x+w-20-tx);AbstractGui.fill(m,tx,y+52,tx+tw,y+79,tab==i?0xFF332347:0xFF191F2B);if(tab==i)AbstractGui.fill(m,tx,y+52,tx+3,y+79,PURPLE);font.drawString(m,names[i],tx+5,y+62,tab==i?WHITE:MUTED);}
   AbstractGui.fill(m,x+156,y+88,x+w-18,y+89,0xFF303744);AbstractGui.fill(m,x+156,top,x+w-18,bottom,0xFF10141C);
   int scale=Math.max(1,minecraft.getMainWindow().getWidth()/Math.max(1,minecraft.getMainWindow().getScaledWidth()));int fbH=minecraft.getMainWindow().getHeight();

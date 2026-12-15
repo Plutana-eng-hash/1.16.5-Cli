@@ -270,6 +270,7 @@ public final class PlutanaScreen extends Screen {
  private int pendingAccent=0;
  private final List<Row> rows=new ArrayList<Row>();
  private static final int WHITE=0xFFF2F3F7,MUTED=0xFF9AA2AF,PANEL=0xC9141922,ROW=0xA51C222D;
+ private String hoverName="",hoverDescription=""; private int hoverX,hoverY;
  private static class Row {String n,d;int y;boolean toggle,on;Runnable run;Row(String n,String d,boolean t,boolean o,Runnable r){this.n=n;this.d=d;toggle=t;on=o;run=r;}}
  public PlutanaScreen(Screen p){super(new StringTextComponent("Plutana"));parent=p;PlutanaSettings.load();}
  @Override protected void init(){w=Math.min(900,width-24);h=Math.min(470,height-24);x=(width-w)/2;y=(height-h)/2;top=y+105;bottom=y+h-42;build();}
@@ -317,7 +318,7 @@ public final class PlutanaScreen extends Screen {
    a("Reset menu accent","Return to monochrome white",()->{PlutanaSettings.accentColorIndex=5;PlutanaSettings.customAccentColor=0;PlutanaSettings.rainbowAccent=false;});
    a("Reset outline color","Return block outline to sky blue",()->{PlutanaSettings.outlineColorIndex=0;PlutanaSettings.customOutlineColor=0;});
   }
-  max=Math.max(0,rows.size()*39-(bottom-top-12));scroll=Math.max(0,Math.min(scroll,max));
+  max=Math.max(0,rows.size()*32-(bottom-top-12));scroll=Math.max(0,Math.min(scroll,max));
  }
  private void save(){PlutanaSettings.save();build();}
  private int accent(){return PlutanaSettings.accent();}
@@ -336,7 +337,7 @@ public final class PlutanaScreen extends Screen {
   String[] names={"HUD","WAYPOINTS","BLOCKS","ENTITY","PERFORMANCE","MISC"};
   int navW=(w-32)/6;
   for(int i=0;i<6;i++){int nx=x+16+i*navW,ny=y+53,nw=navW-4; if(i==tab){panel(m,nx,ny,nx+nw,ny+27,ac);label(m,names[i],nx+10,ny+9,WHITE);}else{panel(m,nx,ny,nx+nw,ny+27,0x70202732);label(m,names[i],nx+10,ny+9,MUTED);}}
-  int left=x+16,leftW=Math.max(190,(w-60)*38/100),mid=left+leftW+12,midW=(w-60)*39/100,right=mid+midW+12,rightW=x+w-16-right;
+  int left=x+16,leftW=Math.max(210,(w-60)*43/100),mid=left+leftW+10,midW=(w-60)*34/100,right=mid+midW+10,rightW=x+w-16-right;
   int contentTop=y+91,contentBottom=y+h-38;
   // Three glass-like columns
   panel(m,left,contentTop,left+leftW,contentBottom,0xA90C1119);
@@ -347,8 +348,8 @@ public final class PlutanaScreen extends Screen {
   top=contentTop+38;bottom=contentBottom-8;
   int scW=Math.max(1,minecraft.getMainWindow().getWidth()/Math.max(1,minecraft.getMainWindow().getScaledWidth()));
   RenderSystem.enableScissor(left*scW,minecraft.getMainWindow().getHeight()-bottom*scW,leftW*scW,(bottom-top)*scW);
-  int ry=top+4-scroll;
-  for(Row r:rows){r.y=ry;if(ry+34>=top&&ry<=bottom){int hover=mx>=left+5&&mx<=left+leftW-8&&my>=ry&&my<=ry+33?0x253F4A5C:0;panel(m,left+5,ry,left+leftW-8,ry+33,ROW|hover);int textWidth=leftW-88;label(m,fit(r.n,textWidth),left+14,ry+7,WHITE);label(m,fit(r.d,textWidth),left+14,ry+20,MUTED);if(r.toggle){int sx=left+leftW-53;AbstractGui.fill(m,sx,ry+8,sx+38,ry+26,r.on?ac:0xFF343B46);AbstractGui.fill(m,r.on?sx+21:sx+2,ry+10,r.on?sx+35:sx+16,ry+24,0xFFF1F3F7);}}ry+=39;}
+  int ry=top+3-scroll; hoverName="";hoverDescription="";
+  for(Row r:rows){r.y=ry;if(ry+28>=top&&ry<=bottom){int hover=mx>=left+5&&mx<=left+leftW-8&&my>=ry&&my<=ry+28?0x253F4A5C:0;panel(m,left+5,ry,left+leftW-8,ry+28,ROW|hover);int textWidth=leftW-78;label(m,fit(r.n,textWidth),left+12,ry+4,WHITE);label(m,fit(r.d,textWidth),left+12,ry+16,MUTED);if(r.toggle){int sx=left+leftW-49;AbstractGui.fill(m,sx,ry+6,sx+34,ry+22,r.on?ac:0xFF343B46);AbstractGui.fill(m,r.on?sx+19:sx+2,ry+8,r.on?sx+31:sx+14,ry+20,0xFFF1F3F7);}if(mx>=left+11&&mx<left+leftW-(r.toggle?57:8)&&my>=ry&&my<=ry+28){hoverName=r.n;hoverDescription=r.d;hoverX=(int)mx;hoverY=(int)my;}}ry+=32;}
   RenderSystem.disableScissor();
   // Center controls: shared accent and outline color wheels
   label(m,"✦  APPEARANCE",mid+12,contentTop+10,ac);
@@ -366,23 +367,28 @@ public final class PlutanaScreen extends Screen {
   label(m,"Choose block outline color",mid+56,contentTop+204,MUTED);
   AbstractGui.fill(m,mid+12,contentBottom-37,mid+midW-12,contentBottom-10,0x552D1742);
   label(m,"NUMPAD 0  •  OPEN MENU",mid+22,contentBottom-28,WHITE);
-  label(m,"Waypoint: click “Set waypoint here”",mid+22,contentBottom-16,MUTED);
-  // Right preview with simulated game HUD and reset
+    // Right preview with simulated game HUD and reset
   label(m,"✦  PREVIEW",right+10,contentTop+11,WHITE);
   int pvx=right+9,pvy=contentTop+31,pvw=rightW-18,pvh=Math.min(174,contentBottom-contentTop-86);
   AbstractGui.fill(m,pvx,pvy,pvx+pvw,pvy+pvh,0xFF0B1118);
   AbstractGui.fill(m,pvx+7,pvy+7,pvx+pvw-7,pvy+pvh-7,0xFF111B1A);
   label(m,"FPS: 144",pvx+13,pvy+14,0xFFE2E6EC);label(m,"XYZ: 100.5 / 64.0 / -23.7",pvx+13,pvy+27,0xFFE2E6EC);
   label(m,"+",pvx+pvw/2-3,pvy+pvh/2-5,ac);
-  for(int i=0;i<10;i++)label(m,"♥",pvx+10+i*10,pvy+pvh-55,i<7?PlutanaSettings.heartColor:0xFF555D68);
-  for(int i=0;i<10;i++){int hx=pvx+10+i*10,hy=pvy+pvh-29;AbstractGui.fill(m,hx,hy,hx+8,hy+7,0xFF303944);if(i<8)AbstractGui.fill(m,hx+1,hy+1,hx+7,hy+6,0xFFB66AE8);}
-  for(int i=0;i<9;i++){int hx=pvx+9+i*13,hy=pvy+pvh-17;AbstractGui.fill(m,hx,hy,hx+11,hy+13,0xFF6D7781);AbstractGui.fill(m,hx+1,hy+1,hx+10,hy+12,0xFF151B22);}
+  // Clean preview: no health hearts, armor row, or inventory hotbar.
   int resetY=contentBottom-34;AbstractGui.fill(m,right+12,resetY,right+rightW-12,resetY+25,0xFF202630);label(m,"↻   RESET SETTINGS",right+25,resetY+8,WHITE);
   // Scrollbar and footer
   int track=bottom-top,thumb=max==0?track:Math.max(18,track*track/(track+max)),ty=top+(max==0?0:(track-thumb)*scroll/Math.max(1,max));
   AbstractGui.fill(m,left+leftW-5,top,left+leftW-2,bottom,0xFF27303B);AbstractGui.fill(m,left+leftW-6,ty,left+leftW-1,ty+thumb,ac);
   label(m,"●  Client Ready",x+16,y+h-25,MUTED);label(m,"Play Your Way.",x+w-100,y+h-25,0xFFB8AFC4);
-  super.render(m,mx,my,pt);if(pickerOpen)renderColorPicker(m);
+  super.render(m,mx,my,pt);if(pickerOpen)renderColorPicker(m);else if(!hoverName.isEmpty())renderSettingTooltip(m,hoverName,hoverDescription,hoverX,hoverY);
+ }
+ private void renderSettingTooltip(MatrixStack m,String name,String description,int mx,int my){
+  int maxWidth=Math.min(280,width-20);java.util.List<String> lines=new java.util.ArrayList<String>();String current="";
+  String[] words=description.split(" ");for(String word:words){String next=current.isEmpty()?word:current+" "+word;if(font.getStringWidth(next)>maxWidth-20&&!current.isEmpty()){lines.add(current);current=word;}else current=next;}if(!current.isEmpty())lines.add(current);
+  int tw=Math.min(maxWidth,Math.max(font.getStringWidth(name),font.getStringWidth(description))+18);for(String line:lines)tw=Math.max(tw,font.getStringWidth(line)+18);tw=Math.min(maxWidth,tw);
+  int th=24+lines.size()*10;int tx=Math.min(width-tw-8,mx+12);int ty=my+14;if(ty+th>height-8)ty=Math.max(8,my-th-10);
+  AbstractGui.fill(m,tx-1,ty-1,tx+tw+1,ty+th+1,0xFF070A10);AbstractGui.fill(m,tx,ty,tx+tw,ty+th,0xF21B222E);AbstractGui.fill(m,tx,ty,tx+tw,ty+2,accent());
+  label(m,name,tx+9,ty+7,WHITE);for(int i=0;i<lines.size();i++)label(m,lines.get(i),tx+9,ty+19+i*10,MUTED);
  }
  private int pendingAccentForAccent(){return pickerOutline?pendingAccent:accent();}
  private void drawWheel(MatrixStack m,int cx,int cy,int radius,int selected){
@@ -395,9 +401,9 @@ public final class PlutanaScreen extends Screen {
  @Override public boolean mouseClicked(double mx,double my,int b){if(b==0){if(pickerOpen){int px=(width-230)/2,py=(height-238)/2;if(mx>=px+204&&mx<=px+228&&my>=py+3&&my<=py+29){pickerOpen=false;pickerHeart=false;return true;}if(mx>=px+140&&mx<=px+220&&my>=py+193&&my<=py+228){selectColor();return true;}chooseColor(mx,my);return true;}
   if(mx>=x&&mx<=x+w&&my>=y+3&&my<=y+47){draggingWindow=true;dragX=(int)mx-x;dragY=(int)my-y;return true;}
   int navW=(w-32)/6;for(int i=0;i<6;i++){int nx=x+16+i*navW;if(mx>=nx&&mx<=nx+navW-4&&my>=y+53&&my<=y+81){tab=i;scroll=0;build();return true;}}
-  int left=x+16,leftW=Math.max(190,(w-60)*38/100),mid=left+leftW+12,midW=(w-60)*39/100,right=mid+midW+12,rightW=x+w-16-right,ct=y+91,cb=y+h-38;
+  int left=x+16,leftW=Math.max(210,(w-60)*43/100),mid=left+leftW+10,midW=(w-60)*34/100,right=mid+midW+10,rightW=x+w-16-right,ct=y+91,cb=y+h-38;
   if(tab==0&&mx>=mid+24&&mx<=mid+midW-12){for(int i=0;i<3;i++){int sy=ct+69+i*22;if(my>=sy-5&&my<=sy+12){sliderMode=i;updateColorSlider(mx,mid+28,mid+midW-18);return true;}}}
-  if(mx>=left&&mx<=left+leftW&&my>=top&&my<=bottom)for(Row r:rows)if(my>=r.y&&my<=r.y+33&&mx<=left+leftW-9){r.run.run();save();return true;}
+  if(mx>=left&&mx<=left+leftW&&my>=top&&my<=bottom)for(Row r:rows)if(my>=r.y&&my<=r.y+28&&mx<=left+leftW-9){r.run.run();save();return true;}
   if(tab==0&&mx>=mid+8&&mx<=mid+midW-8&&my>=ct+54&&my<=ct+158){pickerOutline=false;pendingAccent=accent()&0xFFFFFF;pickerOpen=true;return true;}
   if(tab==2&&mx>=mid+10&&mx<=mid+midW-10&&my>=ct+190&&my<=ct+225){pickerOutline=true;int[] c=PlutanaSettings.outline();pendingAccent=(c[0]<<16)|(c[1]<<8)|c[2];pickerOpen=true;return true;}
   if(mx>=right+8&&mx<=right+rightW-8&&my>=cb-40&&my<=cb-5){PlutanaSettings.resetVisuals();save();return true;}
@@ -406,7 +412,7 @@ public final class PlutanaScreen extends Screen {
  private void updateColorSlider(double mx,int l,int r){int v=(int)(255*Math.max(0,Math.min(1,(mx-l)/(double)Math.max(1,r-l))));int c=accent()&0xFFFFFF;if(sliderMode==0)c=(c&0x00FFFF)|(v<<16);else if(sliderMode==1)c=(c&0xFF00FF)|(v<<8);else c=(c&0xFFFF00)|v;PlutanaSettings.customAccentColor=c;PlutanaSettings.rainbowAccent=false;PlutanaSettings.save();}
  @Override public boolean mouseDragged(double mx,double my,int b,double dx,double dy){if(sliderMode>=0&&b==0){int mid=x+16+Math.max(190,(w-60)*38/100)+12,midW=(w-60)*39/100;updateColorSlider(mx,mid+28,mid+midW-18);return true;}if(pickerOpen&&b==0){chooseColor(mx,my);return true;}if(draggingWindow&&b==0){x=Math.max(4,Math.min(width-w-4,(int)mx-dragX));y=Math.max(4,Math.min(height-h-4,(int)my-dragY));top=y+129;bottom=y+h-46;return true;}if(dragging&&b==0){int track=bottom-top,thumb=max==0?track:Math.max(18,track*track/(track+max)),travel=Math.max(1,track-thumb),pos=Math.max(0,Math.min(travel,(int)my-scrollOffset-top));scroll=max*pos/travel;return true;}return super.mouseDragged(mx,my,b,dx,dy);}
  @Override public boolean mouseReleased(double mx,double my,int b){if(b==0){dragging=false;draggingWindow=false;sliderMode=-1;}return super.mouseReleased(mx,my,b);}
- @Override public boolean mouseScrolled(double mx,double my,double d){if(mx>=x+12&&mx<=x+w*0.4&&my>=top&&my<=bottom){scroll=Math.max(0,Math.min(max,scroll-(int)Math.signum(d)*39));return true;}return super.mouseScrolled(mx,my,d);}
+ @Override public boolean mouseScrolled(double mx,double my,double d){if(mx>=x+12&&mx<=x+w*0.4&&my>=top&&my<=bottom){scroll=Math.max(0,Math.min(max,scroll-(int)Math.signum(d)*32));return true;}return super.mouseScrolled(mx,my,d);}
  @Override public boolean keyPressed(int k,int s,int m){if(k==256){if(pickerOpen){pickerOpen=false;return true;}minecraft.displayGuiScreen(parent);return true;}return super.keyPressed(k,s,m);}
  private void renderProfile(MatrixStack m){if(minecraft==null||minecraft.player==null)return;String username=minecraft.player.getName().getString();if(username==null||username.trim().isEmpty())username="Player";int px=x+w-150,py=y+5;AbstractGui.fill(m,px,py,px+136,py+38,0xFF1B222D);AbstractGui.fill(m,px,py,px+2,py+38,accent());int ax=px+6,ay=py+5;try{minecraft.getTextureManager().bindTexture(minecraft.player.getLocationSkin());AbstractGui.blit(m,ax,ay,28,28,8.0F,8.0F,8,8,64,64);AbstractGui.blit(m,ax,ay,28,28,40.0F,8.0F,8,8,64,64);}catch(Throwable ignored){AbstractGui.fill(m,ax,ay,ax+28,ay+28,0xFF6E4A91);}label(m,username.length()>12?username.substring(0,11)+"…":username,px+40,py+11,WHITE);label(m,"● ONLINE",px+40,py+24,0xFF75D69A);}
  @Override public boolean isPauseScreen(){return false;}
@@ -481,10 +487,7 @@ public final class PlutanaHooks {
   if(PlutanaSettings.compassHud){float yaw=mc.player.rotationYaw%360.0F;if(yaw<0)yaw+=360.0F;String[] dirs={"S","SW","W","NW","N","NE","E","SE"};int index=Math.round(yaw/45.0F)%8;panel(s,mc,(sw-78)/2,8,"COMPASS",new String[]{dirs[index]+"  "+Math.round(yaw)+"°"});}
   if(PlutanaSettings.targetBlockInfo&&mc.objectMouseOver instanceof net.minecraft.util.math.BlockRayTraceResult){BlockPos bp=((net.minecraft.util.math.BlockRayTraceResult)mc.objectMouseOver).getPos();String block=mc.world.getBlockState(bp).getBlock().getTranslationKey();panel(s,mc,(sw-190)/2,sh-48,"BLOCK",new String[]{block+"  "+bp.getX()+" "+bp.getY()+" "+bp.getZ()});}
   if(PlutanaSettings.crosshairDot){int cx=sw/2,cy=sh/2;AbstractGui.fill(s,cx-1,cy-1,cx+2,cy+2,0xFFFFFFFF);}
-  // Repaint the health row with the user's selected heart tint, preserving vanilla health count.
-  int hearts=(int)Math.ceil(mc.player.getMaxHealth()/2.0F);int filled=(int)Math.ceil(mc.player.getHealth()/2.0F);int hx=10,hy=sh-40;
-  AbstractGui.fill(s,hx-3,hy-2,hx+hearts*9+2,hy+12,0xB80A1019);
-  for(int i=0;i<hearts&&i<20;i++)mc.fontRenderer.drawStringWithShadow(s,"♥",hx+i*9,hy,i<filled?PlutanaSettings.heartColor:0xFF59616D);
+  // No custom heart row is drawn; Minecraft's vanilla health HUD remains untouched.
  }
 }
 ''', encoding="utf-8")

@@ -125,6 +125,7 @@ public final class PlutanaSettings {
     public static boolean crosshairDot = false;
     public static boolean hudBackground = true;
     public static int accentColorIndex = 1;
+    public static int customAccentColor = 0;
     public static boolean entityEsp = false, espPlayers = true, espMobs = true;
     private static boolean loaded = false;
     private static final int[][] OUTLINE = {{80,190,255},{180,110,255},{255,190,70},{100,230,150},{255,255,255},{255,100,130}};
@@ -146,6 +147,7 @@ public final class PlutanaSettings {
             crosshairDot = Boolean.parseBoolean(p.getProperty("visuals.crosshairDot", "false"));
             hudBackground = Boolean.parseBoolean(p.getProperty("visuals.hudBackground", "true"));
             accentColorIndex = Integer.parseInt(p.getProperty("visuals.accentColor", "1"));
+            customAccentColor = Integer.parseInt(p.getProperty("visuals.customAccent", "0"));
             entityEsp = Boolean.parseBoolean(p.getProperty("entity.esp", "false"));
             espPlayers = Boolean.parseBoolean(p.getProperty("entity.players", "true"));
             espMobs = Boolean.parseBoolean(p.getProperty("entity.mobs", "true"));
@@ -161,6 +163,7 @@ public final class PlutanaSettings {
         p.setProperty("visuals.crosshairDot", Boolean.toString(crosshairDot));
         p.setProperty("visuals.hudBackground", Boolean.toString(hudBackground));
         p.setProperty("visuals.accentColor", Integer.toString(accentColorIndex));
+        p.setProperty("visuals.customAccent", Integer.toString(customAccentColor));
         p.setProperty("entity.esp", Boolean.toString(entityEsp));
         p.setProperty("entity.players", Boolean.toString(espPlayers));
         p.setProperty("entity.mobs", Boolean.toString(espMobs));
@@ -174,6 +177,7 @@ public final class PlutanaSettings {
     public static float outlineGreen() { load(); return outline()[1] / 255.0F; }
     public static float outlineBlue() { load(); return outline()[2] / 255.0F; }
     public static int accent() {
+        if (customAccentColor != 0) return 0xFF000000 | (customAccentColor & 0xFFFFFF);
         int[] c = ACCENT[Math.floorMod(accentColorIndex, ACCENT.length)];
         return 0xFF000000 | (c[0] << 16) | (c[1] << 8) | c[2];
     }
@@ -182,6 +186,7 @@ public final class PlutanaSettings {
         return n[Math.floorMod(outlineColorIndex, n.length)];
     }
     public static String accentName() {
+        if (customAccentColor != 0) return String.format("#%06X", customAccentColor & 0xFFFFFF);
         String[] n = {"Sky","Violet","Mint","Amber","Rose"};
         return n[Math.floorMod(accentColorIndex, n.length)];
     }

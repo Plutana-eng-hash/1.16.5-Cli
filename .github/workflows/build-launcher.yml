@@ -41,15 +41,16 @@ jobs:
           gofmt -w main.go
           go test ./...
           go build -trimpath -ldflags="-s -w" -o ../LauncherGUI/LauncherCore.exe .
-      - name: Publish compressed self-contained Windows Forms launcher
+      - name: Publish self-contained Windows Forms launcher (multi-file, no bundle extraction)
         shell: pwsh
         run: |
-          dotnet publish LauncherGUI/PlutanaLauncher.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=None -p:DebugSymbols=false -p:PublishReadyToRun=false -p:EmbeddedCorePath="$PWD/LauncherGUI/LauncherCore.exe" -o "$PWD/dist/launcher"
+          dotnet publish LauncherGUI/PlutanaLauncher.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=false -p:DebugType=None -p:DebugSymbols=false -p:PublishReadyToRun=false -p:EmbeddedCorePath="$PWD/LauncherGUI/LauncherCore.exe" -o "$PWD/dist/launcher"
           if (!(Test-Path dist/launcher/Plutana-Launcher.exe)) { throw "Windows Forms launcher EXE was not created" }
           $size = (Get-Item dist/launcher/Plutana-Launcher.exe).Length
           if ($size -lt 1000000) { throw "Launcher EXE is unexpectedly small" }
-          Write-Host ("Compressed launcher size: {0:N1} MB" -f ($size / 1MB))
-          Copy-Item dist/launcher/Plutana-Launcher.exe dist/Plutana-Launcher.exe
+          Write-Host ("Launcher EXE size: {0:N1} MB" -f ($size / 1MB))
+          Compress-Archive -Path dist/launcher/* -DestinationPath dist/Plutana-Launcher-Windows-x64.zip -Force
+          Write-Host ("Portable launcher package size: {0:N1} MB" -f ((Get-Item dist/Plutana-Launcher-Windows-x64.zip).Length / 1MB))
       - name: Smoke-test the actual Windows Forms EXE
         shell: pwsh
         run: |

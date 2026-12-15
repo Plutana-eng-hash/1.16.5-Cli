@@ -465,13 +465,13 @@ public final class PlutanaHooks {
   for(int i=0;i<lines.length;i++)mc.fontRenderer.drawStringWithShadow(s,lines[i],x+8,y+20+i*11,WHITE);
  }
  private static void drawEquipment(MatrixStack s,Minecraft mc,ItemStack stack,int x,int y){
-  AbstractGui.fill(s,x,y,x+34,y+30,0xB80A1019);
-  AbstractGui.fill(s,x,y,x+34,y+1,PlutanaSettings.accent());
+  AbstractGui.fill(s,x,y,x+37,y+26,0xB80A1019);
+  AbstractGui.fill(s,x,y,x+37,y+1,PlutanaSettings.accent());
   try{mc.getItemRenderer().renderItemAndEffectIntoGUI(stack,x+1,y+2);}catch(Throwable ignored){}
   int remaining=100;
   if(stack.isDamageable()&&stack.getMaxDamage()>0)remaining=Math.max(0,Math.min(100,(stack.getMaxDamage()-stack.getDamage())*100/stack.getMaxDamage()));
   int color=remaining>50?0xFF62D98B:(remaining>20?0xFFFFC857:0xFFFF6262);
-  mc.fontRenderer.drawStringWithShadow(s,remaining+"%",x+18,y+11,color);
+  mc.fontRenderer.drawStringWithShadow(s,remaining+"%",x+20,y+9,color);
  }
  private static void drawKeys(MatrixStack s,Minecraft mc,int x,int y){
   String[] names={"W","A","S","D"};boolean[] down={mc.gameSettings.keyBindForward.isKeyDown(),mc.gameSettings.keyBindLeft.isKeyDown(),mc.gameSettings.keyBindBack.isKeyDown(),mc.gameSettings.keyBindRight.isKeyDown()};int[] xs={22,0,22,44},ys={0,22,22,22};
@@ -500,11 +500,11 @@ public final class PlutanaHooks {
    for(int armorIndex=3;armorIndex>=0;armorIndex--){
     ItemStack equipped=mc.player.inventory.armorInventory.get(armorIndex);
     if(equipped==null||equipped.isEmpty())continue;
-    drawEquipment(s,mc,equipped,slotX,slotY);slotX+=38;
+    drawEquipment(s,mc,equipped,slotX,slotY);slotX+=41;
    }
    // Show held damageable tools/items as well as equipped armor.
    ItemStack held=mc.player.getHeldItemMainhand();
-   if(held!=null&&!held.isEmpty()&&held.isDamageable()){drawEquipment(s,mc,held,slotX,slotY);slotX+=38;}
+   if(held!=null&&!held.isEmpty()&&held.isDamageable()){drawEquipment(s,mc,held,slotX,slotY);slotX+=41;}
    ItemStack offhand=mc.player.getHeldItemOffhand();
    if(offhand!=null&&!offhand.isEmpty()&&offhand.isDamageable())drawEquipment(s,mc,offhand,slotX,slotY);
   }

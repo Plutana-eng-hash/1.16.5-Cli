@@ -50,6 +50,36 @@ jobs:
           if ($size -lt 1000000) { throw "Launcher EXE is unexpectedly small" }
           Write-Host ("Compressed launcher size: {0:N1} MB" -f ($size / 1MB))
           Copy-Item dist/launcher/Plutana-Launcher.exe dist/Plutana-Launcher.exe
+      - name: Smoke-test the actual Windows Forms EXE
+        shell: pwsh
+        run: |
+          $exe = (Resolve-Path "dist/launcher/Plutana-Launcher.exe").Path
+          $log = Join-Path (Split-Path $exe) "Plutana-Launcher.log"
+          Remove-Item $log -Force -ErrorAction SilentlyContinue
+          $process = Start-Process -FilePath $exe -WorkingDirectory (Split-Path $exe) -PassThru
+          Start-Sleep -Seconds 8
+          $process.Refresh()
+          if ($process.HasExited) {
+            Write-Host "Launcher exited during startup with code $($process.ExitCode)"
+            if (Test-Path $log) { Get-Content $log }
+            throw "Launcher smoke test failed: process exited during startup."
+          }
+          if (!(Test-Path $log)) {
+            Stop-Process -Id $process.Id -Force
+            throw "Launcher smoke test failed: startup log was not created."
+          }
+          $contents = Get-Content $log -Raw
+          Write-Host $contents
+          if ($contents -notmatch "PLUTANA LAUNCHER MODULE LOADED") {
+            Stop-Process -Id $process.Id -Force
+            throw "Launcher smoke test failed: module initializer did not log."
+          }
+          if ($contents -notmatch "Launcher window shown") {
+            Stop-Process -Id $process.Id -Force
+            throw "Launcher smoke test failed: Windows Forms window was not shown."
+          }
+          Stop-Process -Id $process.Id -Force
+          Write-Host "Launcher stayed alive and reached the shown-window stage."
       - name: Upload Windows launcher
         uses: actions/upload-artifact@v4
         with:

@@ -279,7 +279,9 @@ import net.minecraft.util.text.StringTextComponent;
 import net.minecraft.util.ResourceLocation;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.DynamicTexture;
-import net.minecraft.client.renderer.texture.NativeImage;\nimport net.minecraft.item.ItemStack;\nimport net.minecraft.item.Items;
+import net.minecraft.client.renderer.texture.NativeImage;
+import net.minecraft.item.ItemStack;
+import net.minecraft.item.Items;
 import java.io.InputStream;
 import java.util.*;
 public final class PlutanaScreen extends Screen {

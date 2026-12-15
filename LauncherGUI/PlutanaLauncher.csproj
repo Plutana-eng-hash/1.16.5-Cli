@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>Plutana-Launcher</AssemblyName>
+    <RootNamespace>PlutanaLauncher</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(EmbeddedCorePath)' != ''">
+    <EmbeddedResource Include="$(EmbeddedCorePath)" LogicalName="Plutana.LauncherCore.exe" />
+  </ItemGroup>
+</Project>

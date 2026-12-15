@@ -269,6 +269,11 @@ public final class PlutanaScreen extends Screen {
   rows.clear();
   if(tab==0){
    t("Plutana watermark","Show the custom client brand tag",PlutanaSettings.watermark,()->PlutanaSettings.watermark=!PlutanaSettings.watermark);
+   t("FPS readout","Show live frame rate in the Plutana status card",PlutanaSettings.showFps,()->PlutanaSettings.showFps=!PlutanaSettings.showFps);
+   t("Memory readout","Show Java memory use in the Plutana status card",PlutanaSettings.showMemory,()->PlutanaSettings.showMemory=!PlutanaSettings.showMemory);
+   t("Coordinates readout","Show XYZ position in the status card",PlutanaSettings.showCoordinates,()->PlutanaSettings.showCoordinates=!PlutanaSettings.showCoordinates);
+   t("Panel backgrounds","Use dark custom backing panels for HUD text",PlutanaSettings.hudBackground,()->PlutanaSettings.hudBackground=!PlutanaSettings.hudBackground);
+   t("Center dot","Show a custom center-screen dot",PlutanaSettings.crosshairDot,()->PlutanaSettings.crosshairDot=!PlutanaSettings.crosshairDot);
    t("Keystrokes","Show live WASD and jump/sprint indicators",PlutanaSettings.keystrokes,()->PlutanaSettings.keystrokes=!PlutanaSettings.keystrokes);
    t("Click rate","Show live left/right clicks per second",PlutanaSettings.cpsCounter,()->PlutanaSettings.cpsCounter=!PlutanaSettings.cpsCounter);
    t("Session timer","Show time since this game session started",PlutanaSettings.sessionTimer,()->PlutanaSettings.sessionTimer=!PlutanaSettings.sessionTimer);
@@ -390,7 +395,7 @@ public final class PlutanaHooks {
   if(PlutanaSettings.watermark){String brand="PLUTANA / 1.16.5";AbstractGui.fill(s,3,4,mc.fontRenderer.getStringWidth(brand)+18,24,0xB80A1019);AbstractGui.fill(s,3,4,mc.fontRenderer.getStringWidth(brand)+18,6,PlutanaSettings.accent());mc.fontRenderer.drawStringWithShadow(s,brand,8,10,WHITE);}
   int y=30;java.util.List<String> status=new java.util.ArrayList<String>();if(PlutanaSettings.showFps)status.add("FPS  "+Minecraft.getDebugFPS());if(PlutanaSettings.showMemory){Runtime rt=Runtime.getRuntime();status.add("MEM  "+((rt.totalMemory()-rt.freeMemory())/1048576L)+" / "+(rt.maxMemory()/1048576L)+" MB");}if(PlutanaSettings.showCoordinates){BlockPos p=mc.player.getPosition();status.add("XYZ  "+p.getX()+" "+p.getY()+" "+p.getZ());}
   if(!status.isEmpty()){if(PlutanaSettings.hudBackground)panel(s,mc,8,y,"STATUS",status.toArray(new String[0]));else for(String line:status){mc.fontRenderer.drawStringWithShadow(s,line,8,y,WHITE);y+=12;}}
-  if(PlutanaSettings.keystrokes)drawKeys(s,mc,8,sh-84);
+  if(PlutanaSettings.keystrokes)drawKeys(s,mc,8,sh-108);
   if(PlutanaSettings.cpsCounter){String cps="LMB "+LEFT_CLICKS.size()+" CPS   RMB "+RIGHT_CLICKS.size()+" CPS";panel(s,mc,sw-mc.fontRenderer.getStringWidth(cps)-34,8,"INPUT",new String[]{cps});}
   if(PlutanaSettings.sessionTimer){long sec=(System.currentTimeMillis()-sessionStart)/1000L;String time=String.format(java.util.Locale.ROOT,"%02d:%02d:%02d",sec/3600,(sec/60)%60,sec%60);panel(s,mc,sw-112,sh-39,"SESSION",new String[]{time});}
   if(PlutanaSettings.armorDisplay){java.util.List<String> a=new java.util.ArrayList<String>();for(ItemStack it:mc.player.inventory.armorInventory){if(it==null||it.isEmpty())a.add("--");else if(it.isDamageable())a.add(String.valueOf(it.getMaxDamage()-it.getDamage()));else a.add("OK");}panel(s,mc,8,sh-42,"ARMOR",new String[]{"H "+a.get(3)+" C "+a.get(2)+" L "+a.get(1)+" B "+a.get(0)});}

@@ -266,9 +266,15 @@ import net.minecraft.client.gui.AbstractGui;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.util.text.StringTextComponent;
 import net.minecraft.util.ResourceLocation;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.client.renderer.texture.NativeImage;
+import java.io.InputStream;
 import java.util.*;
 public final class PlutanaScreen extends Screen {
  private static final ResourceLocation PLUTANA_ICON = new ResourceLocation("plutana_client", "textures/gui/dragon_egg.png");
+ private static boolean plutanaIconLoaded=false;
+ private static void ensurePlutanaIcon(){if(plutanaIconLoaded)return;try(InputStream in=PlutanaScreen.class.getResourceAsStream("/assets/plutana_client/textures/gui/dragon_egg.png")){if(in==null)throw new java.io.IOException("Dragon Egg icon resource missing");NativeImage image=NativeImage.read(in);Minecraft.getInstance().getTextureManager().loadTexture(PLUTANA_ICON,new DynamicTexture(image));plutanaIconLoaded=true;}catch(Throwable failure){plutanaIconLoaded=false;}}
  private final Screen parent;
  private int tab=0,scroll=0,max=0,x,y,w,h,top,bottom,dragX,dragY,scrollOffset;
  private boolean dragging=false,draggingWindow=false,pickerOpen=false,pickerOutline=false,dragWheel=false,pickerHeart=false,pickerWaypoint=false; private int sliderMode=-1;
@@ -278,7 +284,7 @@ public final class PlutanaScreen extends Screen {
  private String hoverName="",hoverDescription=""; private int hoverX,hoverY;
  private static class Row {String n,d;int y;boolean toggle,on;Runnable run;Row(String n,String d,boolean t,boolean o,Runnable r){this.n=n;this.d=d;toggle=t;on=o;run=r;}}
  public PlutanaScreen(Screen p){super(new StringTextComponent("Plutana"));parent=p;PlutanaSettings.load();}
- @Override protected void init(){w=Math.min(700,width-24);h=Math.min(350,height-24);x=(width-w)/2;y=(height-h)/2;top=y+105;bottom=y+h-42;build();}
+ @Override protected void init(){w=Math.min(560,width-24);h=Math.min(300,height-24);x=(width-w)/2;y=(height-h)/2;top=y+129;bottom=y+h-24;build();}
  private void t(String n,String d,boolean v,Runnable r){rows.add(new Row(n,d,true,v,r));}
  private void a(String n,String d,Runnable r){rows.add(new Row(n,d,false,false,r));}
  private void build(){
@@ -331,7 +337,7 @@ public final class PlutanaScreen extends Screen {
   panel(m,x,y,x+w,y+h,0xE80A0D13);AbstractGui.fill(m,x,y,x+w,y+2,ac);
   AbstractGui.fill(m,x+1,y+3,x+w-1,y+48,0xF510141C);
   // Brand header and account area
-  RenderSystem.enableBlend();minecraft.getTextureManager().bindTexture(PLUTANA_ICON);AbstractGui.blit(m,x+12,y+6,0,0,36,36,48,48);RenderSystem.disableBlend();
+  try{ensurePlutanaIcon();RenderSystem.enableTexture();RenderSystem.enableBlend();RenderSystem.color4f(1.0F,1.0F,1.0F,1.0F);minecraft.getTextureManager().bindTexture(PLUTANA_ICON);AbstractGui.blit(m,x+12,y+6,0,0,36,36,48,48,48,48);RenderSystem.color4f(1.0F,1.0F,1.0F,1.0F);RenderSystem.disableBlend();}catch(Throwable iconFailure){AbstractGui.fill(m,x+12,y+6,x+48,y+42,0xFF171E28);}
   label(m,"PLUTANA CLIENT",x+58,y+10,WHITE);label(m,"MINECRAFT 1.16.5",x+59,y+27,MUTED);
   renderProfile(m);
   AbstractGui.fill(m,x+1,y+49,x+w-1,y+84,0xD80B1018);
@@ -520,7 +526,7 @@ except SystemExit:
     raise
 r = r[:op + 1] + body + r[cl:]
 renderer.write_text(r, encoding="utf-8")
-# Add the Numpad 0 shortcut to Minecraft keyboard input. No floating toggle is created.
+# Wire the visible INSERT shortcut to the actual global keyboard handler. No floating toggle is created.
 keyboard = locate("KeyboardListener")
 k = add_import(keyboard.read_text(encoding="utf-8"), "com.plutana.client.PlutanaScreen")
 k = add_import(k, "net.minecraft.client.Minecraft")
@@ -531,11 +537,11 @@ if not key_match: raise SystemExit("Could not locate KeyboardListener.onKeyEvent
 key_name, action_name = key_match.group(1), key_match.group(2)
 _, key_open, key_close = method_span(k, key_pattern, "KeyboardListener.onKeyEvent")
 key_body = k[key_open + 1:key_close]
-if "GLFW_KEY_KP_0" not in key_body:
-    key_body = "\n        if (" + action_name + " == GLFW.GLFW_PRESS && " + key_name + " == GLFW.GLFW_KEY_KP_0) {\n            if (Minecraft.getInstance().currentScreen instanceof PlutanaScreen) {\n                Minecraft.getInstance().displayGuiScreen(null);\n            } else if (Minecraft.getInstance().currentScreen == null) {\n                Minecraft.getInstance().displayGuiScreen(new PlutanaScreen(null));\n            }\n        }\n" + key_body
+if "GLFW_KEY_INSERT" not in key_body:
+    key_body = "\n        if (" + action_name + " == GLFW.GLFW_PRESS && " + key_name + " == GLFW.GLFW_KEY_INSERT) {\n            if (Minecraft.getInstance().currentScreen instanceof PlutanaScreen) {\n                Minecraft.getInstance().displayGuiScreen(null);\n            } else if (Minecraft.getInstance().currentScreen == null) {\n                Minecraft.getInstance().displayGuiScreen(new PlutanaScreen(null));\n            }\n        }\n" + key_body
     k = k[:key_open + 1] + key_body + k[key_close:]
 keyboard.write_text(k, encoding="utf-8")
-print("Patched standalone client: compact draggable menu, expanded visual settings, forest loading background, Numpad 0 shortcut.")
+print("Patched standalone client: compact draggable menu, expanded visual settings, forest loading background, Insert shortcut.")
 
 
 hooks_path = pkg / "PlutanaHooks.java"

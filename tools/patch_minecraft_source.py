@@ -293,11 +293,11 @@ public final class PlutanaScreen extends Screen {
  private boolean dragging=false,draggingWindow=false,pickerOpen=false,pickerOutline=false,dragWheel=false,pickerHeart=false,pickerWaypoint=false; private int sliderMode=-1;
  private int pendingAccent=0,displayAccent=0;
  private final List<Row> rows=new ArrayList<Row>();
- private static final int WHITE=0xFFF2F3F7,MUTED=0xFF9AA2AF,PANEL=0xC9141922,ROW=0xA51C222D;
+ private static final int WHITE=0xFFFFFFFF,MUTED=0xFFD0D8E4,PANEL=0xF0141922,ROW=0xFF202A36;
  private String hoverName="",hoverDescription=""; private int hoverX,hoverY;
  private static class Row {String n,d;int y;boolean toggle,on;Runnable run;Row(String n,String d,boolean t,boolean o,Runnable r){this.n=n;this.d=d;toggle=t;on=o;run=r;}}
  public PlutanaScreen(Screen p){super(new StringTextComponent("Plutana"));parent=p;PlutanaSettings.load();}
- @Override protected void init(){w=Math.min(560,width-24);h=Math.min(300,height-24);x=(width-w)/2;y=(height-h)/2;top=y+129;bottom=y+h-24;build();}
+ @Override protected void init(){w=Math.max(1,Math.min(680,width-16));h=Math.max(1,Math.min(440,height-16));x=(width-w)/2;y=(height-h)/2;top=y+129;bottom=y+h-24;build();}
  private void t(String n,String d,boolean v,Runnable r){rows.add(new Row(n,d,true,v,r));}
  private void a(String n,String d,Runnable r){rows.add(new Row(n,d,false,false,r));}
  private void build(){
@@ -356,9 +356,9 @@ public final class PlutanaScreen extends Screen {
   label(m,"PLUTANA CLIENT",x+58,y+10,WHITE);label(m,"MINECRAFT 1.16.5",x+59,y+27,MUTED);
   renderProfile(m,mx,my);
   AbstractGui.fill(m,x+1,y+49,x+w-1,y+84,0xD80B1018);
-  String[] names={"HUD","WAYPOINTS","BLOCKS","ENTITY","PERFORMANCE"};
+  String[] names=w<430?new String[]{"HUD","MARKS","BLOCK","ENTITY","MORE"}:new String[]{"HUD","WAYPOINTS","BLOCKS","ENTITY","PERFORMANCE"};
   int navW=(w-32)/5;
-  for(int i=0;i<5;i++){int nx=x+16+i*navW,ny=y+53,nw=navW-4; if(i==tab){panel(m,nx,ny,nx+nw,ny+27,ac);label(m,names[i],nx+10,ny+9,WHITE);}else{panel(m,nx,ny,nx+nw,ny+27,0x70202732);label(m,names[i],nx+10,ny+9,MUTED);}}
+  for(int i=0;i<5;i++){int nx=x+16+i*navW,ny=y+53,nw=navW-4; if(i==tab){panel(m,nx,ny,nx+nw,ny+27,ac);String tabLabel=fit(names[i],nw-8);label(m,tabLabel,nx+(nw-font.getStringWidth(tabLabel))/2,ny+9,WHITE);}else{panel(m,nx,ny,nx+nw,ny+27,0xFF202A36);String tabLabel=fit(names[i],nw-8);label(m,tabLabel,nx+(nw-font.getStringWidth(tabLabel))/2,ny+9,0xFFC4CEDB);}}
   int left=x+16,leftW=w-32,mid=left,midW=leftW;
   int contentTop=y+91,contentBottom=y+h-16;
   // Single full-width settings panel; color pickers live in their own tabs.
@@ -369,7 +369,7 @@ public final class PlutanaScreen extends Screen {
   int scW=Math.max(1,minecraft.getMainWindow().getWidth()/Math.max(1,minecraft.getMainWindow().getScaledWidth()));
   RenderSystem.enableScissor(left*scW,minecraft.getMainWindow().getHeight()-bottom*scW,leftW*scW,(bottom-top)*scW);
   int ry=top+3-scroll; hoverName="";hoverDescription="";
-  for(Row r:rows){r.y=ry;if(ry+28>=top&&ry<=bottom){int hover=mx>=left+5&&mx<=left+leftW-8&&my>=ry&&my<=ry+28?0x253F4A5C:0;panel(m,left+5,ry,left+leftW-8,ry+28,ROW|hover);int textWidth=leftW-64;label(m,fit(r.n,textWidth),left+12,ry+4,WHITE);label(m,fit(r.d,textWidth),left+12,ry+16,MUTED);if(r.toggle){int sx=left+leftW-49;AbstractGui.fill(m,sx,ry+6,sx+34,ry+22,r.on?ac:0xFF343B46);AbstractGui.fill(m,r.on?sx+19:sx+2,ry+8,r.on?sx+31:sx+14,ry+20,0xFFF1F3F7);}if(mx>=left+11&&mx<left+leftW-(r.toggle?57:8)&&my>=ry&&my<=ry+28){hoverName=r.n;hoverDescription=r.d;hoverX=(int)mx;hoverY=(int)my;}}ry+=32;}
+  for(Row r:rows){r.y=ry;if(ry+28>=top&&ry<=bottom){int hover=mx>=left+5&&mx<=left+leftW-8&&my>=ry&&my<=ry+28?0x253F4A5C:0;panel(m,left+5,ry,left+leftW-8,ry+28,ROW|hover);int textWidth=leftW-64;label(m,fit(r.n,textWidth),left+12,ry+4,WHITE);label(m,fit(r.d,textWidth),left+12,ry+16,MUTED);if(r.toggle){int sx=left+leftW-49;AbstractGui.fill(m,sx,ry+6,sx+34,ry+22,r.on?ac:0xFF586575);AbstractGui.fill(m,r.on?sx+19:sx+2,ry+8,r.on?sx+31:sx+14,ry+20,0xFFF1F3F7);}if(mx>=left+11&&mx<left+leftW-(r.toggle?57:8)&&my>=ry&&my<=ry+28){hoverName=r.n;hoverDescription=r.d;hoverX=(int)mx;hoverY=(int)my;}}ry+=32;}
   RenderSystem.disableScissor();
   AbstractGui.fill(m,x+218,y+13,x+284,y+34,0xFF252D39);label(m,"INSERT",x+229,y+20,WHITE);
   // Scrollbar and footer
@@ -416,7 +416,7 @@ public final class PlutanaScreen extends Screen {
  @Override public boolean mouseReleased(double mx,double my,int b){if(b==0){dragging=false;draggingWindow=false;dragWheel=false;sliderMode=-1;}return super.mouseReleased(mx,my,b);}
  @Override public boolean mouseScrolled(double mx,double my,double d){if(mx>=x+12&&mx<=x+w-12&&my>=top&&my<=bottom){scroll=Math.max(0,Math.min(max,scroll-(int)Math.signum(d)*32));return true;}return super.mouseScrolled(mx,my,d);}
  @Override public boolean keyPressed(int k,int s,int m){if(k==256){if(pickerOpen){pickerOpen=false;return true;}minecraft.displayGuiScreen(null);return true;}return super.keyPressed(k,s,m);}
- private void renderProfile(MatrixStack m,int mouseX,int mouseY){if(minecraft==null||minecraft.player==null)return;String username=minecraft.player.getName().getString();if(username==null||username.trim().isEmpty())username="Player";int px=x+w-170,py=y+3;AbstractGui.fill(m,px,py,px+158,py+43,0xFF1B222D);AbstractGui.fill(m,px,py,px+2,py+43,accent());try{float lookX=(float)((px+27)-mouseX);float lookY=(float)((py+21)-mouseY);InventoryScreen.drawEntityOnScreen(px+27,py+41,19,lookX,lookY,minecraft.player);}catch(Throwable ignored){}label(m,username.length()>13?username.substring(0,12)+"…":username,px+54,py+18,WHITE);}
+ private void renderProfile(MatrixStack m,int mouseX,int mouseY){if(minecraft==null||minecraft.player==null)return;String username=minecraft.player.getName().getString();if(username==null||username.trim().isEmpty())username="Player";if(w<430){int ax=x+w-27,ay=y+39;try{float lookX=(float)(ax-mouseX);float lookY=(float)(ay-50-mouseY);InventoryScreen.drawEntityOnScreen(ax,ay,14,lookX,lookY,minecraft.player);}catch(Throwable ignored){}return;}int px=x+w-170,py=y+3;AbstractGui.fill(m,px,py,px+158,py+43,0xFF1B222D);AbstractGui.fill(m,px,py,px+2,py+43,accent());try{float lookX=(float)((px+27)-mouseX);float lookY=(float)((py+41-50)-mouseY);InventoryScreen.drawEntityOnScreen(px+27,py+41,19,lookX,lookY,minecraft.player);}catch(Throwable ignored){}label(m,username.length()>13?username.substring(0,12)+"…":username,px+54,py+18,WHITE);}
  @Override public boolean isPauseScreen(){return true;}
 }
 

@@ -91,13 +91,11 @@ public sealed class LauncherForm : Form
         root.Controls.Add(nav);
         var brand = new Label { Text = "PLUTANA", Font = new Font("Segoe UI", 20, FontStyle.Bold), ForeColor = White, AutoSize = true, Location = new Point(18, 24) };
         nav.Controls.Add(brand);
-        var subtitle = new Label { Text = "MINECRAFT CLIENT", Font = new Font("Segoe UI", 8, FontStyle.Bold), ForeColor = Muted, AutoSize = true, Location = new Point(20, 56) };
-        nav.Controls.Add(subtitle);
-        AddNav("HOME", "Home", 110);
-        AddNav("VERSIONS", "Versions", 158);
-        AddNav("PROFILE", "Profile", 206);
-        AddNav("SETTINGS", "Settings", 254);
-        AddNav("CONSOLE", "Console", 302);
+        AddNav("HOME", "Home", 82);
+        AddNav("VERSIONS", "Versions", 130);
+        AddNav("PROFILE", "Profile", 178);
+        AddNav("SETTINGS", "Settings", 226);
+        AddNav("CONSOLE", "Console", 274);
 
         StyleButton(launchButton, White, Color.Black);
         launchButton.Font = new Font("Segoe UI", 10, FontStyle.Bold);

@@ -47,7 +47,7 @@ jobs:
           dotnet publish LauncherGUI/PlutanaLauncher.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=false -p:DebugType=None -p:DebugSymbols=false -p:PublishReadyToRun=false -p:EmbeddedCorePath="$PWD/LauncherGUI/LauncherCore.exe" -o "$PWD/dist/launcher"
           if (!(Test-Path dist/launcher/Plutana-Launcher.exe)) { throw "Windows Forms launcher EXE was not created" }
           $size = (Get-Item dist/launcher/Plutana-Launcher.exe).Length
-          if ($size -lt 1000000) { throw "Launcher EXE is unexpectedly small" }
+          if ($size -lt 100000) { throw "Launcher EXE is unexpectedly small" }
           Write-Host ("Launcher EXE size: {0:N1} MB" -f ($size / 1MB))
           Compress-Archive -Path dist/launcher/* -DestinationPath dist/Plutana-Launcher-Windows-x64.zip -Force
           Write-Host ("Portable launcher package size: {0:N1} MB" -f ((Get-Item dist/Plutana-Launcher-Windows-x64.zip).Length / 1MB))

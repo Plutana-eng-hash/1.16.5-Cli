@@ -32,6 +32,7 @@ public sealed class LauncherForm : Form
     public LauncherForm()
     {
         Text = "Plutana Launcher";
+        Program.Log("LauncherForm constructor entered.");
         StartPosition = FormStartPosition.CenterScreen;
         MinimumSize = new Size(1000, 680);
         Size = new Size(1180, 760);
@@ -43,7 +44,7 @@ public sealed class LauncherForm : Form
         BuildShell();
         LoadSettings();
         ShowPage("Home");
-        Shown += (_, _) => ValidateClient();
+        Shown += (_, _) => { Program.Log("Launcher window shown."); ValidateClient(); };
         FormClosing += (_, _) => SaveSettings();
     }
 
@@ -184,7 +185,7 @@ public sealed class LauncherForm : Form
         try
         {
             SaveSettings();
-            var core = EnsureCore();
+            var core = EnsureCore();\n            Program.Log("Launcher core path: " + core);
             var psi = new ProcessStartInfo(core, argument) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true };
             psi.Environment["PLUTANA_ROOT_DIR"] = AppContext.BaseDirectory;
             psi.Environment["PLUTANA_USERNAME"] = string.IsNullOrWhiteSpace(username.Text) ? "Player" : username.Text.Trim();
@@ -197,7 +198,7 @@ public sealed class LauncherForm : Form
             p.OutputDataReceived += (_, e) => { if (e.Data != null) AppendLog(e.Data); };
             p.ErrorDataReceived += (_, e) => { if (e.Data != null) AppendLog(e.Data); };
             p.Exited += (_, _) => BeginInvoke(new Action(() => { launchButton.Enabled = true; SetStatus(p.ExitCode == 0 ? "READY" : "CHECK CONSOLE"); AppendLog("Process finished with exit code " + p.ExitCode); }));
-            if (!p.Start()) throw new InvalidOperationException("Could not start launcher engine.");
+            if (!p.Start()) throw new InvalidOperationException("Could not start launcher engine.");\n            Program.Log("Launcher core process started. PID: " + p.Id);
             activeProcess = p;
             p.BeginOutputReadLine(); p.BeginErrorReadLine();
             launchButton.Enabled = false;
@@ -205,7 +206,7 @@ public sealed class LauncherForm : Form
             ShowPage("Console");
             await Task.CompletedTask;
         }
-        catch (Exception ex) { launchButton.Enabled = true; SetStatus("ERROR"); MessageBox.Show(this, ex.Message, "Plutana Launcher", MessageBoxButtons.OK, MessageBoxIcon.Error); }
+        catch (Exception ex) { Program.Log("Launcher core start failed: " + ex); launchButton.Enabled = true; SetStatus("ERROR"); MessageBox.Show(this, ex.Message + "\\n\\nLog: " + Program.LogPath, "Plutana Launcher", MessageBoxButtons.OK, MessageBoxIcon.Error); }
     }
 
     private string EnsureCore()
@@ -247,7 +248,7 @@ public sealed class LauncherForm : Form
     }
     private static void StyleButton(Button b, Color back, Color fore) { b.BackColor = back; b.ForeColor = fore; b.FlatStyle = FlatStyle.Flat; b.FlatAppearance.BorderSize = 0; b.Cursor = Cursors.Hand; }
     private void SetStatus(string text) { if (InvokeRequired) { BeginInvoke(new Action(() => SetStatus(text))); return; } status.Text = text; }
-    private void AppendLog(string line) { if (IsDisposed) return; if (InvokeRequired) { BeginInvoke(new Action(() => AppendLog(line))); return; } log.AppendText(line + Environment.NewLine); log.SelectionStart = log.TextLength; log.ScrollToCaret(); }
+    private void AppendLog(string line) { Program.Log(line); if (IsDisposed) return; if (InvokeRequired) { BeginInvoke(new Action(() => AppendLog(line))); return; } log.AppendText(line + Environment.NewLine); log.SelectionStart = log.TextLength; log.ScrollToCaret(); }
     private void LoadSettings()
     {
         try

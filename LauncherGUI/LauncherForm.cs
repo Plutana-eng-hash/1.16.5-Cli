@@ -334,8 +334,14 @@ public sealed class LauncherForm : Form
             psi.Environment["PLUTANA_VERSION_DIR"] = SelectedVersion?.Directory ?? "";
             psi.Environment["PLUTANA_USERNAME"] = string.IsNullOrWhiteSpace(username.Text) ? "Player" : username.Text.Trim();
             psi.Environment["PLUTANA_MEMORY"] = memory.Value.ToString();
-            psi.Environment["PLUTANA_GAME_DIR"] = string.IsNullOrWhiteSpace(gameDirectory.Text) ? Path.Combine(AppContext.BaseDirectory, ".minecraft") : gameDirectory.Text.Trim();
+            // Keep game data portable beside the launcher EXE.
+            var portableGameDir = Path.Combine(AppContext.BaseDirectory, ".minecraft");
+            Directory.CreateDirectory(portableGameDir);
+            psi.Environment["PLUTANA_GAME_DIR"] = portableGameDir;
             psi.Environment["PLUTANA_USE_PORTABLE"] = portableJava.Checked ? "1" : "0";
+            psi.Environment["TEMP"] = Path.Combine(AppContext.BaseDirectory, ".launcher-temp");
+            psi.Environment["TMP"] = Path.Combine(AppContext.BaseDirectory, ".launcher-temp");
+            Directory.CreateDirectory(psi.Environment["TEMP"]!);
             if (!string.IsNullOrWhiteSpace(javaPath.Text)) psi.Environment["PLUTANA_JAVA_PATH"] = javaPath.Text.Trim();
             psi.Environment["PLUTANA_GUI_MODE"] = "1";
             var p = new Process { StartInfo = psi, EnableRaisingEvents = true };
@@ -424,7 +430,8 @@ public sealed class LauncherForm : Form
             if (root.TryGetProperty("username", out var u)) username.Text = u.GetString() ?? "Player";
             if (root.TryGetProperty("skinLookup", out var s)) skinLookup = s.GetString() ?? username.Text;
             if (root.TryGetProperty("memory", out var m)) memory.Value = Math.Clamp(m.GetInt32(), memory.Minimum, memory.Maximum);
-            if (root.TryGetProperty("gameDirectory", out var g)) gameDirectory.Text = g.GetString() ?? "";
+            // Ignore old custom paths: portable mode always uses the local .minecraft folder.
+            gameDirectory.Text = Path.Combine(AppContext.BaseDirectory, ".minecraft");
             if (root.TryGetProperty("javaPath", out var j)) javaPath.Text = j.GetString() ?? "";
             if (root.TryGetProperty("portableJava", out var p)) portableJava.Checked = p.GetBoolean();
         }
@@ -436,6 +443,7 @@ public sealed class LauncherForm : Form
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(settingsPath)!);
+            gameDirectory.Text = Path.Combine(AppContext.BaseDirectory, ".minecraft");
             var data = new { username = username.Text.Trim(), skinLookup, memory = memory.Value, gameDirectory = gameDirectory.Text, javaPath = javaPath.Text, portableJava = portableJava.Checked };
             File.WriteAllText(settingsPath, JsonSerializer.Serialize(data, new JsonSerializerOptions { WriteIndented = true }));
         }

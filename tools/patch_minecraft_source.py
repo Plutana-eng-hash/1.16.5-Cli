@@ -130,6 +130,7 @@ public final class PlutanaSettings {
     public static boolean watermark = true, keystrokes = true, cpsCounter = true;
     public static boolean sessionTimer = true, armorDisplay = true, targetInfo = true;
     public static boolean waypointHud = true, waypointSet = false, lowUpdateRate = false;
+    public static boolean compassHud = true, targetBlockInfo = true;
     public static int waypointX = 0, waypointY = 0, waypointZ = 0;
     private static boolean loaded = false;
     private static final int[][] OUTLINE = {{80,190,255},{180,110,255},{255,190,70},{100,230,150},{255,255,255},{255,100,130}};
@@ -167,6 +168,8 @@ public final class PlutanaSettings {
             waypointY = Integer.parseInt(p.getProperty("world.waypointY", "0"));
             waypointZ = Integer.parseInt(p.getProperty("world.waypointZ", "0"));
             lowUpdateRate = Boolean.parseBoolean(p.getProperty("performance.lowUpdateRate", "false"));
+            compassHud = Boolean.parseBoolean(p.getProperty("hud.compass", "true"));
+            targetBlockInfo = Boolean.parseBoolean(p.getProperty("hud.targetBlock", "true"));
         } catch (Exception ignored) {}
     }
     public static void save() {
@@ -195,11 +198,13 @@ public final class PlutanaSettings {
         p.setProperty("world.waypointY", Integer.toString(waypointY));
         p.setProperty("world.waypointZ", Integer.toString(waypointZ));
         p.setProperty("performance.lowUpdateRate", Boolean.toString(lowUpdateRate));
+        p.setProperty("hud.compass", Boolean.toString(compassHud));
+        p.setProperty("hud.targetBlock", Boolean.toString(targetBlockInfo));
         Path path = Paths.get("config", "plutana-client.properties");
         try { Files.createDirectories(path.getParent()); try (OutputStream out = Files.newOutputStream(path)) { p.store(out, "Plutana Client settings"); } }
         catch (IOException ignored) {}
     }
-    public static void resetVisuals() { showFps=true; showMemory=false; hudBackground=true; crosshairDot=false; showCoordinates=true; entityEsp=false; espPlayers=true; espMobs=true; save(); }
+    public static void resetVisuals() { showFps=true; showMemory=false; hudBackground=true; crosshairDot=false; showCoordinates=true; watermark=true; keystrokes=true; cpsCounter=true; sessionTimer=true; armorDisplay=true; targetInfo=true; compassHud=true; targetBlockInfo=true; waypointHud=true; entityEsp=false; espPlayers=true; espMobs=true; save(); }
     public static int[] outline() { return OUTLINE[Math.floorMod(outlineColorIndex, OUTLINE.length)]; }
     public static float outlineRed() { load(); return outline()[0] / 255.0F; }
     public static float outlineGreen() { load(); return outline()[1] / 255.0F; }
@@ -249,6 +254,8 @@ public final class PlutanaScreen extends Screen {
    t("Session timer","Show time since this game session started",PlutanaSettings.sessionTimer,()->PlutanaSettings.sessionTimer=!PlutanaSettings.sessionTimer);
    t("Armor display","Show equipped armor durability",PlutanaSettings.armorDisplay,()->PlutanaSettings.armorDisplay=!PlutanaSettings.armorDisplay);
    t("Target information","Show target name, health and distance",PlutanaSettings.targetInfo,()->PlutanaSettings.targetInfo=!PlutanaSettings.targetInfo);
+   t("Direction compass","Show your facing direction",PlutanaSettings.compassHud,()->PlutanaSettings.compassHud=!PlutanaSettings.compassHud);
+   t("Target block card","Show name and coordinates of the block you are looking at",PlutanaSettings.targetBlockInfo,()->PlutanaSettings.targetBlockInfo=!PlutanaSettings.targetBlockInfo);
    a("Accent color: "+PlutanaSettings.accentName(),"Open the custom color wheel",()->{pendingAccent=PlutanaSettings.customAccentColor!=0?PlutanaSettings.customAccentColor:(PlutanaSettings.accent()&0xFFFFFF);pickerOpen=true;});
   } else if(tab==1){
    t("Waypoint HUD","Show distance to your saved waypoint",PlutanaSettings.waypointHud,()->PlutanaSettings.waypointHud=!PlutanaSettings.waypointHud);
@@ -262,6 +269,7 @@ public final class PlutanaScreen extends Screen {
    t("Players","Include player entities in outlines",PlutanaSettings.espPlayers,()->PlutanaSettings.espPlayers=!PlutanaSettings.espPlayers);
    t("Mobs","Include living mobs in outlines",PlutanaSettings.espMobs,()->PlutanaSettings.espMobs=!PlutanaSettings.espMobs);
    t("Target card","Show target information while looking at an entity",PlutanaSettings.targetInfo,()->PlutanaSettings.targetInfo=!PlutanaSettings.targetInfo);
+   t("Target block card","Show block name and coordinates while aiming at a block",PlutanaSettings.targetBlockInfo,()->PlutanaSettings.targetBlockInfo=!PlutanaSettings.targetBlockInfo);
   } else if(tab==4){
    t("Low-update HUD","Refresh custom HUD data every 5 ticks",PlutanaSettings.lowUpdateRate,()->PlutanaSettings.lowUpdateRate=!PlutanaSettings.lowUpdateRate);
    a("Lightweight HUD mode","Disable nonessential custom overlays",()->{PlutanaSettings.watermark=false;PlutanaSettings.keystrokes=false;PlutanaSettings.armorDisplay=false;PlutanaSettings.save();});
@@ -328,7 +336,7 @@ public final class PlutanaHooks {
  private static final Map<Entity,Boolean> ESP_ORIGINAL=new WeakHashMap<Entity,Boolean>();
  private static final Deque<Long> LEFT_CLICKS=new ArrayDeque<Long>(),RIGHT_CLICKS=new ArrayDeque<Long>();
  private static boolean leftDown=false,rightDown=false;
- private static long sessionStart=System.currentTimeMillis(),lastCacheTick=-1L;
+ private static long sessionStart=System.currentTimeMillis(),lastCacheTick=-1L,lastEspTick=-1L;
  private static String cachedTarget="";
  private static final int WHITE=0xFFF1F3F7;
  private static void updateEsp(Minecraft mc){
@@ -355,8 +363,9 @@ public final class PlutanaHooks {
   String n=e.getName().getString();if(e instanceof LivingEntity){LivingEntity le=(LivingEntity)e;n+="  "+String.format(java.util.Locale.ROOT,"%.1f/%.1f HP",le.getHealth(),le.getMaxHealth());}cachedTarget=n+"  "+String.format(java.util.Locale.ROOT,"%.1fm",mc.player.getDistance(e));
  }
  public static void render(MatrixStack s){
-  PlutanaSettings.load();Minecraft mc=Minecraft.getInstance();if(mc==null||mc.player==null||mc.world==null)return;updateEsp(mc);if(mc.gameSettings.hideGUI)return;
-  long tick=mc.player.ticksExisted;if(lastCacheTick<0||!PlutanaSettings.lowUpdateRate||tick-lastCacheTick>=5){updateTarget(mc);lastCacheTick=tick;}pollClicks(mc);
+  PlutanaSettings.load();Minecraft mc=Minecraft.getInstance();if(mc==null||mc.player==null||mc.world==null)return;
+  long tick=mc.player.ticksExisted;int scanInterval=PlutanaSettings.lowUpdateRate?5:1;if(lastEspTick<0||tick-lastEspTick>=scanInterval){updateEsp(mc);lastEspTick=tick;}if(mc.gameSettings.hideGUI)return;
+  if(lastCacheTick<0||tick-lastCacheTick>=scanInterval){updateTarget(mc);lastCacheTick=tick;}pollClicks(mc);
   int sw=mc.getMainWindow().getScaledWidth(),sh=mc.getMainWindow().getScaledHeight();
   if(PlutanaSettings.watermark){String brand="PLUTANA / 1.16.5";AbstractGui.fill(s,3,4,mc.fontRenderer.getStringWidth(brand)+18,24,0xB80A1019);AbstractGui.fill(s,3,4,mc.fontRenderer.getStringWidth(brand)+18,6,PlutanaSettings.accent());mc.fontRenderer.drawStringWithShadow(s,brand,8,10,WHITE);}
   int y=30;java.util.List<String> status=new java.util.ArrayList<String>();if(PlutanaSettings.showFps)status.add("FPS  "+Minecraft.getDebugFPS());if(PlutanaSettings.showMemory){Runtime rt=Runtime.getRuntime();status.add("MEM  "+((rt.totalMemory()-rt.freeMemory())/1048576L)+" / "+(rt.maxMemory()/1048576L)+" MB");}if(PlutanaSettings.showCoordinates){BlockPos p=mc.player.getPosition();status.add("XYZ  "+p.getX()+" "+p.getY()+" "+p.getZ());}
@@ -367,6 +376,8 @@ public final class PlutanaHooks {
   if(PlutanaSettings.armorDisplay){java.util.List<String> a=new java.util.ArrayList<String>();for(ItemStack it:mc.player.inventory.armorInventory){if(it==null||it.isEmpty())a.add("--");else if(it.isDamageable())a.add(String.valueOf(it.getMaxDamage()-it.getDamage()));else a.add("OK");}panel(s,mc,8,sh-42,"ARMOR",new String[]{"H "+a.get(3)+" C "+a.get(2)+" L "+a.get(1)+" B "+a.get(0)});}
   if(PlutanaSettings.targetInfo&&!cachedTarget.isEmpty())panel(s,mc,(sw-190)/2,sh-78,"TARGET",new String[]{cachedTarget});
   if(PlutanaSettings.waypointHud&&PlutanaSettings.waypointSet){double dx=PlutanaSettings.waypointX-mc.player.getPosX(),dy=PlutanaSettings.waypointY-mc.player.getPosY(),dz=PlutanaSettings.waypointZ-mc.player.getPosZ();double dist=Math.sqrt(dx*dx+dy*dy+dz*dz);panel(s,mc,sw-150,38,"WAYPOINT",new String[]{String.format(java.util.Locale.ROOT,"%.1fm",dist),"XYZ "+PlutanaSettings.waypointX+" "+PlutanaSettings.waypointY+" "+PlutanaSettings.waypointZ});}
+  if(PlutanaSettings.compassHud){float yaw=mc.player.rotationYaw%360.0F;if(yaw<0)yaw+=360.0F;String[] dirs={"S","SW","W","NW","N","NE","E","SE"};int index=Math.round(yaw/45.0F)%8;panel(s,mc,(sw-78)/2,8,"COMPASS",new String[]{dirs[index]+"  "+Math.round(yaw)+"°"});}
+  if(PlutanaSettings.targetBlockInfo&&mc.objectMouseOver instanceof net.minecraft.util.math.BlockRayTraceResult){BlockPos bp=((net.minecraft.util.math.BlockRayTraceResult)mc.objectMouseOver).getPos();String block=mc.world.getBlockState(bp).getBlock().getName().getString();panel(s,mc,(sw-190)/2,sh-48,"BLOCK",new String[]{block+"  "+bp.getX()+" "+bp.getY()+" "+bp.getZ()});}
   if(PlutanaSettings.crosshairDot){int cx=sw/2,cy=sh/2;AbstractGui.fill(s,cx-1,cy-1,cx+2,cy+2,0xFFFFFFFF);}
  }
 }

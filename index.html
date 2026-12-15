@@ -1,14 +1,99 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Plutana Client</title>
-  <style>
-    *{box-sizing:border-box}html,body{margin:0;min-height:100%;background:#090909;color:#fff;font-family:Arial,Helvetica,sans-serif}
-    main{min-height:100vh;display:grid;place-items:center;text-align:center;padding:24px}
-    h1{margin:0;font-size:clamp(2.5rem,8vw,5rem);font-weight:800;letter-spacing:.08em}
-  </style>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#090909"><meta name="description" content="Download Plutana Client for Minecraft 1.16.5.">
+<title>Plutana Client</title>
+<style>
+:root{color-scheme:dark;--bg:#08090b;--panel:#111317;--panel2:#171a20;--line:#292d35;--muted:#9299a5;--white:#f5f6f8;--accent:#c9a7ff;--green:#9ee6b2}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% -15%,#28232f 0%,#111217 34%,var(--bg) 72%);color:var(--white);font-family:Inter,Segoe UI,Arial,sans-serif;min-height:100vh}
+.wrap{width:min(1120px,calc(100% - 36px));margin:auto;padding:30px 0 52px}
+.top{display:flex;align-items:center;justify-content:space-between;border:1px solid var(--line);background:#0d0f12cc;padding:13px 17px;border-radius:14px}
+.brand{display:flex;gap:11px;align-items:center;font-size:13px;font-weight:850;letter-spacing:.15em}.mark{width:29px;height:29px;border:1px solid #858b96;border-radius:8px;display:grid;place-items:center;font-weight:900}
+.top small{color:var(--muted);font-size:11px;letter-spacing:.12em}
+.hero{display:grid;grid-template-columns:1fr 1.05fr;gap:34px;align-items:center;padding:70px 0 58px}
+.eyebrow{color:#c5a4f4;font-size:11px;font-weight:800;letter-spacing:.2em;text-transform:uppercase}
+h1{font-size:clamp(40px,6vw,70px);line-height:.98;letter-spacing:-.055em;margin:16px 0 18px}.lead{max-width:450px;color:#aeb4be;line-height:1.7;font-size:15px}
+.actions{display:flex;gap:12px;flex-wrap:wrap;margin-top:27px}
+button,.linkbtn{border:1px solid var(--line);border-radius:9px;padding:13px 17px;background:#171a20;color:white;font-weight:750;font-size:12px;letter-spacing:.06em;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:9px;transition:.18s}
+button:hover,.linkbtn:hover{border-color:#777f8c;transform:translateY(-1px)}
+.primary{background:#f0f1f4;color:#111318;border-color:#f0f1f4}.primary:hover{background:#fff}
+button:disabled{opacity:.45;cursor:not-allowed;transform:none}
+.note{color:#858d99;font-size:11px;margin-top:13px;line-height:1.5}
+.preview{border:1px solid #343842;background:#0b0d11;border-radius:17px;padding:11px;box-shadow:0 28px 80px #0009;transform:rotate(.5deg)}
+.preview img{display:block;width:100%;height:auto;border-radius:10px}
+.section{border:1px solid var(--line);background:linear-gradient(145deg,#12151a,#0d0f12);border-radius:15px;padding:25px;margin:0 0 17px}
+.section-head{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:18px}
+h2{font-size:13px;letter-spacing:.14em;margin:0}.muted{color:var(--muted);font-size:12px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.field{display:grid;gap:9px}.field label{font-size:10px;font-weight:800;letter-spacing:.14em;color:#a3aab5}
+select{width:100%;background:#090b0e;border:1px solid #333842;border-radius:8px;color:#f3f4f6;padding:13px;font-size:13px;outline:none}
+.info{background:#0a0c0f;border:1px solid #262a31;border-radius:9px;padding:13px;color:#c4cad3;font-size:12px;line-height:1.6;min-height:76px}
+.status{display:inline-flex;align-items:center;gap:7px;color:var(--muted);font-size:11px}.dot{width:7px;height:7px;border-radius:50%;background:#777}.dot.ok{background:#85d9a0;box-shadow:0 0 10px #85d9a055}.dot.warn{background:#e7c27c}
+.footer{display:flex;justify-content:space-between;gap:12px;color:#6f7783;font-size:11px;padding:18px 3px}
+@media(max-width:760px){.hero{grid-template-columns:1fr;padding:48px 0 35px;gap:28px}.preview{transform:none}.grid{grid-template-columns:1fr}.section{padding:18px}.footer{flex-direction:column}}
+</style>
 </head>
-<body><main><h1>PLUTANA CLIENT</h1></main></body>
-</html>
+<body><div class="wrap">
+<header class="top"><div class="brand"><span class="mark">P</span> PLUTANA CLIENT</div><small>MINECRAFT JAVA · 1.16.5</small></header>
+<main>
+<section class="hero">
+<div><div class="eyebrow">A cleaner way to play</div><h1>PLUTANA<br>CLIENT.</h1><p class="lead">Your Minecraft 1.16.5 client, launcher and portable Java runtime together. Download the complete Windows package and launch it when you're ready.</p>
+<div class="actions"><button class="primary" id="download" disabled>↓ &nbsp; CHECKING LATEST BUILD…</button><a class="linkbtn" href="https://github.com/Plutana-eng-hash/1.16.5-Cli/releases" target="_blank" rel="noopener">ALL RELEASES ↗</a></div>
+<div class="note" id="downloadNote">The ZIP includes the launcher, client files, portable Java 8 and local game folder. It will not auto-run.</div>
+</div>
+<div class="preview"><img src="menu-preview.svg" alt="Preview of the Plutana Client launcher menu"></div>
+</section>
+<section class="section">
+<div class="section-head"><h2>VERSION CENTER</h2><span class="status"><i class="dot" id="statusDot"></i><span id="statusText">Checking releases…</span></span></div>
+<div class="grid">
+<div class="field"><label for="versionPicker">CLIENT VERSION</label><select id="versionPicker" disabled><option>Loading available versions…</option></select></div>
+<div class="field"><label>SELECTED BUILD</label><div class="info" id="versionInfo">Fetching published client versions and release metadata…</div></div>
+</div>
+<div class="actions" style="margin-top:15px"><button id="check" type="button">↻ &nbsp; CHECK FOR UPDATES</button><a class="linkbtn" id="clientRelease" href="https://github.com/Plutana-eng-hash/1.16.5-Cli/releases" target="_blank" rel="noopener">CLIENT RELEASE ↗</a></div>
+</section>
+</main>
+<footer class="footer"><span>PLUTANA CLIENT · COMMUNITY BUILD</span><span>Built for Minecraft Java 1.16.5</span></footer>
+</div>
+<script>
+const API='https://api.github.com/repos/Plutana-eng-hash/1.16.5-Cli';
+const PACKAGE_TAG='plutana-launcher-windows';
+const CLIENT_TAG='plutana-client-1.16.5-standalone';
+const $=id=>document.getElementById(id);
+let clientReleases=[];
+function stamp(value){if(!value)return 'Date unavailable';return new Date(value).toLocaleString(undefined,{year:'numeric',month:'short',day:'numeric'});}
+function setStatus(text,kind=''){ $('statusText').textContent=text;$('statusDot').className='dot '+kind; }
+async function json(url){const r=await fetch(url,{headers:{Accept:'application/vnd.github+json'}});if(!r.ok)throw new Error('GitHub returned '+r.status);return r.json();}
+function usableClientRelease(r){const names=(r.assets||[]).map(a=>a.name.toLowerCase());return !r.draft&&names.some(n=>n.endsWith('.jar'))&&names.some(n=>n.endsWith('.json'));}
+async function loadReleases(){
+ $('download').disabled=true;$('download').textContent='↓  CHECKING LATEST BUILD…';setStatus('Checking GitHub releases…');
+ try{
+  const [pkg,all]=await Promise.all([json(API+'/releases/tags/'+PACKAGE_TAG),json(API+'/releases?per_page=50')]);
+  const zip=(pkg.assets||[]).find(a=>a.name==='Plutana-Client-Windows-x64.zip'||a.name==='Plutana-Launcher-Windows-x64.zip');
+  if(!zip)throw new Error('The latest package release does not contain the portable ZIP yet.');
+  $('download').disabled=false;$('download').textContent='↓  DOWNLOAD FULL WINDOWS PACKAGE';
+  $('download').onclick=()=>{window.location.href=zip.browser_download_url;};
+  $('downloadNote').textContent='Latest package: '+pkg.tag_name+' · Published '+stamp(pkg.published_at)+'. ZIP includes the launcher, versions folder, portable Java 8 and .minecraft.';
+  clientReleases=all.filter(usableClientRelease).sort((a,b)=>new Date(b.published_at)-new Date(a.published_at));
+  const preferred=clientReleases.find(r=>r.tag_name===CLIENT_TAG)||clientReleases[0];
+  const picker=$('versionPicker');picker.innerHTML='';
+  for(const r of clientReleases){const o=document.createElement('option');o.value=r.tag_name;o.textContent=(r.name||r.tag_name)+' · '+r.tag_name;picker.appendChild(o);}
+  if(preferred)picker.value=preferred.tag_name;
+  picker.disabled=clientReleases.length===0;
+  showSelected();
+  $('clientRelease').href=preferred?preferred.html_url:'https://github.com/Plutana-eng-hash/1.16.5-Cli/releases';
+  setStatus('Latest package found','ok');
+ }catch(e){setStatus('Release check failed','warn');$('download').textContent='PACKAGE NOT AVAILABLE';$('downloadNote').textContent=e.message+' · Open All Releases to check manually.';$('versionInfo').textContent='Could not load release data: '+e.message;}
+}
+function showSelected(){
+ const r=clientReleases.find(x=>x.tag_name===$('versionPicker').value);if(!r)return;
+ const assets=(r.assets||[]).map(a=>a.name);
+ const jar=assets.find(n=>n.toLowerCase().endsWith('.jar'))||'JAR unavailable';
+ const manifest=assets.find(n=>n.toLowerCase().endsWith('.json'))||'JSON unavailable';
+ $('versionInfo').textContent=(r.name||r.tag_name)+'\nTag: '+r.tag_name+'\nPublished: '+stamp(r.published_at)+'\nFiles: '+jar+' + '+manifest;
+ $('clientRelease').href=r.html_url;
+}
+$('versionPicker').addEventListener('change',showSelected);
+$('check').addEventListener('click',loadReleases);
+loadReleases();
+</script></body></html>

@@ -311,66 +311,64 @@ public final class PlutanaScreen extends Screen {
 import com.mojang.blaze3d.matrix.MatrixStack;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.AbstractGui;
-import net.minecraft.util.math.BlockPos;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.EntityRayTraceResult;
+import net.minecraft.util.math.RayTraceResult;
+import net.minecraft.item.ItemStack;
+import org.lwjgl.glfw.GLFW;
+import java.util.ArrayDeque;
+import java.util.Deque;
 import java.util.Map;
 import java.util.WeakHashMap;
-
 public final class PlutanaHooks {
-    private PlutanaHooks() {}
-    private static final Map<Entity, Boolean> ESP_ORIGINAL = new WeakHashMap<Entity, Boolean>();
-    private static void updateEsp(Minecraft mc) {
-        if (!PlutanaSettings.entityEsp) { for (Map.Entry<Entity, Boolean> e : ESP_ORIGINAL.entrySet()) { try { e.getKey().setGlowing(e.getValue()); } catch (Exception ignored) {} } ESP_ORIGINAL.clear(); return; }
-        for (Entity entity : mc.world.getAllEntities()) {
-            if (!(entity instanceof LivingEntity) || entity == mc.player) continue;
-            boolean allowed = entity instanceof PlayerEntity ? PlutanaSettings.espPlayers : PlutanaSettings.espMobs;
-            if (!allowed) { Boolean old=ESP_ORIGINAL.remove(entity); if(old!=null) entity.setGlowing(old); continue; }
-            if (!ESP_ORIGINAL.containsKey(entity)) ESP_ORIGINAL.put(entity,entity.isGlowing());
-            entity.setGlowing(true);
-        }
-    }
-    private static String fpsText(Minecraft mc) {
-        String[] fields = {"fpsString", "fpsDebugString", "debugFPSString", "debugFPS", "fps"};
-        for (String name : fields) {
-            try {
-                java.lang.reflect.Field f = Minecraft.class.getDeclaredField(name);
-                f.setAccessible(true);
-                Object value = f.get(java.lang.reflect.Modifier.isStatic(f.getModifiers()) ? null : mc);
-                if (value != null) return String.valueOf(value);
-            } catch (Exception ignored) {}
-        }
-        return "n/a";
-    }
-    public static void render(MatrixStack stack) {
-        PlutanaSettings.load();
-        Minecraft mc = Minecraft.getInstance();
-        if (mc == null || mc.player == null || mc.world == null) return;
-        updateEsp(mc);
-        if (mc.gameSettings.hideGUI) return;
-        int x = 8, y = 8;
-        int lines = (PlutanaSettings.showFps ? 1 : 0) + (PlutanaSettings.showMemory ? 1 : 0) + (PlutanaSettings.showCoordinates ? 1 : 0);
-        if (lines > 0) {
-            if (PlutanaSettings.hudBackground) AbstractGui.fill(stack,x-4,y-4,x+150,y+lines*12+2,0x900B1018);
-            if (PlutanaSettings.showFps) {
-                mc.fontRenderer.drawStringWithShadow(stack,"FPS  " + fpsText(mc),x,y,PlutanaSettings.accent()); y += 12;
-            }
-            if (PlutanaSettings.showMemory) {
-                Runtime rt = Runtime.getRuntime();
-                long used = (rt.totalMemory()-rt.freeMemory())/1048576L, total = rt.maxMemory()/1048576L;
-                mc.fontRenderer.drawStringWithShadow(stack,"MEM  " + used + " / " + total + " MB",x,y,0xFFE4EAF2); y += 12;
-            }
-            if (PlutanaSettings.showCoordinates) {
-                BlockPos pos = mc.player.getPosition();
-                mc.fontRenderer.drawStringWithShadow(stack,"XYZ  " + pos.getX() + "  " + pos.getY() + "  " + pos.getZ(),x,y,0xFFE4EAF2);
-            }
-        }
-        if (PlutanaSettings.crosshairDot) {
-            int cx = mc.getMainWindow().getScaledWidth()/2, cy = mc.getMainWindow().getScaledHeight()/2;
-            AbstractGui.fill(stack,cx-1,cy-1,cx+2,cy+2,0xFFFFFFFF);
-        }
-    }
+ private PlutanaHooks(){}
+ private static final Map<Entity,Boolean> ESP_ORIGINAL=new WeakHashMap<Entity,Boolean>();
+ private static final Deque<Long> LEFT_CLICKS=new ArrayDeque<Long>(),RIGHT_CLICKS=new ArrayDeque<Long>();
+ private static boolean leftDown=false,rightDown=false;
+ private static long sessionStart=System.currentTimeMillis(),lastCacheTick=-1L;
+ private static String cachedTarget="";
+ private static final int WHITE=0xFFF1F3F7;
+ private static void updateEsp(Minecraft mc){
+  if(!PlutanaSettings.entityEsp){for(Map.Entry<Entity,Boolean> e:ESP_ORIGINAL.entrySet()){try{e.getKey().setGlowing(e.getValue());}catch(Throwable ignored){}}ESP_ORIGINAL.clear();return;}
+  for(Entity e:mc.world.getAllEntities()){if(!(e instanceof LivingEntity)||e==mc.player)continue;boolean allowed=e instanceof PlayerEntity?PlutanaSettings.espPlayers:PlutanaSettings.espMobs;if(!allowed){Boolean old=ESP_ORIGINAL.remove(e);if(old!=null)e.setGlowing(old);continue;}if(!ESP_ORIGINAL.containsKey(e))ESP_ORIGINAL.put(e,e.isGlowing());e.setGlowing(true);}
+ }
+ private static void pollClicks(Minecraft mc){
+  long win=mc.getMainWindow().getHandle();boolean l=GLFW.glfwGetMouseButton(win,GLFW.GLFW_MOUSE_BUTTON_LEFT)==GLFW.GLFW_PRESS;boolean r=GLFW.glfwGetMouseButton(win,GLFW.GLFW_MOUSE_BUTTON_RIGHT)==GLFW.GLFW_PRESS;long now=System.currentTimeMillis();
+  if(l&&!leftDown)LEFT_CLICKS.addLast(now);if(r&&!rightDown)RIGHT_CLICKS.addLast(now);leftDown=l;rightDown=r;
+  while(!LEFT_CLICKS.isEmpty()&&now-LEFT_CLICKS.peekFirst()>1000L)LEFT_CLICKS.removeFirst();while(!RIGHT_CLICKS.isEmpty()&&now-RIGHT_CLICKS.peekFirst()>1000L)RIGHT_CLICKS.removeFirst();
+ }
+ private static void panel(MatrixStack s,Minecraft mc,int x,int y,String title,String[] lines){
+  int width=mc.fontRenderer.getStringWidth(title);for(String line:lines)width=Math.max(width,mc.fontRenderer.getStringWidth(line));width+=16;int height=20+lines.length*11;
+  AbstractGui.fill(s,x,y,x+width,y+height,0xB80A1019);AbstractGui.fill(s,x,y,x+width,y+2,PlutanaSettings.accent());mc.fontRenderer.drawStringWithShadow(s,title,x+8,y+6,PlutanaSettings.accent());
+  for(int i=0;i<lines.length;i++)mc.fontRenderer.drawStringWithShadow(s,lines[i],x+8,y+20+i*11,WHITE);
+ }
+ private static void drawKeys(MatrixStack s,Minecraft mc,int x,int y){
+  String[] names={"W","A","S","D"};boolean[] down={mc.gameSettings.keyBindForward.isKeyDown(),mc.gameSettings.keyBindLeft.isKeyDown(),mc.gameSettings.keyBindBack.isKeyDown(),mc.gameSettings.keyBindRight.isKeyDown()};int[] xs={22,0,22,44},ys={0,22,22,22};
+  for(int i=0;i<4;i++){AbstractGui.fill(s,x+xs[i],y+ys[i],x+xs[i]+20,y+ys[i]+20,down[i]?PlutanaSettings.accent():0xB8202835);mc.fontRenderer.drawStringWithShadow(s,names[i],x+xs[i]+7,y+ys[i]+6,WHITE);}
+  boolean jump=mc.gameSettings.keyBindJump.isKeyDown(),sprint=mc.gameSettings.keyBindSprint.isKeyDown();AbstractGui.fill(s,x,y+44,x+42,y+62,jump?PlutanaSettings.accent():0xB8202835);mc.fontRenderer.drawStringWithShadow(s,"JUMP",x+7,y+49,WHITE);AbstractGui.fill(s,x+45,y+44,x+90,y+62,sprint?PlutanaSettings.accent():0xB8202835);mc.fontRenderer.drawStringWithShadow(s,"SPRINT",x+50,y+49,WHITE);
+ }
+ private static void updateTarget(Minecraft mc){
+  cachedTarget="";if(mc.objectMouseOver==null||mc.objectMouseOver.getType()!=RayTraceResult.Type.ENTITY||!(mc.objectMouseOver instanceof EntityRayTraceResult))return;Entity e=((EntityRayTraceResult)mc.objectMouseOver).getEntity();if(e==null)return;
+  String n=e.getName().getString();if(e instanceof LivingEntity){LivingEntity le=(LivingEntity)e;n+="  "+String.format(java.util.Locale.ROOT,"%.1f/%.1f HP",le.getHealth(),le.getMaxHealth());}cachedTarget=n+"  "+String.format(java.util.Locale.ROOT,"%.1fm",mc.player.getDistance(e));
+ }
+ public static void render(MatrixStack s){
+  PlutanaSettings.load();Minecraft mc=Minecraft.getInstance();if(mc==null||mc.player==null||mc.world==null)return;updateEsp(mc);if(mc.gameSettings.hideGUI)return;
+  long tick=mc.player.ticksExisted;if(lastCacheTick<0||!PlutanaSettings.lowUpdateRate||tick-lastCacheTick>=5){updateTarget(mc);lastCacheTick=tick;}pollClicks(mc);
+  int sw=mc.getMainWindow().getScaledWidth(),sh=mc.getMainWindow().getScaledHeight();
+  if(PlutanaSettings.watermark){String brand="PLUTANA / 1.16.5";AbstractGui.fill(s,3,4,mc.fontRenderer.getStringWidth(brand)+18,24,0xB80A1019);AbstractGui.fill(s,3,4,mc.fontRenderer.getStringWidth(brand)+18,6,PlutanaSettings.accent());mc.fontRenderer.drawStringWithShadow(s,brand,8,10,WHITE);}
+  int y=30;java.util.List<String> status=new java.util.ArrayList<String>();if(PlutanaSettings.showFps)status.add("FPS  "+Minecraft.getDebugFPS());if(PlutanaSettings.showMemory){Runtime rt=Runtime.getRuntime();status.add("MEM  "+((rt.totalMemory()-rt.freeMemory())/1048576L)+" / "+(rt.maxMemory()/1048576L)+" MB");}if(PlutanaSettings.showCoordinates){BlockPos p=mc.player.getPosition();status.add("XYZ  "+p.getX()+" "+p.getY()+" "+p.getZ());}
+  if(!status.isEmpty()){if(PlutanaSettings.hudBackground)panel(s,mc,8,y,"STATUS",status.toArray(new String[0]));else for(String line:status){mc.fontRenderer.drawStringWithShadow(s,line,8,y,WHITE);y+=12;}}
+  if(PlutanaSettings.keystrokes)drawKeys(s,mc,8,sh-84);
+  if(PlutanaSettings.cpsCounter){String cps="LMB "+LEFT_CLICKS.size()+" CPS   RMB "+RIGHT_CLICKS.size()+" CPS";panel(s,mc,sw-mc.fontRenderer.getStringWidth(cps)-34,8,"INPUT",new String[]{cps});}
+  if(PlutanaSettings.sessionTimer){long sec=(System.currentTimeMillis()-sessionStart)/1000L;String time=String.format(java.util.Locale.ROOT,"%02d:%02d:%02d",sec/3600,(sec/60)%60,sec%60);panel(s,mc,sw-112,sh-39,"SESSION",new String[]{time});}
+  if(PlutanaSettings.armorDisplay){java.util.List<String> a=new java.util.ArrayList<String>();for(ItemStack it:mc.player.inventory.armorInventory){if(it==null||it.isEmpty())a.add("--");else if(it.isDamageable())a.add(String.valueOf(it.getMaxDamage()-it.getDamage()));else a.add("OK");}panel(s,mc,8,sh-42,"ARMOR",new String[]{"H "+a.get(3)+" C "+a.get(2)+" L "+a.get(1)+" B "+a.get(0)});}
+  if(PlutanaSettings.targetInfo&&!cachedTarget.isEmpty())panel(s,mc,(sw-190)/2,sh-78,"TARGET",new String[]{cachedTarget});
+  if(PlutanaSettings.waypointHud&&PlutanaSettings.waypointSet){double dx=PlutanaSettings.waypointX-mc.player.getPosX(),dy=PlutanaSettings.waypointY-mc.player.getPosY(),dz=PlutanaSettings.waypointZ-mc.player.getPosZ();double dist=Math.sqrt(dx*dx+dy*dy+dz*dz);panel(s,mc,sw-150,38,"WAYPOINT",new String[]{String.format(java.util.Locale.ROOT,"%.1fm",dist),"XYZ "+PlutanaSettings.waypointX+" "+PlutanaSettings.waypointY+" "+PlutanaSettings.waypointZ});}
+  if(PlutanaSettings.crosshairDot){int cx=sw/2,cy=sh/2;AbstractGui.fill(s,cx-1,cy-1,cx+2,cy+2,0xFFFFFFFF);}
+ }
 }
 ''', encoding="utf-8")
 

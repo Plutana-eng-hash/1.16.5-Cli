@@ -17,8 +17,12 @@ internal static class Program
     [STAThread]
     private static void Main()
     {
+        ConfigurePortableFolders();
         Log("========== PLUTANA LAUNCHER STARTING ==========");
         Log("Executable folder: " + AppContext.BaseDirectory);
+        Log("Portable TEMP: " + Environment.GetEnvironmentVariable("TEMP"));
+        Log("Game data: " + Path.Combine(AppContext.BaseDirectory, ".minecraft"));
+        Log("Portable Java folder: " + Path.Combine(AppContext.BaseDirectory, "portable-java"));
         Log("OS: " + Environment.OSVersion + " | 64-bit: " + Environment.Is64BitOperatingSystem);
         Log(".NET: " + Environment.Version);
 
@@ -43,6 +47,32 @@ internal static class Program
         catch (Exception ex)
         {
             ShowFatalError(ex);
+        }
+    }
+
+    private static void ConfigurePortableFolders()
+    {
+        // WinForms creates activation-context files in TEMP during startup.
+        // Replace stale machine TEMP/TMP paths before ApplicationConfiguration.Initialize().
+        var root = AppContext.BaseDirectory;
+        var temp = Path.Combine(root, ".launcher-temp");
+        try
+        {
+            Directory.CreateDirectory(temp);
+            Environment.SetEnvironmentVariable("TEMP", temp, EnvironmentVariableTarget.Process);
+            Environment.SetEnvironmentVariable("TMP", temp, EnvironmentVariableTarget.Process);
+            Environment.SetEnvironmentVariable("DOTNET_BUNDLE_EXTRACT_BASE_DIR", temp, EnvironmentVariableTarget.Process);
+            Directory.CreateDirectory(Path.Combine(root, ".minecraft"));
+            Directory.CreateDirectory(Path.Combine(root, "portable-java"));
+            Directory.CreateDirectory(Path.Combine(root, "versions"));
+        }
+        catch (Exception ex)
+        {
+            Log("Portable folder setup warning: " + ex);
+            var fallback = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Plutana", "temp");
+            Directory.CreateDirectory(fallback);
+            Environment.SetEnvironmentVariable("TEMP", fallback, EnvironmentVariableTarget.Process);
+            Environment.SetEnvironmentVariable("TMP", fallback, EnvironmentVariableTarget.Process);
         }
     }
 

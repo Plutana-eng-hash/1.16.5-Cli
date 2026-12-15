@@ -474,13 +474,12 @@ public final class PlutanaHooks {
   for(int i=0;i<lines.length;i++)mc.fontRenderer.drawStringWithShadow(s,lines[i],x+8,y+20+i*11,WHITE);
  }
  private static void drawEquipment(MatrixStack s,Minecraft mc,ItemStack stack,int x,int y){
-  AbstractGui.fill(s,x,y,x+37,y+26,0xB80A1019);
-  AbstractGui.fill(s,x,y,x+37,y+1,PlutanaSettings.accent());
-  try{mc.getItemRenderer().renderItemAndEffectIntoGUI(stack,x+1,y+2);}catch(Throwable ignored){}
+  // Minimal icon-and-number layout: no card, panel, border, or background.
+  try{mc.getItemRenderer().renderItemAndEffectIntoGUI(stack,x,y);}catch(Throwable ignored){}
   int remaining=100;
   if(stack.isDamageable()&&stack.getMaxDamage()>0)remaining=Math.max(0,Math.min(100,(stack.getMaxDamage()-stack.getDamage())*100/stack.getMaxDamage()));
   int color=remaining>50?0xFF62D98B:(remaining>20?0xFFFFC857:0xFFFF6262);
-  mc.fontRenderer.drawStringWithShadow(s,remaining+"%",x+20,y+9,color);
+  mc.fontRenderer.drawStringWithShadow(s,Integer.toString(remaining),x+17,y+4,color);
  }
  private static void drawKeys(MatrixStack s,Minecraft mc,int x,int y){
   String[] names={"W","A","S","D"};boolean[] down={mc.gameSettings.keyBindForward.isKeyDown(),mc.gameSettings.keyBindLeft.isKeyDown(),mc.gameSettings.keyBindBack.isKeyDown(),mc.gameSettings.keyBindRight.isKeyDown()};int[] xs={22,0,22,44},ys={0,22,22,22};
@@ -503,20 +502,21 @@ public final class PlutanaHooks {
   if(PlutanaSettings.keystrokes)drawKeys(s,mc,8,sh-108);
   if(PlutanaSettings.cpsCounter){String cps="LMB "+LEFT_CLICKS.size()+" CPS   RMB "+RIGHT_CLICKS.size()+" CPS";panel(s,mc,sw-mc.fontRenderer.getStringWidth(cps)-34,8,"INPUT",new String[]{cps});}
   if(PlutanaSettings.sessionTimer){long sec=(System.currentTimeMillis()-sessionStart)/1000L;String time=String.format(java.util.Locale.ROOT,"%02d:%02d:%02d",sec/3600,(sec/60)%60,sec%60);panel(s,mc,sw-112,sh-39,"SESSION",new String[]{time});}
-  // Never draw the equipment strip over an open vanilla inventory/container.
+  // Compact vertical equipment stack at the lower-left edge; hidden over inventories.
   if(PlutanaSettings.armorDisplay && !(mc.currentScreen instanceof net.minecraft.client.gui.screen.inventory.ContainerScreen)){
-   int slotX=8,slotY=sh-34;
-   // Main-hand tool comes first at the far left and appears only while held.
+   java.util.List<ItemStack> equipment=new java.util.ArrayList<ItemStack>();
+   // Held main-hand tool is first and appears only while it is actually held.
    ItemStack held=mc.player.getHeldItemMainhand();
-   if(held!=null&&!held.isEmpty()&&held.isDamageable()){drawEquipment(s,mc,held,slotX,slotY);slotX+=41;}
+   if(held!=null&&!held.isEmpty()&&held.isDamageable())equipment.add(held);
    // Armor inventory order is boots, leggings, chestplate, helmet.
    for(int armorIndex=3;armorIndex>=0;armorIndex--){
     ItemStack equipped=mc.player.inventory.armorInventory.get(armorIndex);
-    if(equipped==null||equipped.isEmpty())continue;
-    drawEquipment(s,mc,equipped,slotX,slotY);slotX+=41;
+    if(equipped!=null&&!equipped.isEmpty())equipment.add(equipped);
    }
    ItemStack offhand=mc.player.getHeldItemOffhand();
-   if(offhand!=null&&!offhand.isEmpty()&&offhand.isDamageable())drawEquipment(s,mc,offhand,slotX,slotY);
+   if(offhand!=null&&!offhand.isEmpty()&&offhand.isDamageable())equipment.add(offhand);
+   int rowY=sh-12-equipment.size()*18;
+   for(ItemStack item:equipment){drawEquipment(s,mc,item,6,rowY);rowY+=18;}
   }
   if(PlutanaSettings.targetInfo&&!cachedTarget.isEmpty())panel(s,mc,(sw-190)/2,sh-78,"TARGET",new String[]{cachedTarget});
   if(PlutanaSettings.waypointHud&&!PlutanaSettings.waypoints.isEmpty()){java.util.List<String> lines=new java.util.ArrayList<String>();int shown=0;for(PlutanaSettings.Waypoint wp:PlutanaSettings.waypoints){if(!wp.visible||shown>=4)continue;double dx=wp.x-mc.player.getPosX(),dy=wp.y-mc.player.getPosY(),dz=wp.z-mc.player.getPosZ();double dist=Math.sqrt(dx*dx+dy*dy+dz*dz);lines.add(wp.name+"  "+String.format(java.util.Locale.ROOT,"%.0fm",dist));shown++;}if(!lines.isEmpty())panel(s,mc,sw-190,38,"WAYPOINTS",lines.toArray(new String[0]));}

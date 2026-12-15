@@ -312,10 +312,6 @@ public final class PlutanaScreen extends Screen {
    t("Low-update HUD","Refresh overlay data every five ticks",PlutanaSettings.lowUpdateRate,()->PlutanaSettings.lowUpdateRate=!PlutanaSettings.lowUpdateRate);
    a("Lightweight preset","Turn off nonessential HUD overlays",()->{PlutanaSettings.watermark=false;PlutanaSettings.keystrokes=false;PlutanaSettings.armorDisplay=false;PlutanaSettings.save();});
    a("Restore HUD preset","Restore the custom overlay set",()->{PlutanaSettings.watermark=true;PlutanaSettings.keystrokes=true;PlutanaSettings.cpsCounter=true;PlutanaSettings.sessionTimer=true;PlutanaSettings.armorDisplay=true;PlutanaSettings.targetInfo=true;PlutanaSettings.save();});
-  } else {
-   a("Reset custom HUD","Turn off all custom overlays",()->PlutanaSettings.resetVisuals());
-   a("Reset menu accent","Return to monochrome white",()->{PlutanaSettings.accentColorIndex=5;PlutanaSettings.customAccentColor=0;PlutanaSettings.rainbowAccent=false;});
-   a("Reset outline color","Return block outline to sky blue",()->{PlutanaSettings.outlineColorIndex=0;PlutanaSettings.customOutlineColor=0;});
   }
   max=Math.max(0,rows.size()*32-(bottom-top-12));scroll=Math.max(0,Math.min(scroll,max));
  }
@@ -333,9 +329,9 @@ public final class PlutanaScreen extends Screen {
   label(m,"MINECRAFT 1.16.5",x+59,y+27,MUTED);
   renderProfile(m);
   AbstractGui.fill(m,x+1,y+49,x+w-1,y+84,0xD80B1018);
-  String[] names={"HUD","WAYPOINTS","BLOCKS","ENTITY","PERFORMANCE","MISC"};
-  int navW=(w-32)/6;
-  for(int i=0;i<6;i++){int nx=x+16+i*navW,ny=y+53,nw=navW-4; if(i==tab){panel(m,nx,ny,nx+nw,ny+27,ac);label(m,names[i],nx+10,ny+9,WHITE);}else{panel(m,nx,ny,nx+nw,ny+27,0x70202732);label(m,names[i],nx+10,ny+9,MUTED);}}
+  String[] names={"HUD","WAYPOINTS","BLOCKS","ENTITY","PERFORMANCE"};
+  int navW=(w-32)/5;
+  for(int i=0;i<5;i++){int nx=x+16+i*navW,ny=y+53,nw=navW-4; if(i==tab){panel(m,nx,ny,nx+nw,ny+27,ac);label(m,names[i],nx+10,ny+9,WHITE);}else{panel(m,nx,ny,nx+nw,ny+27,0x70202732);label(m,names[i],nx+10,ny+9,MUTED);}}
   int left=x+16,leftW=(w-42)*56/100,mid=left+leftW+10,midW=x+w-16-mid,right=mid,rightW=midW;
   int contentTop=y+91,contentBottom=y+h-38;
   // Two-column settings and appearance layout.
@@ -362,14 +358,11 @@ public final class PlutanaScreen extends Screen {
   AbstractGui.fill(m,mid+12,contentTop+143,mid+midW-12,contentTop+173,0xFF202936);
   AbstractGui.fill(m,mid+19,contentTop+150,mid+39,contentTop+166,0xFF000000|(oc[0]<<16)|(oc[1]<<8)|oc[2]);
   label(m,"Choose outline color  ›",mid+48,contentTop+154,WHITE);
-  AbstractGui.fill(m,mid+12,contentBottom-76,mid+midW-12,contentBottom-47,0xFF202630);
-  label(m,"↻  RESET HUD SETTINGS",mid+23,contentBottom-66,WHITE);
   AbstractGui.fill(m,mid+12,contentBottom-37,mid+midW-12,contentBottom-10,0x552D1742);
   label(m,"NUMPAD 0  •  OPEN MENU",mid+22,contentBottom-28,WHITE);
   // Scrollbar and footer
   int track=bottom-top,thumb=max==0?track:Math.max(18,track*track/(track+max)),ty=top+(max==0?0:(track-thumb)*scroll/Math.max(1,max));
   AbstractGui.fill(m,left+leftW-5,top,left+leftW-2,bottom,0xFF27303B);AbstractGui.fill(m,left+leftW-6,ty,left+leftW-1,ty+thumb,ac);
-  label(m,"●  Client Ready",x+16,y+h-25,MUTED);label(m,"Play Your Way.",x+w-100,y+h-25,0xFFB8AFC4);
   super.render(m,mx,my,pt);if(pickerOpen)renderColorPicker(m);else if(!hoverName.isEmpty())renderSettingTooltip(m,hoverName,hoverDescription,hoverX,hoverY);
  }
  private void renderSettingTooltip(MatrixStack m,String name,String description,int mx,int my){
@@ -398,13 +391,13 @@ public final class PlutanaScreen extends Screen {
  private void selectColor(){if(tab==1&&PlutanaSettings.selected()!=null)PlutanaSettings.selected().color=pendingAccent;else if(pickerOutline)PlutanaSettings.customOutlineColor=pendingAccent;else if(!PlutanaSettings.rainbowAccent)PlutanaSettings.customAccentColor=pendingAccent;PlutanaSettings.save();pickerOpen=false;build();}
  @Override public boolean mouseClicked(double mx,double my,int b){if(b==0){if(pickerOpen){int px=(width-254)/2,py=(height-270)/2;if(mx>=px+226&&mx<=px+253&&my>=py+3&&my<=py+29){pickerOpen=false;return true;}if(!pickerOutline&&tab!=1&&mx>=px+174&&mx<=px+241&&my>=py+156&&my<=py+186){PlutanaSettings.rainbowAccent=!PlutanaSettings.rainbowAccent;if(PlutanaSettings.rainbowAccent)PlutanaSettings.customAccentColor=0;PlutanaSettings.save();return true;}if(mx>=px+174&&mx<=px+241&&my>=py+219&&my<=py+250){selectColor();return true;}chooseColor(mx,my);return true;}
   if(mx>=x&&mx<=x+w&&my>=y+3&&my<=y+47){draggingWindow=true;dragX=(int)mx-x;dragY=(int)my-y;return true;}
-  int navW=(w-32)/6;for(int i=0;i<6;i++){int nx=x+16+i*navW;if(mx>=nx&&mx<=nx+navW-4&&my>=y+53&&my<=y+81){tab=i;scroll=0;build();return true;}}
+  int navW=(w-32)/5;for(int i=0;i<5;i++){int nx=x+16+i*navW;if(mx>=nx&&mx<=nx+navW-4&&my>=y+53&&my<=y+81){tab=i;scroll=0;build();return true;}}
   int left=x+16,leftW=(w-42)*56/100,mid=left+leftW+10,midW=x+w-16-mid,ct=y+91,cb=y+h-38;
   
   if(mx>=left&&mx<=left+leftW&&my>=top&&my<=bottom)for(Row r:rows)if(my>=r.y&&my<=r.y+28&&mx<=left+leftW-9){r.run.run();save();return true;}
   if(tab==0&&mx>=mid+10&&mx<=mid+midW-10&&my>=ct+64&&my<=ct+94){pickerOutline=false;pendingAccent=accent()&0xFFFFFF;pickerOpen=true;return true;}
   if(mx>=mid+10&&mx<=mid+midW-10&&my>=ct+143&&my<=ct+173){pickerOutline=true;int[] c=PlutanaSettings.outline();pendingAccent=(c[0]<<16)|(c[1]<<8)|c[2];pickerOpen=true;return true;}
-  if(mx>=mid+10&&mx<=mid+midW-10&&my>=cb-76&&my<=cb-47){PlutanaSettings.resetVisuals();save();return true;}
+  
   int track=bottom-top,thumb=max==0?track:Math.max(18,track*track/(track+max)),ty=top+(max==0?0:(track-thumb)*scroll/Math.max(1,max));if(mx>=left+leftW-9&&mx<=left+leftW+2&&my>=top&&my<=bottom){dragging=true;scrollOffset=(int)my-ty;return true;}
  }return super.mouseClicked(mx,my,b);}
  private void updateColorSlider(double mx,int l,int r){}

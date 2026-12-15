@@ -169,10 +169,17 @@ public final class PlutanaSettings {
             lowUpdateRate = Boolean.parseBoolean(p.getProperty("performance.lowUpdateRate", "false"));
             compassHud = Boolean.parseBoolean(p.getProperty("hud.compass", "false"));
             targetBlockInfo = Boolean.parseBoolean(p.getProperty("hud.targetBlock", "false"));
+            if (!"2".equals(p.getProperty("settings.version", "0"))) {
+                watermark=false; keystrokes=false; cpsCounter=false; sessionTimer=false; armorDisplay=false;
+                targetInfo=false; showFps=false; showMemory=false; showCoordinates=false; hudBackground=false;
+                crosshairDot=false; compassHud=false; targetBlockInfo=false; waypointHud=false;
+                save();
+            }
         } catch (Exception ignored) {}
     }
     public static void save() {
         Properties p = new Properties();
+        p.setProperty("settings.version", "2");
         p.setProperty("world.blockOutline", Boolean.toString(blockOutlineEnabled));
         p.setProperty("world.outlineColor", Integer.toString(outlineColorIndex));
         p.setProperty("world.coordinates", Boolean.toString(showCoordinates));

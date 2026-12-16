@@ -28,6 +28,16 @@ public sealed class LauncherForm : Form
     private readonly TextBox gameDirectory = new() { Width = 360 };
     private readonly TextBox javaPath = new() { Width = 360 };
     private readonly CheckBox portableJava = new() { Text = "Use portable Java 8 when available", Checked = true, AutoSize = true };
+    private readonly CheckBox controllerEnabled = new() { Text = "Enable controller input", AutoSize = true, ForeColor = White, BackColor = Surface };
+    private readonly ComboBox controllerHotkey = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 140 };
+    private readonly TrackBar controllerDeadzone = new() { Minimum = 5, Maximum = 45, Value = 18, TickFrequency = 5, Width = 260 };
+    private readonly TrackBar controllerLook = new() { Minimum = 2, Maximum = 30, Value = 12, TickFrequency = 2, Width = 260 };
+    private readonly TrackBar controllerTrigger = new() { Minimum = 5, Maximum = 90, Value = 35, TickFrequency = 5, Width = 260 };
+    private readonly CheckBox invertLookY = new() { Text = "Invert right stick Y", AutoSize = true, ForeColor = White, BackColor = Surface };
+    private readonly CheckBox controllerVibration = new() { Text = "Controller vibration (when supported)", AutoSize = true, ForeColor = White, BackColor = Surface };
+    private readonly Label controllerDevice = new() { AutoSize = true, ForeColor = Muted, Text = "Searching for controllers..." };
+    private readonly ControllerService controllerService = new();
+    private readonly System.Windows.Forms.Timer controllerRefresh = new() { Interval = 1500 };
     private readonly RichTextBox log = new() { ReadOnly = true, BackColor = Color.FromArgb(7, 7, 7), ForeColor = Color.FromArgb(220, 220, 220), BorderStyle = BorderStyle.None, Font = new Font("Consolas", 9.5f), Dock = DockStyle.Fill };
     private readonly string settingsPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Plutana", "launcher.json");
     private readonly List<VersionEntry> versions = new();
@@ -63,7 +73,11 @@ public sealed class LauncherForm : Form
         LoadVersions();
         ShowPage("Home");
         Shown += (_, _) => { Program.Log("Launcher window shown."); UpdateAvatar(username.Text); };
-        FormClosing += (_, _) => SaveSettings();
+        FormClosing += (_, _) => { SaveSettings(); controllerRefresh.Stop(); controllerService.Dispose(); };
+        controllerRefresh.Tick += (_, _) => RefreshControllerStatus();
+        controllerRefresh.Start();
+        controllerHotkey.Items.AddRange(new object[] { "F6", "F7", "F8", "F9", "F10", "F11", "F12" });
+        controllerHotkey.SelectedItem = "F8";
     }
 
     private void BuildShell()
@@ -95,7 +109,7 @@ public sealed class LauncherForm : Form
         AddNav("VERSIONS", "Versions", 130);
         AddNav("PROFILE", "Profile", 178);
         AddNav("SETTINGS", "Settings", 226);
-        AddNav("CONSOLE", "Console", 274);
+        AddNav("CONTROLLER", "Controller", 274);\n        AddNav("CONSOLE", "Console", 322);
 
         StyleButton(launchButton, White, Color.Black);
         launchButton.Font = new Font("Segoe UI", 10, FontStyle.Bold);
@@ -128,7 +142,7 @@ public sealed class LauncherForm : Form
         if (page == "Home") BuildHome();
         else if (page == "Versions") BuildVersions();
         else if (page == "Profile") BuildProfile();
-        else if (page == "Settings") BuildSettings();
+        else if (page == "Settings") BuildSettings();\n        else if (page == "Controller") BuildController();
         else BuildConsole();
         foreach (Control c in nav.Controls)
             if (c is Button b && b.Tag is string tag)
@@ -230,7 +244,80 @@ public sealed class LauncherForm : Form
         memoryValue.Text = memory.Value + " GB";
     }
 
-    private void BuildConsole()
+
+    private void BuildController()
+    {
+        Heading("CONTROLLER", 0);
+        var desc = MakeLabel("Bedrock-style gamepad controls for Minecraft Java. Keep this launcher open while playing.", 9.5f, false, Muted);
+        desc.Location = new Point(2, 38); pageHost.Controls.Add(desc);
+        var deviceCard = Card(0, 76, 780, 108); pageHost.Controls.Add(deviceCard);
+        var deviceTitle = MakeLabel("CONNECTED CONTROLLER", 8, true, Muted); deviceTitle.Location = new Point(22, 16); deviceCard.Controls.Add(deviceTitle);
+        controllerDevice.Location = new Point(22, 43); deviceCard.Controls.Add(controllerDevice);
+        var refresh = MakeButton("SCAN AGAIN", Surface2, White, 120, 34); refresh.Location = new Point(630, 36);
+        refresh.Click += (_, _) => RefreshControllerStatus(); deviceCard.Controls.Add(refresh);
+        var controls = Card(0, 198, 780, 320); pageHost.Controls.Add(controls);
+        controllerEnabled.Location = new Point(22, 20);
+        controllerEnabled.CheckedChanged += (_, _) => { controllerService.Enabled = controllerEnabled.Checked; SetStatus(controllerEnabled.Checked ? "CONTROLLER ON" : "CONTROLLER OFF"); SaveSettings(); };
+        controls.Controls.Add(controllerEnabled);
+        var hotkeyLabel = MakeLabel("TOGGLE KEY", 8, true, Muted); hotkeyLabel.Location = new Point(22, 58); controls.Controls.Add(hotkeyLabel);
+        controllerHotkey.Location = new Point(22, 82); StyleCombo(controllerHotkey);
+        controllerHotkey.SelectedIndexChanged += (_, _) => { RegisterControllerHotkey(); SaveSettings(); }; controls.Controls.Add(controllerHotkey);
+        var preset = MakeButton("BEDROCK-STYLE PRESET", White, Color.Black, 190, 34); preset.Location = new Point(190, 80);
+        preset.Click += (_, _) => { controllerDeadzone.Value = 18; controllerLook.Value = 12; controllerTrigger.Value = 35; invertLookY.Checked = false; RefreshControllerStatus(); SaveSettings(); }; controls.Controls.Add(preset);
+        var dzLabel = MakeLabel("STICK DEADZONE", 8, true, Muted); dzLabel.Location = new Point(22, 132); controls.Controls.Add(dzLabel);
+        controllerDeadzone.Location = new Point(22, 152); controllerDeadzone.BackColor = Surface; controls.Controls.Add(controllerDeadzone);
+        var lookLabel = MakeLabel("LOOK SENSITIVITY", 8, true, Muted); lookLabel.Location = new Point(350, 132); controls.Controls.Add(lookLabel);
+        controllerLook.Location = new Point(350, 152); controllerLook.BackColor = Surface; controls.Controls.Add(controllerLook);
+        var triggerLabel = MakeLabel("TRIGGER ACTIVATION", 8, true, Muted); triggerLabel.Location = new Point(22, 218); controls.Controls.Add(triggerLabel);
+        controllerTrigger.Location = new Point(22, 238); controllerTrigger.BackColor = Surface; controls.Controls.Add(controllerTrigger);
+        invertLookY.Location = new Point(350, 244); controls.Controls.Add(invertLookY);
+        controllerVibration.Location = new Point(350, 278); controls.Controls.Add(controllerVibration);
+        var mapping = Card(0, 536, 780, 150); pageHost.Controls.Add(mapping);
+        var mapTitle = MakeLabel("DEFAULT JAVA MAPPING", 8, true, Muted); mapTitle.Location = new Point(22, 16); mapping.Controls.Add(mapTitle);
+        var mapText = MakeLabel("Left stick: WASD     Right stick: camera\nA: Jump     B: Sneak     X: Inventory     Y: Drop\nLT: Use item     RT: Attack     LB / RB: Previous / next hotbar slot", 9, false, White);
+        mapText.Location = new Point(22, 44); mapping.Controls.Add(mapText);
+        var note = MakeLabel("XInput drives live controls. Windows legacy joystick enumeration supplements device detection.", 8.2f, false, Muted);
+        note.Location = new Point(2, 698); pageHost.Controls.Add(note);
+        RefreshControllerStatus();
+    }
+    private void RefreshControllerStatus()
+    {
+        var devices = ControllerService.GetConnectedDevices();
+        controllerDevice.Text = devices.Count == 0 ? "No XInput controller found. Xbox-compatible USB / Bluetooth pads are supported." : string.Join("  |  ", devices);
+        controllerService.Deadzone = controllerDeadzone.Value / 100.0f;
+        controllerService.LookSensitivity = controllerLook.Value / 10.0f;
+        controllerService.TriggerThreshold = controllerTrigger.Value / 100.0f;
+        controllerService.InvertLookY = invertLookY.Checked;
+    }
+    private const int ControllerHotkeyId = 0x504C;
+    private void RegisterControllerHotkey()
+    {
+        if (!IsHandleCreated) return;
+        ControllerService.UnregisterHotkey(Handle, ControllerHotkeyId);
+        int vk = controllerHotkey.SelectedItem?.ToString() switch
+        {
+            "F6" => 0x75, "F7" => 0x76, "F9" => 0x78, "F10" => 0x79, "F11" => 0x7A, "F12" => 0x7B, _ => 0x77
+        };
+        if (!ControllerService.RegisterHotkey(Handle, ControllerHotkeyId, vk))
+            AppendLog("Could not register controller hotkey; another application may already use it.");
+    }
+    protected override void OnHandleCreated(EventArgs e)
+    {
+        base.OnHandleCreated(e);
+        if (controllerHotkey.Items.Count > 0) RegisterControllerHotkey();
+    }
+    protected override void OnHandleDestroyed(EventArgs e)
+    {
+        ControllerService.UnregisterHotkey(Handle, ControllerHotkeyId);
+        base.OnHandleDestroyed(e);
+    }
+    protected override void WndProc(ref Message m)
+    {
+        if (m.Msg == 0x0312 && m.WParam.ToInt32() == ControllerHotkeyId)
+            controllerEnabled.Checked = !controllerEnabled.Checked;
+        base.WndProc(ref m);
+    }
+\n    private void BuildConsole()
     {
         Heading("CONSOLE", 0);
         var frame = Card(0, 58, 780, 500); frame.Padding = new Padding(14); pageHost.Controls.Add(frame);
@@ -432,6 +519,14 @@ public sealed class LauncherForm : Form
             gameDirectory.Text = Path.Combine(AppContext.BaseDirectory, ".minecraft");
             if (root.TryGetProperty("javaPath", out var j)) javaPath.Text = j.GetString() ?? "";
             if (root.TryGetProperty("portableJava", out var p)) portableJava.Checked = p.GetBoolean();
+            if (root.TryGetProperty("controllerEnabled", out var ce)) controllerEnabled.Checked = ce.GetBoolean();
+            if (root.TryGetProperty("controllerHotkey", out var ch)) controllerHotkey.SelectedItem = ch.GetString() ?? "F8";
+            if (root.TryGetProperty("controllerDeadzone", out var cd)) controllerDeadzone.Value = Math.Clamp(cd.GetInt32(), controllerDeadzone.Minimum, controllerDeadzone.Maximum);
+            if (root.TryGetProperty("controllerLook", out var cl)) controllerLook.Value = Math.Clamp(cl.GetInt32(), controllerLook.Minimum, controllerLook.Maximum);
+            if (root.TryGetProperty("controllerTrigger", out var ct)) controllerTrigger.Value = Math.Clamp(ct.GetInt32(), controllerTrigger.Minimum, controllerTrigger.Maximum);
+            if (root.TryGetProperty("invertLookY", out var iy)) invertLookY.Checked = iy.GetBoolean();
+            if (root.TryGetProperty("controllerVibration", out var cv)) controllerVibration.Checked = cv.GetBoolean();
+            controllerService.Enabled = controllerEnabled.Checked;
         }
         catch { gameDirectory.Text = Path.Combine(AppContext.BaseDirectory, ".minecraft"); }
     }
@@ -442,7 +537,7 @@ public sealed class LauncherForm : Form
         {
             Directory.CreateDirectory(Path.GetDirectoryName(settingsPath)!);
             gameDirectory.Text = Path.Combine(AppContext.BaseDirectory, ".minecraft");
-            var data = new { username = username.Text.Trim(), skinLookup, memory = memory.Value, gameDirectory = gameDirectory.Text, javaPath = javaPath.Text, portableJava = portableJava.Checked };
+            var data = new { username = username.Text.Trim(), skinLookup, memory = memory.Value, gameDirectory = gameDirectory.Text, javaPath = javaPath.Text, portableJava = portableJava.Checked, controllerEnabled = controllerEnabled.Checked, controllerHotkey = controllerHotkey.SelectedItem?.ToString() ?? "F8", controllerDeadzone = controllerDeadzone.Value, controllerLook = controllerLook.Value, controllerTrigger = controllerTrigger.Value, invertLookY = invertLookY.Checked, controllerVibration = controllerVibration.Checked };
             File.WriteAllText(settingsPath, JsonSerializer.Serialize(data, new JsonSerializerOptions { WriteIndented = true }));
         }
         catch (Exception ex) { Program.Log("Settings save failed: " + ex.Message); }

@@ -120,14 +120,17 @@ internal sealed class ControllerService : IDisposable
 
     private static bool TryGetState(out XINPUT_STATE state)
     {
-        foreach (string dll in XInputDlls)
+        for (uint index = 0; index < 4; index++)
         {
-            try
+            foreach (string dll in XInputDlls)
             {
-                uint result = dll switch { "xinput1_4.dll" => XInput14(0, out state), "xinput1_3.dll" => XInput13(0, out state), _ => XInput91(0, out state) };
-                if (result == 0) return true;
+                try
+                {
+                    uint result = dll switch { "xinput1_4.dll" => XInput14(index, out state), "xinput1_3.dll" => XInput13(index, out state), _ => XInput91(index, out state) };
+                    if (result == 0) return true;
+                }
+                catch (DllNotFoundException) { } catch (EntryPointNotFoundException) { }
             }
-            catch (DllNotFoundException) { } catch (EntryPointNotFoundException) { }
         }
         state = default; return false;
     }

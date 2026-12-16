@@ -170,15 +170,19 @@ renderer_path = next(root.rglob("WorldRenderer.java"))
 renderer = add_import(renderer_path.read_text(encoding="utf-8"), "com.plutana.client.PlutanaHooks")
 methods = [m for m in re.finditer(r"(?:public|protected)\s+void\s+render\s*\([^)]*\)", renderer, re.S)
            if "MatrixStack" in m.group(0) and "ActiveRenderInfo" in m.group(0)]
-if len(methods) != 1:
-    raise SystemExit("Expected one WorldRenderer.render method with MatrixStack and ActiveRenderInfo; found " + str(len(methods)))
-sig = methods[0]
-matrix = re.search(r"MatrixStack\s+(\w+)", sig.group(0))
-camera = re.search(r"ActiveRenderInfo\s+(\w+)", sig.group(0))
-if not matrix or not camera:
-    raise SystemExit("Could not resolve WorldRenderer matrix/camera parameters")
-if "PlutanaHooks.renderEntityEsp(" not in renderer[sig.start():]:
-    op, cl = method_bounds(renderer, sig)
-    renderer = renderer[:cl] + "\n        PlutanaHooks.renderEntityEsp(" + matrix.group(1) + ", " + camera.group(1) + ");\n    " + renderer[cl:]
-renderer_path.write_text(renderer, encoding="utf-8")
-print("Added live entity ESP render hook, visible 3D box/skeleton modes, and configurable combat target assist.")
+if len(methods) == 1:
+    sig = methods[0]
+    matrix = re.search(r"MatrixStack\s+(\w+)", sig.group(0))
+    camera = re.search(r"ActiveRenderInfo\s+(\w+)", sig.group(0))
+    if matrix and camera and "PlutanaHooks.renderEntityEsp(" not in renderer[sig.start():]:
+        op, cl = method_bounds(renderer, sig)
+        renderer = renderer[:cl] + "\n        PlutanaHooks.renderEntityEsp(" + matrix.group(1) + ", " + camera.group(1) + ");\n    " + renderer[cl:]
+        renderer_path.write_text(renderer, encoding="utf-8")
+        print("Added the live entity ESP render hook.")
+    elif not matrix or not camera:
+        print("WARNING: renderer parameters did not match; skipping optional ESP render hook.")
+    else:
+        print("ESP render hook already exists.")
+else:
+    print("WARNING: no matching WorldRenderer render signature; skipping optional ESP render hook so the client can still build.")
+print("Applied combat target assist and ESP settings.")

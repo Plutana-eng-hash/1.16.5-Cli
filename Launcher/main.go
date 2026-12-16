@@ -34,7 +34,7 @@ var progressMu sync.Mutex
 func emitFileProgress(status, name string, done, total int64) {
     encoded := base64.RawURLEncoding.EncodeToString([]byte(name))
     progressMu.Lock()
-    fmt.Printf("PLUTANA_FILE|%s|%s|%d|%d\\n", status, encoded, done, total)
+    fmt.Printf("PLUTANA_FILE|%s|%s|%d|%d\n", status, encoded, done, total)
     progressMu.Unlock()
 }
 type downloadItem struct { url, path, hash string }
@@ -67,7 +67,7 @@ func renderProgress(name string, done, total int64) {
 }
 func humanBytes(n int64) string { if n < 1024*1024 { return fmt.Sprintf("%.0f KB", float64(n)/1024) }; return fmt.Sprintf("%.1f MB", float64(n)/(1024*1024)) }
 func download(url,path,hash string) (retErr error) {
-    name := filepath.Base(path)
+    name := filepath.ToSlash(path)
     emitFileProgress("start", name, 0, 0)
     defer func(){ if retErr != nil { emitFileProgress("failed", name, 0, 0) } }()
     if url=="" { return errors.New("download URL missing") }

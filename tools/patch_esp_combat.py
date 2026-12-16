@@ -92,7 +92,7 @@ screen_path = pkg / "PlutanaScreen.java"
 screen = screen_path.read_text(encoding="utf-8")
 screen = screen.replace("Math.min(4,PlutanaSettings.lastMenuTab)", "Math.min(5,PlutanaSettings.lastMenuTab)")
 old_perf = """  } else if(tab==4){
-    t("Low-update HUD","Refresh overlay data every five ticks",PlutanaSettings.lowUpdateRate,()->PlutanaSettings.lowUpdateRate=!PlutanaSettings.lowUpdateRate);"""
+   t("Low-update HUD","Refresh overlay data every five ticks",PlutanaSettings.lowUpdateRate,()->PlutanaSettings.lowUpdateRate=!PlutanaSettings.lowUpdateRate);"""
 new_combat = """  } else if(tab==4){
     t("Mouse lock","Hold the activation input to guide your view toward a nearby target",PlutanaSettings.combatLock,()->PlutanaSettings.combatLock=!PlutanaSettings.combatLock);
     t("Target players","Allow player entities",PlutanaSettings.combatPlayers,()->PlutanaSettings.combatPlayers=!PlutanaSettings.combatPlayers);

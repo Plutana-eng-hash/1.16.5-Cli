@@ -111,13 +111,41 @@ func ensureAssets(v Version,mc string)error{
 	return nil
 }
 func setupLibraries(v Version,mc,jar string)(string,string,error){
-	libRoot:=filepath.Join(mc,"libraries");nativeDir:=filepath.Join(mc,"natives");os.MkdirAll(nativeDir,0755);cp:=[]string{jar}
-	for _,l:=range v.Libraries{if !allowed(l.Rules){continue};a:=l.Downloads.Artifact
-		if a.Path==""{a.Path=filepath.ToSlash(filepath.Join(strings.ReplaceAll(strings.Split(l.Name,":")[0],".","/"),strings.Split(l.Name,":")[1],strings.Split(l.Name,":")[2],strings.Split(l.Name,":")[1]+"-"+strings.Split(l.Name,":")[2]+".jar"));a.URL=mavenURL(l.Name,l.URL);if a.URL==""{a.URL=mavenURL(l.Name,"https://libraries.minecraft.net")};if a.URL==""{a.URL=mavenURL(l.Name,"https://repo.maven.apache.org/maven2")}}
-		if a.Path!=""{p:=artifactPath(a,libRoot);if e:=download(a.URL,p,a.SHA1);e!=nil{return "","",e};cp=append(cp,p)}
-		if l.Natives!=nil{classifier:=strings.ReplaceAll(l.Natives["windows"],"${arch}", "64");na,ok:=l.Downloads.Classifiers[classifier];if ok{p:=artifactPath(na,libRoot);if e:=download(na.URL,p,na.SHA1);e!=nil{return "","",e};if e:=extractNatives(p,nativeDir);e!=nil{return "","",e}}}
-	}
-	return strings.Join(cp,string(os.PathListSeparator)),nativeDir,nil
+    libRoot:=filepath.Join(mc,"libraries")
+    nativeDir:=filepath.Join(mc,"natives")
+    os.MkdirAll(nativeDir,0755)
+    cp:=[]string{jar}
+    items:=make([]downloadItem,0,len(v.Libraries)*2)
+    nativeFiles:=make([]string,0)
+    for _,l:=range v.Libraries {
+        if !allowed(l.Rules) { continue }
+        a:=l.Downloads.Artifact
+        if a.Path=="" {
+            parts:=strings.Split(l.Name,":")
+            if len(parts)<3 { return "","",fmt.Errorf("invalid library coordinate: %s",l.Name) }
+            a.Path=filepath.ToSlash(filepath.Join(strings.ReplaceAll(parts[0],".","/"),parts[1],parts[2],parts[1]+"-"+parts[2]+".jar"))
+            a.URL=mavenURL(l.Name,l.URL)
+            if a.URL=="" { a.URL=mavenURL(l.Name,"https://libraries.minecraft.net") }
+            if a.URL=="" { a.URL=mavenURL(l.Name,"https://repo.maven.apache.org/maven2") }
+        }
+        if a.Path!="" {
+            p:=artifactPath(a,libRoot)
+            items=append(items,downloadItem{a.URL,p,a.SHA1})
+            cp=append(cp,p)
+        }
+        if l.Natives!=nil {
+            classifier:=strings.ReplaceAll(l.Natives["windows"],"${arch}","64")
+            na,ok:=l.Downloads.Classifiers[classifier]
+            if ok {
+                p:=artifactPath(na,libRoot)
+                items=append(items,downloadItem{na.URL,p,na.SHA1})
+                nativeFiles=append(nativeFiles,p)
+            }
+        }
+    }
+    if e:=parallelDownloads(items,8);e!=nil{return "","",e}
+    for _,p:=range nativeFiles { if e:=extractNatives(p,nativeDir);e!=nil{return "","",e} }
+    return strings.Join(cp,string(os.PathListSeparator)),nativeDir,nil
 }
 func rawArgs(raw []json.RawMessage)[]string{out:=[]string{};for _,r:=range raw{var s string;if json.Unmarshal(r,&s)==nil{out=append(out,s);continue};var obj struct{Rules []Rule `json:"rules"`;Value json.RawMessage `json:"value"`};if json.Unmarshal(r,&obj)==nil&&allowed(obj.Rules){var one string;if json.Unmarshal(obj.Value,&one)==nil{out=append(out,one)}else{var many []string;if json.Unmarshal(obj.Value,&many)==nil{out=append(out,many...)}}}};return out}
 func offlineUUID(username string) string {

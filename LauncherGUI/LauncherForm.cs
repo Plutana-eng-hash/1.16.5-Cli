@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Reflection;
 using System.Text.Json;
+using System.Text;
 using System.Text.RegularExpressions;
 
 namespace PlutanaLauncher;
@@ -37,6 +38,8 @@ public sealed class LauncherForm : Form
     private readonly Label controllerDevice = new() { AutoSize = true, ForeColor = Muted, Text = "Searching for controllers..." };
     private readonly ControllerService controllerService = new();
     private readonly System.Windows.Forms.Timer controllerRefresh = new() { Interval = 1500 };
+    private readonly FlowLayoutPanel downloadList = new() { Dock = DockStyle.Top, Height = 174, FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoScroll = true, BackColor = Surface };
+    private readonly Dictionary<string, (Panel Row, Panel Fill, Label State)> downloadRows = new(StringComparer.OrdinalIgnoreCase);
     private readonly RichTextBox log = new() { ReadOnly = true, BackColor = Color.FromArgb(7, 7, 7), ForeColor = Color.FromArgb(220, 220, 220), BorderStyle = BorderStyle.None, Font = new Font("Consolas", 9.5f), Dock = DockStyle.Fill };
     private readonly string settingsPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Plutana", "launcher.json");
     private readonly List<VersionEntry> versions = new();
@@ -322,7 +325,9 @@ public sealed class LauncherForm : Form
     {
         Heading("CONSOLE", 0);
         var frame = Card(0, 58, 780, 500); frame.Padding = new Padding(14); pageHost.Controls.Add(frame);
+        downloadList.Controls.Clear(); downloadRows.Clear();
         frame.Controls.Add(log);
+        frame.Controls.Add(downloadList);
         var clear = MakeButton("CLEAR", Surface2, White, 90, 32); clear.Location = new Point(0, 572); clear.Click += (_, _) => log.Clear(); pageHost.Controls.Add(clear);
     }
 
@@ -505,7 +510,51 @@ public sealed class LauncherForm : Form
     private static void StyleButton(Button b, Color back, Color fore) { b.BackColor = back; b.ForeColor = fore; b.FlatStyle = FlatStyle.Flat; b.FlatAppearance.BorderSize = 0; b.Cursor = Cursors.Hand; }
 
     private void SetStatus(string text) { if (InvokeRequired) { BeginInvoke(new Action(() => SetStatus(text))); return; } status.Text = text; }
-    private void AppendLog(string line) { Program.Log(line); if (IsDisposed) return; if (InvokeRequired) { BeginInvoke(new Action(() => AppendLog(line))); return; } log.AppendText(line + Environment.NewLine); log.SelectionStart = log.TextLength; log.ScrollToCaret(); }
+    private void AppendLog(string line)
+    {
+        if (IsDisposed) return;
+        if (InvokeRequired) { BeginInvoke(new Action(() => AppendLog(line))); return; }
+        if (line.StartsWith("PLUTANA_FILE|", StringComparison.Ordinal))
+        {
+            UpdateDownloadProgress(line);
+            return;
+        }
+        Program.Log(line);
+        log.AppendText(line + Environment.NewLine); log.SelectionStart = log.TextLength; log.ScrollToCaret();
+    }
+    private void UpdateDownloadProgress(string line)
+    {
+        try
+        {
+            var parts = line.Split('|');
+            if (parts.Length != 5) return;
+            var encoded = parts[2].Replace('-', '+').Replace('_', '/');
+            encoded += new string('=', (4 - encoded.Length % 4) % 4);
+            var key = Encoding.UTF8.GetString(Convert.FromBase64String(encoded));
+            var file = Path.GetFileName(key.Replace('/', Path.DirectorySeparatorChar));
+            if (string.IsNullOrWhiteSpace(file)) file = key;
+            var state = parts[1];
+            long.TryParse(parts[3], out var done); long.TryParse(parts[4], out var total);
+            if (!downloadRows.TryGetValue(key, out var row))
+            {
+                var item = new Panel { Width = 690, Height = 48, BackColor = Surface };
+                var name = MakeLabel(file, 8.5f, true, White); name.Location = new Point(2, 0); name.Width = 535; name.Height = 19;
+                var stateLabel = MakeLabel("WAITING", 7.5f, true, Color.FromArgb(255, 205, 55)); stateLabel.Location = new Point(545, 1); stateLabel.Width = 135; stateLabel.TextAlign = ContentAlignment.TopRight;
+                var track = new Panel { Location = new Point(2, 25), Size = new Size(678, 9), BackColor = Color.FromArgb(48, 48, 48) };
+                var fill = new Panel { Location = Point.Empty, Size = new Size(0, 9), BackColor = Color.FromArgb(255, 205, 55) };
+                track.Controls.Add(fill); item.Controls.Add(name); item.Controls.Add(stateLabel); item.Controls.Add(track);
+                downloadList.Controls.Add(item);
+                row = (item, fill, stateLabel); downloadRows[key] = row;
+            }
+            var percent = total > 0 ? (int)Math.Clamp(done * 100L / total, 0, 100) : 0;
+            var color = state switch { "done" => Color.FromArgb(55, 190, 95), "failed" => Color.FromArgb(225, 65, 65), _ => Color.FromArgb(255, 205, 55) };
+            row.Fill.BackColor = color;
+            row.Fill.Width = state == "done" ? 678 : (int)(678 * percent / 100.0);
+            row.State.ForeColor = color;
+            row.State.Text = state switch { "done" => "DONE", "failed" => "FAILED", _ => total > 0 ? $"DOWNLOADING  {percent}%" : "DOWNLOADING" };
+        }
+        catch (Exception ex) { Program.Log("Could not update download progress: " + ex.Message); }
+    }
 
     private void LoadSettings()
     {

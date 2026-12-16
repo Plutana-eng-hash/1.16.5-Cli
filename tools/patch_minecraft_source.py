@@ -528,14 +528,26 @@ public final class PlutanaHooks {
   net.minecraft.util.math.vector.Vector3d view=camera.getProjectedView();
   int[] rgb=PlutanaSettings.outline();float red=rgb[0]/255.0F,green=rgb[1]/255.0F,blue=rgb[2]/255.0F;
   for(Entity e:mc.world.getAllEntities()){
-   if(!(e instanceof LivingEntity)||e==mc.player||e.isRemoved())continue;
+   if(!(e instanceof LivingEntity)||e==mc.player)continue;
    boolean allowed=e instanceof PlayerEntity?PlutanaSettings.espPlayers:PlutanaSettings.espMobs;
    if(!allowed)continue;
    if(PlutanaSettings.espOnlyTarget&&(!(mc.objectMouseOver instanceof EntityRayTraceResult)||((EntityRayTraceResult)mc.objectMouseOver).getEntity()!=e))continue;
    if(mc.player.getDistanceSq(e)>4096.0D)continue;
    net.minecraft.util.math.AxisAlignedBB bb=e.getBoundingBox().offset(-view.x,-view.y,-view.z).grow(0.025D);
    if(PlutanaSettings.espMode==1){
-    net.minecraft.client.renderer.WorldRenderer.renderLineBox(matrices,vb,bb,red,green,blue,0.95F);
+    double x0=bb.minX,y0=bb.minY,z0=bb.minZ,x1=bb.maxX,y1=bb.maxY,z1=bb.maxZ;
+    espLine(matrices,vb,x0,y0,z0,x1,y0,z0,red,green,blue);
+    espLine(matrices,vb,x0,y0,z0,x0,y1,z0,red,green,blue);
+    espLine(matrices,vb,x0,y0,z0,x0,y0,z1,red,green,blue);
+    espLine(matrices,vb,x1,y1,z1,x0,y1,z1,red,green,blue);
+    espLine(matrices,vb,x1,y1,z1,x1,y0,z1,red,green,blue);
+    espLine(matrices,vb,x1,y1,z1,x1,y1,z0,red,green,blue);
+    espLine(matrices,vb,x1,y0,z0,x1,y1,z0,red,green,blue);
+    espLine(matrices,vb,x1,y0,z0,x1,y0,z1,red,green,blue);
+    espLine(matrices,vb,x0,y1,z0,x1,y1,z0,red,green,blue);
+    espLine(matrices,vb,x0,y1,z0,x0,y1,z1,red,green,blue);
+    espLine(matrices,vb,x0,y0,z1,x1,y0,z1,red,green,blue);
+    espLine(matrices,vb,x0,y0,z1,x0,y1,z1,red,green,blue);
    }else{
     double cx=(bb.minX+bb.maxX)*0.5D,cz=(bb.minZ+bb.maxZ)*0.5D;
     double head=bb.minY+(bb.maxY-bb.minY)*0.88D,neck=bb.minY+(bb.maxY-bb.minY)*0.76D;

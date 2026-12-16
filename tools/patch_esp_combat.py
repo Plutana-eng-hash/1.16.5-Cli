@@ -1,0 +1,184 @@
+#!/usr/bin/env python3
+"""Wire the existing entity ESP renderer and add configurable combat target assist."""
+from pathlib import Path
+import re
+import sys
+
+root = Path(sys.argv[1] if len(sys.argv) > 1 else "mcp/src/main/java")
+pkg = root / "com" / "plutana" / "client"
+
+def add_import(src, name):
+    if "import " + name + ";" in src:
+        return src
+    m = re.search(r"^package\s+[^;]+;", src, re.M)
+    if not m:
+        raise SystemExit("Missing Java package declaration while adding " + name)
+    return src[:m.end()] + "\n\nimport " + name + ";" + src[m.end():]
+
+def method_bounds(src, match):
+    opening = src.find("{", match.end())
+    if opening < 0:
+        raise SystemExit("Method has no body")
+    depth = 0
+    quote = None
+    escaped = False
+    line_comment = block_comment = False
+    i = opening
+    while i < len(src):
+        c = src[i]
+        n = src[i + 1] if i + 1 < len(src) else ""
+        if line_comment:
+            if c == "\n": line_comment = False
+        elif block_comment:
+            if c == "*" and n == "/":
+                block_comment = False
+                i += 1
+        elif quote:
+            if escaped: escaped = False
+            elif c == "\\": escaped = True
+            elif c == quote: quote = None
+        elif c == "/" and n == "/":
+            line_comment = True
+            i += 1
+        elif c == "/" and n == "*":
+            block_comment = True
+            i += 1
+        elif c in ('"', "'"):
+            quote = c
+        elif c == "{":
+            depth += 1
+        elif c == "}":
+            depth -= 1
+            if depth == 0:
+                return opening, i
+        i += 1
+    raise SystemExit("Unclosed Java method")
+
+settings_path = pkg / "PlutanaSettings.java"
+settings = settings_path.read_text(encoding="utf-8")
+settings = settings.replace(
+    "public static int espMode = 0; // 0 glow, 1 boxes, 2 skeleton overlay",
+    """public static int espMode = 1; // 0 glow, 1 boxes, 2 skeleton overlay
+    public static boolean combatLock = false, combatPlayers = true, combatMobs = true;
+    public static int combatActivation = 0, combatRange = 6, combatSmooth = 35, combatFov = 45;"""
+)
+settings = settings.replace(
+    'espOnlyTarget = Boolean.parseBoolean(p.getProperty("entity.onlyTarget", "false"));',
+    """espOnlyTarget = Boolean.parseBoolean(p.getProperty("entity.onlyTarget", "false"));
+            combatLock = Boolean.parseBoolean(p.getProperty("combat.lock", "false"));
+            combatPlayers = Boolean.parseBoolean(p.getProperty("combat.players", "true"));
+            combatMobs = Boolean.parseBoolean(p.getProperty("combat.mobs", "true"));
+            combatActivation = Math.max(0, Math.min(2, Integer.parseInt(p.getProperty("combat.activation", "0"))));
+            combatRange = Math.max(3, Math.min(8, Integer.parseInt(p.getProperty("combat.range", "6"))));
+            combatSmooth = Math.max(15, Math.min(75, Integer.parseInt(p.getProperty("combat.smooth", "35"))));
+            combatFov = Math.max(15, Math.min(70, Integer.parseInt(p.getProperty("combat.fov", "45"))));"""
+)
+settings = settings.replace(
+    'p.setProperty("entity.mobs", Boolean.toString(espMobs));',
+    """p.setProperty("entity.mobs", Boolean.toString(espMobs));
+        p.setProperty("combat.lock", Boolean.toString(combatLock));
+        p.setProperty("combat.players", Boolean.toString(combatPlayers));
+        p.setProperty("combat.mobs", Boolean.toString(combatMobs));
+        p.setProperty("combat.activation", Integer.toString(combatActivation));
+        p.setProperty("combat.range", Integer.toString(combatRange));
+        p.setProperty("combat.smooth", Integer.toString(combatSmooth));
+        p.setProperty("combat.fov", Integer.toString(combatFov));"""
+)
+settings = settings.replace('Math.min(4, Integer.parseInt(p.getProperty("menu.lastTab", "0")))',
+                            'Math.min(5, Integer.parseInt(p.getProperty("menu.lastTab", "0")))')
+settings_path.write_text(settings, encoding="utf-8")
+
+screen_path = pkg / "PlutanaScreen.java"
+screen = screen_path.read_text(encoding="utf-8")
+screen = screen.replace("Math.min(4,PlutanaSettings.lastMenuTab)", "Math.min(5,PlutanaSettings.lastMenuTab)")
+old_perf = """  } else if(tab==4){
+    t("Low-update HUD","Refresh overlay data every five ticks",PlutanaSettings.lowUpdateRate,()->PlutanaSettings.lowUpdateRate=!PlutanaSettings.lowUpdateRate);"""
+new_combat = """  } else if(tab==4){
+    t("Mouse lock","Hold the activation input to guide your view toward a nearby target",PlutanaSettings.combatLock,()->PlutanaSettings.combatLock=!PlutanaSettings.combatLock);
+    t("Target players","Allow player entities",PlutanaSettings.combatPlayers,()->PlutanaSettings.combatPlayers=!PlutanaSettings.combatPlayers);
+    t("Target mobs","Allow hostile and passive mobs",PlutanaSettings.combatMobs,()->PlutanaSettings.combatMobs=!PlutanaSettings.combatMobs);
+    a("Activation: "+new String[]{"R","Left ALT","Right mouse"}[PlutanaSettings.combatActivation],"Choose the hold-to-activate control",()->PlutanaSettings.combatActivation=(PlutanaSettings.combatActivation+1)%3);
+    a("Range: "+PlutanaSettings.combatRange+" blocks","Cycle target distance",()->{int[] v={3,4,5,6,7,8};int i=0;while(i<v.length&&v[i]!=PlutanaSettings.combatRange)i++;PlutanaSettings.combatRange=v[(i+1)%v.length];});
+    a("Smoothing: "+PlutanaSettings.combatSmooth,"Higher values make mouse movement gentler",()->{int[] v={15,25,35,50,65,75};int i=0;while(i<v.length&&v[i]!=PlutanaSettings.combatSmooth)i++;PlutanaSettings.combatSmooth=v[(i+1)%v.length];});
+    a("FOV: "+PlutanaSettings.combatFov+" degrees","Cycle the allowed angle from your crosshair",()->{int[] v={15,30,45,60,70};int i=0;while(i<v.length&&v[i]!=PlutanaSettings.combatFov)i++;PlutanaSettings.combatFov=v[(i+1)%v.length];});
+  } else if(tab==5){
+    t("Low-update HUD","Refresh overlay data every five ticks",PlutanaSettings.lowUpdateRate,()->PlutanaSettings.lowUpdateRate=!PlutanaSettings.lowUpdateRate);"""
+if old_perf not in screen:
+    raise SystemExit("Could not find existing Performance tab to insert Combat tab")
+screen = screen.replace(old_perf, new_combat, 1)
+screen = screen.replace(
+    'String[] names=w<430?new String[]{"HUD","MARKS","BLOCK","ENTITY","MORE"}:new String[]{"HUD","WAYPOINTS","BLOCKS","ENTITY","PERFORMANCE"};',
+    'String[] names=w<560?new String[]{"HUD","MARKS","BLOCK","ESP","COMBAT","MORE"}:new String[]{"HUD","WAYPOINTS","BLOCKS","ENTITY","COMBAT","PERFORMANCE"};'
+)
+screen = screen.replace("int navW=(w-32)/5;\n  for(int i=0;i<5;i++)", "int navW=(w-32)/6;\n  for(int i=0;i<6;i++)")
+screen = screen.replace("int navW=(w-32)/5;for(int i=0;i<5;i++)", "int navW=(w-32)/6;for(int i=0;i<6;i++)")
+screen_path.write_text(screen, encoding="utf-8")
+
+hooks_path = pkg / "PlutanaHooks.java"
+hooks = hooks_path.read_text(encoding="utf-8")
+hooks = add_import(hooks, "com.mojang.blaze3d.systems.RenderSystem")
+combat_method = r'''
+ private static void updateCombat(Minecraft mc){
+  if(!PlutanaSettings.combatLock||mc==null||mc.player==null||mc.world==null)return;
+  long win=mc.getMainWindow().getHandle();
+  boolean active=PlutanaSettings.combatActivation==2
+   ? GLFW.glfwGetMouseButton(win,GLFW.GLFW_MOUSE_BUTTON_RIGHT)==GLFW.GLFW_PRESS
+   : GLFW.glfwGetKey(win,PlutanaSettings.combatActivation==1?GLFW.GLFW_KEY_LEFT_ALT:GLFW.GLFW_KEY_R)==GLFW.GLFW_PRESS;
+  if(!active)return;
+  Entity best=null;double bestAngle=Double.MAX_VALUE;
+  net.minecraft.util.math.vector.Vector3d eye=mc.player.getPositionEyes(1.0F);
+  for(Entity e:mc.world.getAllEntities()){
+   if(!(e instanceof LivingEntity)||e==mc.player||!e.isAlive()||e.isSpectator())continue;
+   boolean allowed=e instanceof PlayerEntity?PlutanaSettings.combatPlayers:PlutanaSettings.combatMobs;
+   if(!allowed)continue;
+   double distance=mc.player.getDistance(e);if(distance>PlutanaSettings.combatRange||distance<0.01D)continue;
+   net.minecraft.util.math.vector.Vector3d p=((LivingEntity)e).getPositionEyes(1.0F);
+   double dx=p.x-eye.x,dy=p.y-eye.y,dz=p.z-eye.z;
+   float yaw=(float)(Math.toDegrees(Math.atan2(dz,dx))-90.0D);
+   float pitch=(float)-Math.toDegrees(Math.atan2(dy,Math.sqrt(dx*dx+dz*dz)));
+   double yd=net.minecraft.util.math.MathHelper.wrapDegrees(yaw-mc.player.rotationYaw);
+   double pd=net.minecraft.util.math.MathHelper.wrapDegrees(pitch-mc.player.rotationPitch);
+   double angle=Math.sqrt(yd*yd+pd*pd);
+   if(angle<=PlutanaSettings.combatFov&&angle<bestAngle){best=e;bestAngle=angle;}
+  }
+  if(best==null)return;
+  net.minecraft.util.math.vector.Vector3d p=((LivingEntity)best).getPositionEyes(1.0F);
+  double dx=p.x-eye.x,dy=p.y-eye.y,dz=p.z-eye.z;
+  float yaw=(float)(Math.toDegrees(Math.atan2(dz,dx))-90.0D);
+  float pitch=(float)-Math.toDegrees(Math.atan2(dy,Math.sqrt(dx*dx+dz*dz)));
+  float step=Math.min(1.0F,10.0F/Math.max(10.0F,(float)PlutanaSettings.combatSmooth));
+  mc.player.rotationYaw+=net.minecraft.util.math.MathHelper.wrapDegrees(yaw-mc.player.rotationYaw)*step;
+  mc.player.rotationPitch+=net.minecraft.util.math.MathHelper.wrapDegrees(pitch-mc.player.rotationPitch)*step;
+  mc.player.rotationPitch=net.minecraft.util.math.MathHelper.clamp(mc.player.rotationPitch,-90.0F,90.0F);
+ }
+'''
+if "private static void updateCombat(" not in hooks:
+    marker = " private static void updateNightLighting(Minecraft mc){"
+    if marker not in hooks: raise SystemExit("Could not find PlutanaHooks updateNightLighting insertion point")
+    hooks = hooks.replace(marker, combat_method + marker, 1)
+hooks = hooks.replace("  updateNightLighting(mc);\n  long tick=mc.player.ticksExisted;",
+                      "  updateNightLighting(mc);\n  updateCombat(mc);\n  long tick=mc.player.ticksExisted;", 1)
+hooks = hooks.replace(
+    "  net.minecraft.client.renderer.IRenderTypeBuffer.Impl buffers=mc.getRenderTypeBuffers().getBufferSource();\n  net.minecraft.client.renderer.RenderType lines=net.minecraft.client.renderer.RenderType.getLines();",
+    "  net.minecraft.client.renderer.IRenderTypeBuffer.Impl buffers=mc.getRenderTypeBuffers().getBufferSource();\n  RenderSystem.disableTexture();RenderSystem.enableBlend();RenderSystem.defaultBlendFunc();RenderSystem.disableDepthTest();RenderSystem.lineWidth(2.0F);\n  net.minecraft.client.renderer.RenderType lines=net.minecraft.client.renderer.RenderType.getLines();", 1
+)
+hooks = hooks.replace("  buffers.finish(lines);\n }\n private static void espLine",
+                      "  buffers.finish(lines);\n  RenderSystem.lineWidth(1.0F);RenderSystem.enableDepthTest();RenderSystem.disableBlend();RenderSystem.enableTexture();\n }\n private static void espLine", 1)
+hooks_path.write_text(hooks, encoding="utf-8")
+
+renderer_path = next(root.rglob("WorldRenderer.java"))
+renderer = add_import(renderer_path.read_text(encoding="utf-8"), "com.plutana.client.PlutanaHooks")
+methods = [m for m in re.finditer(r"(?:public|protected)\s+void\s+render\s*\([^)]*\)", renderer, re.S)
+           if "MatrixStack" in m.group(0) and "ActiveRenderInfo" in m.group(0)]
+if len(methods) != 1:
+    raise SystemExit("Expected one WorldRenderer.render method with MatrixStack and ActiveRenderInfo; found " + str(len(methods)))
+sig = methods[0]
+matrix = re.search(r"MatrixStack\s+(\w+)", sig.group(0))
+camera = re.search(r"ActiveRenderInfo\s+(\w+)", sig.group(0))
+if not matrix or not camera:
+    raise SystemExit("Could not resolve WorldRenderer matrix/camera parameters")
+if "PlutanaHooks.renderEntityEsp(" not in renderer[sig.start():]:
+    op, cl = method_bounds(renderer, sig)
+    renderer = renderer[:cl] + "\n        PlutanaHooks.renderEntityEsp(" + matrix.group(1) + ", " + camera.group(1) + ");\n    " + renderer[cl:]
+renderer_path.write_text(renderer, encoding="utf-8")
+print("Added live entity ESP render hook, visible 3D box/skeleton modes, and configurable combat target assist.")

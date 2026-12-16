@@ -1,0 +1,14 @@
+name: Hosted Runner Probe
+
+on:
+  push:
+    branches: [main]
+
+permissions: {}
+
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Confirm hosted runner starts
+        run: echo "runner-assigned"

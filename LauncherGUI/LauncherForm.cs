@@ -15,7 +15,7 @@ public sealed class LauncherForm : Form
     private static readonly Color Muted = Color.FromArgb(155, 155, 155);
 
     private readonly Panel nav = new() { Dock = DockStyle.Left, Width = 196, BackColor = Color.FromArgb(14, 14, 14) };
-    private readonly Panel pageHost = new() { Dock = DockStyle.Fill, BackColor = Bg, Padding = new Padding(30, 24, 30, 24) };
+    private readonly Panel pageHost = new() { Dock = DockStyle.Fill, BackColor = Bg, Padding = new Padding(30, 24, 30, 24), AutoScroll = true };
     private readonly Label status = new() { AutoSize = true, ForeColor = Muted, Text = "READY" };
     private readonly Button launchButton = new() { Text = "PLAY  >", Width = 190, Height = 46 };
     private readonly TextBox username = new() { Text = "Player", Width = 260 };
@@ -34,7 +34,6 @@ public sealed class LauncherForm : Form
     private readonly TrackBar controllerLook = new() { Minimum = 2, Maximum = 30, Value = 12, TickFrequency = 2, Width = 260 };
     private readonly TrackBar controllerTrigger = new() { Minimum = 5, Maximum = 90, Value = 35, TickFrequency = 5, Width = 260 };
     private readonly CheckBox invertLookY = new() { Text = "Invert right stick Y", AutoSize = true, ForeColor = White, BackColor = Surface };
-    private readonly CheckBox controllerVibration = new() { Text = "Controller vibration (when supported)", AutoSize = true, ForeColor = White, BackColor = Surface };
     private readonly Label controllerDevice = new() { AutoSize = true, ForeColor = Muted, Text = "Searching for controllers..." };
     private readonly ControllerService controllerService = new();
     private readonly System.Windows.Forms.Timer controllerRefresh = new() { Interval = 1500 };
@@ -69,15 +68,15 @@ public sealed class LauncherForm : Form
         FormBorderStyle = FormBorderStyle.None;
         MaximizeBox = false;
         BuildShell();
+        controllerHotkey.Items.AddRange(new object[] { "F6", "F7", "F8", "F9", "F10", "F11", "F12" });
         LoadSettings();
+        if (controllerHotkey.SelectedItem == null) controllerHotkey.SelectedItem = "F8";
         LoadVersions();
         ShowPage("Home");
         Shown += (_, _) => { Program.Log("Launcher window shown."); UpdateAvatar(username.Text); };
         FormClosing += (_, _) => { SaveSettings(); controllerRefresh.Stop(); controllerService.Dispose(); };
         controllerRefresh.Tick += (_, _) => RefreshControllerStatus();
         controllerRefresh.Start();
-        controllerHotkey.Items.AddRange(new object[] { "F6", "F7", "F8", "F9", "F10", "F11", "F12" });
-        controllerHotkey.SelectedItem = "F8";
     }
 
     private void BuildShell()
@@ -271,7 +270,6 @@ public sealed class LauncherForm : Form
         var triggerLabel = MakeLabel("TRIGGER ACTIVATION", 8, true, Muted); triggerLabel.Location = new Point(22, 218); controls.Controls.Add(triggerLabel);
         controllerTrigger.Location = new Point(22, 238); controllerTrigger.BackColor = Surface; controls.Controls.Add(controllerTrigger);
         invertLookY.Location = new Point(350, 244); controls.Controls.Add(invertLookY);
-        controllerVibration.Location = new Point(350, 278); controls.Controls.Add(controllerVibration);
         var mapping = Card(0, 536, 780, 150); pageHost.Controls.Add(mapping);
         var mapTitle = MakeLabel("DEFAULT JAVA MAPPING", 8, true, Muted); mapTitle.Location = new Point(22, 16); mapping.Controls.Add(mapTitle);
         var mapText = MakeLabel("Left stick: WASD     Right stick: camera\nA: Jump     B: Sneak     X: Inventory     Y: Drop\nLT: Use item     RT: Attack     LB / RB: Previous / next hotbar slot", 9, false, White);
@@ -525,7 +523,6 @@ public sealed class LauncherForm : Form
             if (root.TryGetProperty("controllerLook", out var cl)) controllerLook.Value = Math.Clamp(cl.GetInt32(), controllerLook.Minimum, controllerLook.Maximum);
             if (root.TryGetProperty("controllerTrigger", out var ct)) controllerTrigger.Value = Math.Clamp(ct.GetInt32(), controllerTrigger.Minimum, controllerTrigger.Maximum);
             if (root.TryGetProperty("invertLookY", out var iy)) invertLookY.Checked = iy.GetBoolean();
-            if (root.TryGetProperty("controllerVibration", out var cv)) controllerVibration.Checked = cv.GetBoolean();
             controllerService.Enabled = controllerEnabled.Checked;
         }
         catch { gameDirectory.Text = Path.Combine(AppContext.BaseDirectory, ".minecraft"); }
@@ -537,7 +534,7 @@ public sealed class LauncherForm : Form
         {
             Directory.CreateDirectory(Path.GetDirectoryName(settingsPath)!);
             gameDirectory.Text = Path.Combine(AppContext.BaseDirectory, ".minecraft");
-            var data = new { username = username.Text.Trim(), skinLookup, memory = memory.Value, gameDirectory = gameDirectory.Text, javaPath = javaPath.Text, portableJava = portableJava.Checked, controllerEnabled = controllerEnabled.Checked, controllerHotkey = controllerHotkey.SelectedItem?.ToString() ?? "F8", controllerDeadzone = controllerDeadzone.Value, controllerLook = controllerLook.Value, controllerTrigger = controllerTrigger.Value, invertLookY = invertLookY.Checked, controllerVibration = controllerVibration.Checked };
+            var data = new { username = username.Text.Trim(), skinLookup, memory = memory.Value, gameDirectory = gameDirectory.Text, javaPath = javaPath.Text, portableJava = portableJava.Checked, controllerEnabled = controllerEnabled.Checked, controllerHotkey = controllerHotkey.SelectedItem?.ToString() ?? "F8", controllerDeadzone = controllerDeadzone.Value, controllerLook = controllerLook.Value, controllerTrigger = controllerTrigger.Value, invertLookY = invertLookY.Checked };
             File.WriteAllText(settingsPath, JsonSerializer.Serialize(data, new JsonSerializerOptions { WriteIndented = true }));
         }
         catch (Exception ex) { Program.Log("Settings save failed: " + ex.Message); }

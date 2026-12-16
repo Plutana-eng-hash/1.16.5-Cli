@@ -66,19 +66,25 @@ func renderProgress(name string, done, total int64) {
 	if total > 0 { fmt.Printf("\r  [%s] %3d%%  %s / %s  %s", bar, pct, humanBytes(done), humanBytes(total), name) } else { fmt.Printf("\r  [%s] %s  %s", bar, humanBytes(done), name) }
 }
 func humanBytes(n int64) string { if n < 1024*1024 { return fmt.Sprintf("%.0f KB", float64(n)/1024) }; return fmt.Sprintf("%.1f MB", float64(n)/(1024*1024)) }
-func download(url,path,hash string) error {
-	if url=="" { return errors.New("download URL missing") }
-	if st,e:=os.Stat(path); e==nil && st.Size()>0 { if hash=="" || validHash(path,hash) { emitFileProgress("done", name, st.Size(), st.Size()); return nil } }
-	if err:=os.MkdirAll(filepath.Dir(path),0755); err!=nil{return err}
-	resp,e:=get(url); if e!=nil{return fmt.Errorf("request %s: %w",url,e)}; defer resp.Body.Close()
-	if resp.StatusCode!=http.StatusOK{return fmt.Errorf("HTTP %s downloading %s",resp.Status,filepath.Base(path))}
-	tmp:=path+".part"; f,e:=os.Create(tmp); if e!=nil{return e}
-	buf:=make([]byte,64*1024); var done int64
-	for { n,re:=resp.Body.Read(buf); if n>0 { wn,we:=f.Write(buf[:n]); done+=int64(wn); renderProgress(filepath.Base(path),done,resp.ContentLength); emitFileProgress("progress", name, done, resp.ContentLength); if we!=nil { f.Close();os.Remove(tmp);fmt.Println();return we }; if wn!=n { f.Close();os.Remove(tmp);fmt.Println();return io.ErrShortWrite } }; if re==io.EOF { break }; if re!=nil { f.Close();os.Remove(tmp);fmt.Println();return re } }
-	if e=f.Close();e!=nil{os.Remove(tmp);fmt.Println();return e}
-	fmt.Printf("\r  [%-28s] 100%%  %s  %s\n",strings.Repeat("=",28),humanBytes(done),filepath.Base(path))
-	if hash!=""&&!validHash(tmp,hash){os.Remove(tmp);return errors.New("SHA-1 verification failed: "+filepath.Base(path))}
-	if e=os.Rename(tmp,path);e!=nil{return e};emitFileProgress("done", name, done, done);return nil
+func download(url,path,hash string) (retErr error) {
+    name := filepath.Base(path)
+    emitFileProgress("start", name, 0, 0)
+    defer func(){ if retErr != nil { emitFileProgress("failed", name, 0, 0) } }()
+    if url=="" { return errors.New("download URL missing") }
+    if st,e:=os.Stat(path); e==nil && st.Size()>0 {
+        if hash=="" || validHash(path,hash) { emitFileProgress("done", name, st.Size(), st.Size()); return nil }
+    }
+    if err:=os.MkdirAll(filepath.Dir(path),0755); err!=nil{return err}
+    resp,e:=get(url); if e!=nil{return fmt.Errorf("request %s: %w",url,e)}; defer resp.Body.Close()
+    if resp.StatusCode!=http.StatusOK{return fmt.Errorf("HTTP %s downloading %s",resp.Status,filepath.Base(path))}
+    tmp:=path+".part"; f,e:=os.Create(tmp); if e!=nil{return e}
+    buf:=make([]byte,128*1024); var done int64
+    for { n,re:=resp.Body.Read(buf); if n>0 { wn,we:=f.Write(buf[:n]); done+=int64(wn); emitFileProgress("progress", name, done, resp.ContentLength); if we!=nil { f.Close();os.Remove(tmp);return we }; if wn!=n { f.Close();os.Remove(tmp);return io.ErrShortWrite } }; if re==io.EOF { break }; if re!=nil { f.Close();os.Remove(tmp);return re } }
+    if e=f.Close();e!=nil{os.Remove(tmp);return e}
+    if hash!=""&&!validHash(tmp,hash){os.Remove(tmp);return errors.New("SHA-1 verification failed: "+filepath.Base(path))}
+    if e=os.Rename(tmp,path);e!=nil{return e}
+    emitFileProgress("done", name, done, done)
+    return nil
 }
 func validHash(path,want string)bool{ f,e:=os.Open(path);if e!=nil{return false};defer f.Close();h:=sha1.New();io.Copy(h,f);return strings.EqualFold(hex.EncodeToString(h.Sum(nil)),want) }
 func allowed(rules []Rule)bool{if len(rules)==0{return true};ok:=false;for _,r:=range rules{match:=r.OS.Name==""||r.OS.Name=="windows";if match&&r.Action=="allow"{ok=true};if match&&r.Action=="disallow"{ok=false}};return ok}

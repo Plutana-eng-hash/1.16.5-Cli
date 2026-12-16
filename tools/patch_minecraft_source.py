@@ -524,7 +524,7 @@ public final class PlutanaHooks {
   if(!PlutanaSettings.entityEsp||PlutanaSettings.espMode==0||mc==null||mc.world==null||mc.player==null||camera==null)return;
   net.minecraft.client.renderer.IRenderTypeBuffer.Impl buffers=mc.getRenderTypeBuffers().getBufferSource();
   net.minecraft.client.renderer.RenderType lines=net.minecraft.client.renderer.RenderType.getLines();
-  net.minecraft.client.renderer.vertex.IVertexBuilder vb=buffers.getBuffer(lines);
+  com.mojang.blaze3d.vertex.IVertexBuilder vb=buffers.getBuffer(lines);
   net.minecraft.util.math.vector.Vector3d view=camera.getProjectedView();
   int[] rgb=PlutanaSettings.outline();float red=rgb[0]/255.0F,green=rgb[1]/255.0F,blue=rgb[2]/255.0F;
   for(Entity e:mc.world.getAllEntities()){
@@ -552,7 +552,7 @@ public final class PlutanaHooks {
   }
   buffers.finish(lines);
  }
- private static void espLine(MatrixStack m,net.minecraft.client.renderer.vertex.IVertexBuilder b,double x1,double y1,double z1,double x2,double y2,double z2,float r,float g,float bl){
+ private static void espLine(MatrixStack m,com.mojang.blaze3d.vertex.IVertexBuilder b,double x1,double y1,double z1,double x2,double y2,double z2,float r,float g,float bl){
   net.minecraft.util.math.vector.Matrix4f mat=m.getLast().getMatrix();
   b.pos(mat,(float)x1,(float)y1,(float)z1).color(r,g,bl,0.95F).endVertex();
   b.pos(mat,(float)x2,(float)y2,(float)z2).color(r,g,bl,0.95F).endVertex();

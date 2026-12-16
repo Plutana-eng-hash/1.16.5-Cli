@@ -1,0 +1,15 @@
+name: Windows Runner Probe
+
+on:
+  push:
+    branches: [main]
+
+permissions: {}
+
+jobs:
+  probe:
+    runs-on: windows-latest
+    steps:
+      - name: Confirm hosted runner starts
+        shell: pwsh
+        run: Write-Output "runner-assigned"

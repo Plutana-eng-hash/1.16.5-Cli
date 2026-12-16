@@ -126,13 +126,13 @@ combat_method = r'''
    : GLFW.glfwGetKey(win,PlutanaSettings.combatActivation==1?GLFW.GLFW_KEY_LEFT_ALT:GLFW.GLFW_KEY_R)==GLFW.GLFW_PRESS;
   if(!active)return;
   Entity best=null;double bestAngle=Double.MAX_VALUE;
-  net.minecraft.util.math.vector.Vector3d eye=mc.player.getPositionEyes(1.0F);
+  net.minecraft.util.math.vector.Vector3d eye=mc.player.getEyePosition(1.0F);
   for(Entity e:mc.world.getAllEntities()){
    if(!(e instanceof LivingEntity)||e==mc.player||!e.isAlive()||e.isSpectator())continue;
    boolean allowed=e instanceof PlayerEntity?PlutanaSettings.combatPlayers:PlutanaSettings.combatMobs;
    if(!allowed)continue;
    double distance=mc.player.getDistance(e);if(distance>PlutanaSettings.combatRange||distance<0.01D)continue;
-   net.minecraft.util.math.vector.Vector3d p=((LivingEntity)e).getPositionEyes(1.0F);
+   net.minecraft.util.math.vector.Vector3d p=((LivingEntity)e).getEyePosition(1.0F);
    double dx=p.x-eye.x,dy=p.y-eye.y,dz=p.z-eye.z;
    float yaw=(float)(Math.toDegrees(Math.atan2(dz,dx))-90.0D);
    float pitch=(float)-Math.toDegrees(Math.atan2(dy,Math.sqrt(dx*dx+dz*dz)));
@@ -142,7 +142,7 @@ combat_method = r'''
    if(angle<=PlutanaSettings.combatFov&&angle<bestAngle){best=e;bestAngle=angle;}
   }
   if(best==null)return;
-  net.minecraft.util.math.vector.Vector3d p=((LivingEntity)best).getPositionEyes(1.0F);
+  net.minecraft.util.math.vector.Vector3d p=((LivingEntity)best).getEyePosition(1.0F);
   double dx=p.x-eye.x,dy=p.y-eye.y,dz=p.z-eye.z;
   float yaw=(float)(Math.toDegrees(Math.atan2(dz,dx))-90.0D);
   float pitch=(float)-Math.toDegrees(Math.atan2(dy,Math.sqrt(dx*dx+dz*dz)));

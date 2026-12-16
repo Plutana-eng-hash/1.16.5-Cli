@@ -317,7 +317,8 @@ public sealed class LauncherForm : Form
             controllerEnabled.Checked = !controllerEnabled.Checked;
         base.WndProc(ref m);
     }
-\n    private void BuildConsole()
+
+    private void BuildConsole()
     {
         Heading("CONSOLE", 0);
         var frame = Card(0, 58, 780, 500); frame.Padding = new Padding(14); pageHost.Controls.Add(frame);

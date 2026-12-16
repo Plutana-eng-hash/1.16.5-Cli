@@ -33,7 +33,7 @@ internal sealed class ControllerService : IDisposable
                 var caps = new JoyCaps();
                 if (joyGetDevCaps(new UIntPtr(i), ref caps, (uint)Marshal.SizeOf<JoyCaps>()) == 0)
                 {
-                    var name = Marshal.PtrToStringUni(caps.ProductName);
+                    var name = caps.ProductName;
                     if (!string.IsNullOrWhiteSpace(name) && !devices.Contains(name)) devices.Add(name);
                 }
             }
@@ -135,7 +135,7 @@ internal sealed class ControllerService : IDisposable
 
     [StructLayout(LayoutKind.Sequential)] private struct XINPUT_STATE { public uint PacketNumber; public XINPUT_GAMEPAD Gamepad; }
     [StructLayout(LayoutKind.Sequential)] private struct XINPUT_GAMEPAD { public ushort Buttons; public byte LeftTrigger, RightTrigger; public short LeftThumbX, LeftThumbY, RightThumbX, RightThumbY; }
-    [StructLayout(LayoutKind.Sequential)] private struct JoyCaps { public ushort ManufacturerId, ProductId; public IntPtr ProductName; public uint XMin, XMax, YMin, YMax, ZMin, ZMax, NumButtons, PeriodMin, PeriodMax, RMin, RMax, UMin, UMax, VMin, VMax, Capabilities, MaxAxes, NumAxes, MaxButtons; public uint RegKey, OEMVxD; }
+    [StructLayout(LayoutKind.Sequential, CharSet=CharSet.Unicode)] private struct JoyCaps { public ushort ManufacturerId, ProductId; [MarshalAs(UnmanagedType.ByValTStr, SizeConst=32)] public string ProductName; public uint XMin, XMax, YMin, YMax, ZMin, ZMax, NumButtons, PeriodMin, PeriodMax, RMin, RMax, UMin, UMax, VMin, VMax, Capabilities, MaxAxes, NumAxes, MaxButtons; [MarshalAs(UnmanagedType.ByValTStr, SizeConst=32)] public string RegKey; [MarshalAs(UnmanagedType.ByValTStr, SizeConst=32)] public string OEMVxD; }
     [StructLayout(LayoutKind.Sequential)] private struct INPUT { public uint type; public InputUnion U; }
     [StructLayout(LayoutKind.Explicit)] private struct InputUnion { [FieldOffset(0)] public MOUSEINPUT mi; [FieldOffset(0)] public KEYBDINPUT ki; }
     [StructLayout(LayoutKind.Sequential)] private struct MOUSEINPUT { public int dx, dy; public uint mouseData, dwFlags, time; public IntPtr dwExtraInfo; }

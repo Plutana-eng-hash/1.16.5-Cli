@@ -100,7 +100,14 @@ func ensureAssets(v Version,mc string)error{
 	indexPath:=filepath.Join(mc,"assets","indexes",idx.ID+".json")
 	if _,e:=os.Stat(indexPath);e!=nil{if e=download(idx.URL,indexPath,"");e!=nil{return e}}
 	data,e:=os.ReadFile(indexPath);if e!=nil{return e};var parsed AssetIndex;if e=json.Unmarshal(data,&parsed);e!=nil{return e}
-	for _,o:=range parsed.Objects{if len(o.Hash)<2{continue};p:=filepath.Join(mc,"assets","objects",o.Hash[:2],o.Hash);u:="https://resources.download.minecraft.net/"+o.Hash[:2]+"/"+o.Hash;if e=download(u,p,o.Hash);e!=nil{return e}}
+    items := make([]downloadItem, 0, len(parsed.Objects))
+    for _, o := range parsed.Objects {
+        if len(o.Hash)<2 { continue }
+        p:=filepath.Join(mc,"assets","objects",o.Hash[:2],o.Hash)
+        u:="https://resources.download.minecraft.net/"+o.Hash[:2]+"/"+o.Hash
+        items=append(items, downloadItem{u,p,o.Hash})
+    }
+    if e=parallelDownloads(items, 8); e!=nil { return e }
 	return nil
 }
 func setupLibraries(v Version,mc,jar string)(string,string,error){

@@ -108,7 +108,8 @@ public sealed class LauncherForm : Form
         AddNav("VERSIONS", "Versions", 130);
         AddNav("PROFILE", "Profile", 178);
         AddNav("SETTINGS", "Settings", 226);
-        AddNav("CONTROLLER", "Controller", 274);\n        AddNav("CONSOLE", "Console", 322);
+        AddNav("CONTROLLER", "Controller", 274);
+        AddNav("CONSOLE", "Console", 322);
 
         StyleButton(launchButton, White, Color.Black);
         launchButton.Font = new Font("Segoe UI", 10, FontStyle.Bold);
@@ -141,7 +142,8 @@ public sealed class LauncherForm : Form
         if (page == "Home") BuildHome();
         else if (page == "Versions") BuildVersions();
         else if (page == "Profile") BuildProfile();
-        else if (page == "Settings") BuildSettings();\n        else if (page == "Controller") BuildController();
+        else if (page == "Settings") BuildSettings();
+        else if (page == "Controller") BuildController();
         else BuildConsole();
         foreach (Control c in nav.Controls)
             if (c is Button b && b.Tag is string tag)

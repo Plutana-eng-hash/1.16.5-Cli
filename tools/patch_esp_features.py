@@ -226,8 +226,10 @@ body=wr[op+1:cl]
 if "PlutanaSettings.caveViewer" not in body:
     body=body.replace("RenderSystem.enableDepthTest();",
                       "if (!PlutanaSettings.caveViewer) RenderSystem.enableDepthTest();")
-    body="\n        if (PlutanaSettings.caveViewer) RenderSystem.disableDepthTest();\n"+body
-    body=body.rstrip()+"\n        if (PlutanaSettings.caveViewer) RenderSystem.enableDepthTest();\n    "
+    body=body.replace("RenderSystem.enableLighting();",
+                      "if (!PlutanaSettings.noLight) RenderSystem.enableLighting();")
+    body="\n        if (PlutanaSettings.noLight) RenderSystem.disableLighting();\n        if (PlutanaSettings.caveViewer) RenderSystem.disableDepthTest();\n"+body
+    body=body.rstrip()+"\n        if (PlutanaSettings.noLight) RenderSystem.enableLighting();\n        if (PlutanaSettings.caveViewer) RenderSystem.enableDepthTest();\n    "
     wr=wr[:op+1]+body+wr[cl:]
 world_renderer.write_text(wr,encoding="utf-8")
 print("Installed native Player/Mob, Chest, Sign and Item ESP plus No Fog, No Light, No GUI Background and Cave Viewer.")

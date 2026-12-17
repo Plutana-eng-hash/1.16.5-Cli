@@ -218,7 +218,7 @@ world_renderer=next(root.rglob("WorldRenderer.java"))
 wr=world_renderer.read_text(encoding="utf-8")
 wr=add_import(wr,"com.plutana.client.PlutanaSettings")
 wr=add_import(wr,"com.mojang.blaze3d.systems.RenderSystem")
-render_methods=list(re.finditer(r"(?:public|protected)\\s+void\\s+renderLevel\\s*\\([^)]*\\)",wr,re.S))
+render_methods=list(re.finditer(r"(?:public|protected)\s+void\s+renderLevel\s*\\([^)]*\\)",wr,re.S))
 if not render_methods: raise SystemExit("Could not locate WorldRenderer.renderLevel for Cave Viewer")
 rm=render_methods[0]
 op,cl=method_bounds(wr,rm)
@@ -226,8 +226,8 @@ body=wr[op+1:cl]
 if "PlutanaSettings.caveViewer" not in body:
     body=body.replace("RenderSystem.enableDepthTest();",
                       "if (!PlutanaSettings.caveViewer) RenderSystem.enableDepthTest();")
-    body="\\n        if (PlutanaSettings.caveViewer) RenderSystem.disableDepthTest();\\n"+body
-    body=body.rstrip()+"\\n        if (PlutanaSettings.caveViewer) RenderSystem.enableDepthTest();\\n    "
+    body="\n        if (PlutanaSettings.caveViewer) RenderSystem.disableDepthTest();\n"+body
+    body=body.rstrip()+"\n        if (PlutanaSettings.caveViewer) RenderSystem.enableDepthTest();\n    "
     wr=wr[:op+1]+body+wr[cl:]
 world_renderer.write_text(wr,encoding="utf-8")
 print("Installed native Player/Mob, Chest, Sign and Item ESP plus No Fog, No Light, No GUI Background and Cave Viewer.")

@@ -64,6 +64,7 @@ jobs:
           python ../tools/patch_minecraft_source.py src/main/java
           python ../tools/patch_esp_combat.py src/main/java
           python ../tools/patch_lunar_features.py src/main/java
+          python ../tools/patch_esp_features.py src/main/java
           python ../tools/patch_enable_lan_multiplayer.py src/main/java
           python ../tools/fix_loading_screen.py
           test -f src/main/java/com/plutana/client/PlutanaScreen.java

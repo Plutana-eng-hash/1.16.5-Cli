@@ -163,8 +163,9 @@ h=once(h,
  private static void espLine""",
 """  for(BlockPos pos:ESP_BLOCK_CACHE){
    net.minecraft.block.BlockState state=mc.world.getBlockState(pos);
-   net.minecraft.util.math.AxisAlignedBB shape=state.getShape(mc.world,pos).getBoundingBox(mc.world,pos);
-   if(shape==null||shape==net.minecraft.util.math.AxisAlignedBB.EMPTY)continue;
+   net.minecraft.util.math.shapes.VoxelShape voxel=state.getShape(mc.world,pos);
+   if(voxel==null||voxel.isEmpty())continue;
+   net.minecraft.util.math.AxisAlignedBB shape=voxel.getBoundingBox();
    net.minecraft.util.math.AxisAlignedBB box=shape.offset(pos.getX()-view.x,pos.getY()-view.y,pos.getZ()-view.z).grow(0.015D);
    boolean chest=state.getBlock() instanceof ChestBlock;
    drawBox(matrices,vb,box,chest?1.0F:0.25F,chest?0.72F:0.85F,chest?0.18F:1.0F);

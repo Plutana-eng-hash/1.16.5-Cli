@@ -103,7 +103,8 @@ for imp in ["net.minecraft.block.ChestBlock","net.minecraft.block.AbstractSignBl
     h=add_import(h,imp)
 h=once(h,"private static boolean ownsNightVision=false;",
 """private static boolean ownsNightVision=false;
- private static float originalGamma=-1.0F;
+ private static double originalGamma=-1.0D;
+ private static net.minecraft.client.AmbientOcclusionStatus originalAmbientOcclusion=null;
  private static long lastBlockEspScan=-1L;
  private static final java.util.List<BlockPos> ESP_BLOCK_CACHE=new java.util.ArrayList<BlockPos>();""","runtime state")
 h=once(h,"if(PlutanaSettings.nightLighting){",
@@ -112,12 +113,13 @@ h=once(h,"public static void renderEntityEsp(MatrixStack matrices, net.minecraft
 """private static void updateNoLight(Minecraft mc){
   if(mc==null||mc.gameSettings==null)return;
   if(PlutanaSettings.noLight){
-   if(originalGamma<0.0F)originalGamma=mc.gameSettings.gamma;
-   mc.gameSettings.gamma=16.0F;
-   mc.gameSettings.ambientOcclusionStatus=0;
-  }else if(originalGamma>=0.0F){
+   if(originalGamma<0.0D){originalGamma=mc.gameSettings.gamma;originalAmbientOcclusion=mc.gameSettings.ambientOcclusion;}
+   mc.gameSettings.gamma=16.0D;
+   mc.gameSettings.ambientOcclusion=net.minecraft.client.AmbientOcclusionStatus.OFF;
+  }else if(originalGamma>=0.0D){
    mc.gameSettings.gamma=originalGamma;
-   originalGamma=-1.0F;
+   if(originalAmbientOcclusion!=null)mc.gameSettings.ambientOcclusion=originalAmbientOcclusion;
+   originalGamma=-1.0D;originalAmbientOcclusion=null;
   }
  }
  private static void scanEspBlocks(Minecraft mc){

@@ -97,7 +97,7 @@ screen_path.write_text(u,encoding="utf-8")
 
 # Actual runtime behavior: entity, dropped-item and nearby block outlines.
 h=hooks_path.read_text(encoding="utf-8")
-for imp in ["net.minecraft.block.ChestBlock","net.minecraft.block.AbstractSignBlock",
+for imp in ["net.minecraft.block.AbstractChestBlock","net.minecraft.block.AbstractSignBlock",
             "net.minecraft.entity.item.ItemEntity","net.minecraft.util.math.BlockPos",
             "net.minecraft.client.renderer.FogRenderer"]:
     h=add_import(h,imp)
@@ -132,7 +132,7 @@ h=once(h,"public static void renderEntityEsp(MatrixStack matrices, net.minecraft
    for(int y=Math.max(0,center.getY()-8);y<=Math.min(255,center.getY()+8);y++)
     for(int z=center.getZ()-12;z<=center.getZ()+12;z++){
      pos.set(x,y,z);net.minecraft.block.Block block=mc.world.getBlockState(pos).getBlock();
-     if((PlutanaSettings.espChests&&block instanceof ChestBlock)||(PlutanaSettings.espSigns&&block instanceof AbstractSignBlock))
+     if((PlutanaSettings.espChests&&block instanceof AbstractChestBlock)||(PlutanaSettings.espSigns&&block instanceof AbstractSignBlock))
       ESP_BLOCK_CACHE.add(pos.toImmutable());
     }
  }
@@ -167,7 +167,7 @@ h=once(h,
    if(voxel==null||voxel.isEmpty())continue;
    net.minecraft.util.math.AxisAlignedBB shape=voxel.getBoundingBox();
    net.minecraft.util.math.AxisAlignedBB box=shape.offset(pos.getX()-view.x,pos.getY()-view.y,pos.getZ()-view.z).grow(0.015D);
-   boolean chest=state.getBlock() instanceof ChestBlock;
+   boolean chest=state.getBlock() instanceof AbstractChestBlock;
    drawBox(matrices,vb,box,chest?1.0F:0.25F,chest?0.72F:0.85F,chest?0.18F:1.0F);
   }
   buffers.finish(lines);

@@ -1,0 +1,210 @@
+#!/usr/bin/env python3
+"""Add native 1.16.5 ESP/world visual features to the standalone Plutana client."""
+from pathlib import Path
+import re, sys
+
+root=Path(sys.argv[1] if len(sys.argv)>1 else "mcp/src/main/java")
+pkg=root/"com"/"plutana"/"client"
+settings_path=pkg/"PlutanaSettings.java"
+screen_path=pkg/"PlutanaScreen.java"
+hooks_path=pkg/"PlutanaHooks.java"
+
+def once(src, old, new, label):
+    n=src.count(old)
+    if n!=1: raise SystemExit(label+": expected one anchor, found "+str(n))
+    return src.replace(old,new,1)
+
+def add_import(src,name):
+    if "import "+name+";" in src:return src
+    m=re.search(r"^package\s+[^;]+;",src,re.M)
+    if not m: raise SystemExit("No package declaration for "+name)
+    return src[:m.end()]+"\n\nimport "+name+";"+src[m.end():]
+
+def method_bounds(src, match):
+    op=src.find("{",match.end()); depth=0; quote=None; esc=False; line=False; block=False; i=op
+    while i<len(src):
+        c=src[i]; n=src[i+1] if i+1<len(src) else ""
+        if line:
+            if c=="\n":line=False
+        elif block:
+            if c=="*" and n=="/":block=False;i+=1
+        elif quote:
+            if esc:esc=False
+            elif c=="\\":esc=True
+            elif c==quote:quote=None
+        elif c=="/" and n=="/":line=True;i+=1
+        elif c=="/" and n=="*":block=True;i+=1
+        elif c in ("'",'"'):quote=c
+        elif c=="{":
+            depth+=1
+        elif c=="}":
+            depth-=1
+            if depth==0:return op,i
+        i+=1
+    raise SystemExit("Unclosed Java method")
+
+# Persistent client settings.
+s=settings_path.read_text(encoding="utf-8")
+s=once(s,"public static boolean entityEsp = false, espPlayers = true, espMobs = true;",
+"""public static boolean entityEsp = false, espPlayers = true, espMobs = true;
+    public static boolean espChests = false, espSigns = false, espItems = false;
+    public static boolean noFog = false, noLight = false, noGuiBackground = false, caveViewer = false;""","ESP settings")
+s=once(s,'espMobs = Boolean.parseBoolean(p.getProperty("entity.mobs", "true"));',
+"""espMobs = Boolean.parseBoolean(p.getProperty("entity.mobs", "true"));
+            espChests = Boolean.parseBoolean(p.getProperty("entity.chests", "false"));
+            espSigns = Boolean.parseBoolean(p.getProperty("entity.signs", "false"));
+            espItems = Boolean.parseBoolean(p.getProperty("entity.items", "false"));
+            noFog = Boolean.parseBoolean(p.getProperty("visuals.noFog", "false"));
+            noLight = Boolean.parseBoolean(p.getProperty("visuals.noLight", "false"));
+            noGuiBackground = Boolean.parseBoolean(p.getProperty("visuals.noGuiBackground", "false"));
+            caveViewer = Boolean.parseBoolean(p.getProperty("visuals.caveViewer", "false"));""","ESP settings load")
+s=once(s,'p.setProperty("entity.mobs", Boolean.toString(espMobs));',
+"""p.setProperty("entity.mobs", Boolean.toString(espMobs));
+        p.setProperty("entity.chests", Boolean.toString(espChests));
+        p.setProperty("entity.signs", Boolean.toString(espSigns));
+        p.setProperty("entity.items", Boolean.toString(espItems));
+        p.setProperty("visuals.noFog", Boolean.toString(noFog));
+        p.setProperty("visuals.noLight", Boolean.toString(noLight));
+        p.setProperty("visuals.noGuiBackground", Boolean.toString(noGuiBackground));
+        p.setProperty("visuals.caveViewer", Boolean.toString(caveViewer));""","ESP settings save")
+s=s.replace("entityEsp=false; espPlayers=true; espMobs=true; save();",
+            "entityEsp=false; espPlayers=true; espMobs=true; espChests=false; espSigns=false; espItems=false; noFog=false; noLight=false; noGuiBackground=false; caveViewer=false; save();")
+settings_path.write_text(s,encoding="utf-8")
+
+# Visible ESP tab: all entity/block/item ESP and rendering options are in this tab.
+u=screen_path.read_text(encoding="utf-8")
+u=once(u,'String[] names=w<560?new String[]{"HUD","MARKS","BLOCK","ESP","COMBAT","MORE"}:new String[]{"HUD","WAYPOINTS","BLOCKS","ENTITY","COMBAT","PERFORMANCE"};',
+'String[] names=w<560?new String[]{"HUD","MARKS","BLOCK","ESP","COMBAT","MORE"}:new String[]{"HUD","WAYPOINTS","BLOCKS","ESP","COMBAT","PERFORMANCE"};',
+'ESP tab name')
+u=once(u,
+"""   t("Players","Include player entities",PlutanaSettings.espPlayers,()->PlutanaSettings.espPlayers=!PlutanaSettings.espPlayers);
+   t("Mobs","Include living mobs",PlutanaSettings.espMobs,()->PlutanaSettings.espMobs=!PlutanaSettings.espMobs);
+   t("Only current target","Outline only the entity under your crosshair",PlutanaSettings.espOnlyTarget,()->PlutanaSettings.espOnlyTarget=!PlutanaSettings.espOnlyTarget);
+   t("Target information","Show target name, health and distance",PlutanaSettings.targetInfo,()->PlutanaSettings.targetInfo=!PlutanaSettings.targetInfo);""",
+"""   t("Players","Highlight nearby player entities",PlutanaSettings.espPlayers,()->PlutanaSettings.espPlayers=!PlutanaSettings.espPlayers);
+   t("Mobs","Highlight nearby living mobs",PlutanaSettings.espMobs,()->PlutanaSettings.espMobs=!PlutanaSettings.espMobs);
+   t("Chests","Outline chest and trapped-chest blocks only",PlutanaSettings.espChests,()->PlutanaSettings.espChests=!PlutanaSettings.espChests);
+   t("Signs","Outline standing and wall signs",PlutanaSettings.espSigns,()->PlutanaSettings.espSigns=!PlutanaSettings.espSigns);
+   t("Dropped items","Outline dropped item entities",PlutanaSettings.espItems,()->PlutanaSettings.espItems=!PlutanaSettings.espItems);
+   t("Only current target","Limit living-entity ESP to the entity under your crosshair",PlutanaSettings.espOnlyTarget,()->PlutanaSettings.espOnlyTarget=!PlutanaSettings.espOnlyTarget);
+   t("Target information","Show target name, health and distance",PlutanaSettings.targetInfo,()->PlutanaSettings.targetInfo=!PlutanaSettings.targetInfo);
+   t("No Fog","Disable world and distance fog",PlutanaSettings.noFog,()->PlutanaSettings.noFog=!PlutanaSettings.noFog);
+   t("No Light","Use full-bright gamma and disable ambient occlusion",PlutanaSettings.noLight,()->PlutanaSettings.noLight=!PlutanaSettings.noLight);
+   t("No GUI Background","Remove the dark background behind menus",PlutanaSettings.noGuiBackground,()->PlutanaSettings.noGuiBackground=!PlutanaSettings.noGuiBackground);
+   t("Cave Viewer","Enable cave visibility with persistent night vision",PlutanaSettings.caveViewer,()->PlutanaSettings.caveViewer=!PlutanaSettings.caveViewer);""",
+'ESP tab controls')
+screen_path.write_text(u,encoding="utf-8")
+
+# Actual runtime behavior: entity, dropped-item and nearby block outlines.
+h=hooks_path.read_text(encoding="utf-8")
+for imp in ["net.minecraft.block.ChestBlock","net.minecraft.block.AbstractSignBlock",
+            "net.minecraft.entity.item.ItemEntity","net.minecraft.util.math.BlockPos",
+            "net.minecraft.client.renderer.FogRenderer"]:
+    h=add_import(h,imp)
+h=once(h,"private static boolean ownsNightVision=false;",
+"""private static boolean ownsNightVision=false;
+ private static float originalGamma=-1.0F;
+ private static long lastBlockEspScan=-1L;
+ private static final java.util.List<BlockPos> ESP_BLOCK_CACHE=new java.util.ArrayList<BlockPos>();""","runtime state")
+h=once(h,"if(PlutanaSettings.nightLighting){",
+        "if(PlutanaSettings.nightLighting||PlutanaSettings.caveViewer){","Cave Viewer")
+h=once(h,"public static void renderEntityEsp(MatrixStack matrices, net.minecraft.client.renderer.ActiveRenderInfo camera){",
+"""private static void updateNoLight(Minecraft mc){
+  if(mc==null||mc.gameSettings==null)return;
+  if(PlutanaSettings.noLight){
+   if(originalGamma<0.0F)originalGamma=mc.gameSettings.gamma;
+   mc.gameSettings.gamma=16.0F;
+   mc.gameSettings.ambientOcclusionStatus=0;
+  }else if(originalGamma>=0.0F){
+   mc.gameSettings.gamma=originalGamma;
+   originalGamma=-1.0F;
+  }
+ }
+ private static void scanEspBlocks(Minecraft mc){
+  long tick=mc.player.ticksExisted;
+  if(lastBlockEspScan>=0L&&tick-lastBlockEspScan<10L)return;
+  lastBlockEspScan=tick;ESP_BLOCK_CACHE.clear();
+  if(!PlutanaSettings.espChests&&!PlutanaSettings.espSigns)return;
+  BlockPos center=mc.player.getPosition();BlockPos.Mutable pos=new BlockPos.Mutable();
+  for(int x=center.getX()-12;x<=center.getX()+12;x++)
+   for(int y=Math.max(0,center.getY()-8);y<=Math.min(255,center.getY()+8);y++)
+    for(int z=center.getZ()-12;z<=center.getZ()+12;z++){
+     pos.setPos(x,y,z);net.minecraft.block.Block block=mc.world.getBlockState(pos).getBlock();
+     if((PlutanaSettings.espChests&&block instanceof ChestBlock)||(PlutanaSettings.espSigns&&block instanceof AbstractSignBlock))
+      ESP_BLOCK_CACHE.add(pos.toImmutable());
+    }
+ }
+ public static void renderEntityEsp(MatrixStack matrices, net.minecraft.client.renderer.ActiveRenderInfo camera){""","ESP render insertion")
+h=once(h,
+"""  if(!PlutanaSettings.entityEsp||PlutanaSettings.espMode==0||mc==null||mc.world==null||mc.player==null||camera==null)return;
+  net.minecraft.client.renderer.IRenderTypeBuffer.Impl buffers=mc.getRenderTypeBuffers().getBufferSource();""",
+"""  if(mc==null||mc.world==null||mc.player==null||camera==null)return;
+  updateNoLight(mc);
+  boolean drawLiving=PlutanaSettings.entityEsp&&PlutanaSettings.espMode!=0;
+  boolean drawObjects=PlutanaSettings.espItems||PlutanaSettings.espChests||PlutanaSettings.espSigns;
+  if(!drawLiving&&!drawObjects)return;
+  scanEspBlocks(mc);
+  net.minecraft.client.renderer.IRenderTypeBuffer.Impl buffers=mc.getRenderTypeBuffers().getBufferSource();""","ESP render gate")
+h=once(h,
+"""  for(Entity e:mc.world.getAllEntities()){
+   if(!(e instanceof LivingEntity)||e==mc.player)continue;""",
+"""  for(Entity e:mc.world.getAllEntities()){
+   if(PlutanaSettings.espItems&&e instanceof ItemEntity&&mc.player.getDistanceSq(e)<=4096.0D){
+    net.minecraft.util.math.AxisAlignedBB itemBox=e.getBoundingBox().offset(-view.x,-view.y,-view.z).grow(0.04D);
+    drawBox(matrices,vb,itemBox,1.0F,0.78F,0.20F);
+   }
+   if(!drawLiving||!(e instanceof LivingEntity)||e==mc.player)continue;""","dropped item ESP")
+h=once(h,
+"""  buffers.finish(lines);
+  RenderSystem.lineWidth(1.0F);RenderSystem.enableDepthTest();RenderSystem.disableBlend();RenderSystem.enableTexture();
+ }
+ private static void espLine""",
+"""  for(BlockPos pos:ESP_BLOCK_CACHE){
+   net.minecraft.block.BlockState state=mc.world.getBlockState(pos);
+   net.minecraft.util.math.AxisAlignedBB shape=state.getShape(mc.world,pos).getBoundingBox(mc.world,pos);
+   if(shape==null||shape==net.minecraft.util.math.AxisAlignedBB.EMPTY)continue;
+   net.minecraft.util.math.AxisAlignedBB box=shape.offset(pos.getX()-view.x,pos.getY()-view.y,pos.getZ()-view.z).grow(0.015D);
+   boolean chest=state.getBlock() instanceof ChestBlock;
+   drawBox(matrices,vb,box,chest?1.0F:0.25F,chest?0.72F:0.85F,chest?0.18F:1.0F);
+  }
+  buffers.finish(lines);
+  RenderSystem.lineWidth(1.0F);RenderSystem.enableDepthTest();RenderSystem.disableBlend();RenderSystem.enableTexture();RenderSystem.enableLighting();
+ }
+ private static void drawBox(MatrixStack m,com.mojang.blaze3d.vertex.IVertexBuilder b,net.minecraft.util.math.AxisAlignedBB bb,float r,float g,float bl){
+  double x0=bb.minX,y0=bb.minY,z0=bb.minZ,x1=bb.maxX,y1=bb.maxY,z1=bb.maxZ;
+  espLine(m,b,x0,y0,z0,x1,y0,z0,r,g,bl);espLine(m,b,x0,y0,z0,x0,y1,z0,r,g,bl);
+  espLine(m,b,x0,y0,z0,x0,y0,z1,r,g,bl);espLine(m,b,x1,y1,z1,x0,y1,z1,r,g,bl);
+  espLine(m,b,x1,y1,z1,x1,y0,z1,r,g,bl);espLine(m,b,x1,y1,z1,x1,y1,z0,r,g,bl);
+  espLine(m,b,x1,y0,z0,x1,y1,z0,r,g,bl);espLine(m,b,x1,y0,z0,x1,y0,z1,r,g,bl);
+  espLine(m,b,x0,y1,z0,x1,y1,z0,r,g,bl);espLine(m,b,x0,y1,z0,x0,y1,z1,r,g,bl);
+  espLine(m,b,x0,y0,z1,x1,y0,z1,r,g,bl);espLine(m,b,x0,y0,z1,x0,y1,z1,r,g,bl);
+ }
+ private static void espLine""","block ESP and line state")
+# Make the no-light setting affect actual world rendering (full-bright and AO off).
+h=once(h,"  updateNightLighting(mc);",
+        "  updateNightLighting(mc);updateNoLight(mc);","No Light tick hook")
+hooks_path.write_text(h,encoding="utf-8")
+
+# Disable fog at its actual 1.16.5 fog setup point.
+fog_path=next(root.rglob("FogRenderer.java"))
+fog=fog_path.read_text(encoding="utf-8")
+fog=add_import(fog,"com.plutana.client.PlutanaSettings")
+fog=add_import(fog,"com.mojang.blaze3d.systems.RenderSystem")
+matches=list(re.finditer(r"(?:public|protected)\s+static\s+void\s+setupFog\s*\([^)]*\)",fog,re.S))
+if not matches: raise SystemExit("Could not locate FogRenderer.setupFog")
+m=matches[-1]; op,cl=method_bounds(fog,m)
+if "PlutanaSettings.noFog" not in fog[op:cl]:
+    fog=fog[:op+1]+"\n        if (PlutanaSettings.noFog) { RenderSystem.disableFog(); return; }\n"+fog[op+1:]
+fog_path.write_text(fog,encoding="utf-8")
+
+# Hide the background drawn by vanilla screens, without hiding menu widgets.
+screen_base=next(root.rglob("Screen.java"))
+base=screen_base.read_text(encoding="utf-8")
+base=add_import(base,"com.plutana.client.PlutanaSettings")
+m=re.search(r"(?:public|protected)\s+void\s+renderBackground\s*\([^)]*\)",base,re.S)
+if not m: raise SystemExit("Could not locate base Screen.renderBackground")
+op,cl=method_bounds(base,m)
+if "PlutanaSettings.noGuiBackground" not in base[op:cl]:
+    base=base[:op+1]+"\n        if (PlutanaSettings.noGuiBackground) return;\n"+base[op+1:]
+screen_base.write_text(base,encoding="utf-8")
+print("Installed native Player/Mob, Chest, Sign and Item ESP plus No Fog, No Light, No GUI Background and Cave Viewer.")

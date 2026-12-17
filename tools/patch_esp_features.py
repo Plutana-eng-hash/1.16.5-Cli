@@ -131,7 +131,7 @@ h=once(h,"public static void renderEntityEsp(MatrixStack matrices, net.minecraft
   for(int x=center.getX()-12;x<=center.getX()+12;x++)
    for(int y=Math.max(0,center.getY()-8);y<=Math.min(255,center.getY()+8);y++)
     for(int z=center.getZ()-12;z<=center.getZ()+12;z++){
-     pos.setPos(x,y,z);net.minecraft.block.Block block=mc.world.getBlockState(pos).getBlock();
+     pos.set(x,y,z);net.minecraft.block.Block block=mc.world.getBlockState(pos).getBlock();
      if((PlutanaSettings.espChests&&block instanceof ChestBlock)||(PlutanaSettings.espSigns&&block instanceof AbstractSignBlock))
       ESP_BLOCK_CACHE.add(pos.toImmutable());
     }

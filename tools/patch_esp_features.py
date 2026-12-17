@@ -218,8 +218,11 @@ world_renderer=next(root.rglob("WorldRenderer.java"))
 wr=world_renderer.read_text(encoding="utf-8")
 wr=add_import(wr,"com.plutana.client.PlutanaSettings")
 wr=add_import(wr,"com.mojang.blaze3d.systems.RenderSystem")
-render_methods=list(re.finditer(r"(?:public|protected)\s+void\s+renderLevel\s*\\([^)]*\\)",wr,re.S))
-if not render_methods: raise SystemExit("Could not locate WorldRenderer.renderLevel for Cave Viewer")
+render_methods=list(re.finditer(r"(?:public|protected)\s+void\s+renderLevel\s*\([^)]*\)",wr,re.S))
+if not render_methods:
+    render_methods=[m for m in re.finditer(r"(?:public|protected)\s+void\s+render\s*\([^)]*\)",wr,re.S)
+                    if "MatrixStack" in m.group(0) and "ActiveRenderInfo" in m.group(0)]
+if not render_methods: raise SystemExit("Could not locate WorldRenderer world-render method for Cave Viewer")
 rm=render_methods[0]
 op,cl=method_bounds(wr,rm)
 body=wr[op+1:cl]

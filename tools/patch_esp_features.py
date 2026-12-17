@@ -195,9 +195,10 @@ fog=add_import(fog,"com.plutana.client.PlutanaSettings")
 fog=add_import(fog,"com.mojang.blaze3d.systems.RenderSystem")
 matches=list(re.finditer(r"(?:public|protected)\s+static\s+void\s+setupFog\s*\([^)]*\)",fog,re.S))
 if not matches: raise SystemExit("Could not locate FogRenderer.setupFog")
-m=matches[-1]; op,cl=method_bounds(fog,m)
-if "PlutanaSettings.noFog" not in fog[op:cl]:
-    fog=fog[:op+1]+"\n        if (PlutanaSettings.noFog) { RenderSystem.disableFog(); return; }\n"+fog[op+1:]
+for m in reversed(matches):
+    op,cl=method_bounds(fog,m)
+    if "PlutanaSettings.noFog" not in fog[op:cl]:
+        fog=fog[:op+1]+"\n        if (PlutanaSettings.noFog) { RenderSystem.disableFog(); return; }\n"+fog[op+1:]
 fog_path.write_text(fog,encoding="utf-8")
 
 # Hide the background drawn by vanilla screens, without hiding menu widgets.

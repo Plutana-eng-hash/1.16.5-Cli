@@ -38,23 +38,24 @@ public final class PlutanaLoadingScreen {
         }
     }
 
-    /** Read the smoothed progress field without depending on its mapped name. */
+    /** Read Minecraft 1.16.5's actual smoothed reload progress field. */
     public static float progressFromScreen(Object screen) {
         if (screen == null) return 0.0F;
-        float value = 0.0F;
         for (Class<?> type = screen.getClass(); type != null; type = type.getSuperclass()) {
-            for (java.lang.reflect.Field field : type.getDeclaredFields()) {
-                if (field.getType() != Float.TYPE) continue;
-                try {
-                    field.setAccessible(true);
-                    float candidate = field.getFloat(screen);
-                    if (!Float.isNaN(candidate) && !Float.isInfinite(candidate)) {
-                        value = Math.max(value, candidate);
-                    }
-                } catch (Throwable ignored) {}
+            try {
+                java.lang.reflect.Field field = type.getDeclaredField("currentProgress");
+                if (field.getType() != Float.TYPE) return 0.0F;
+                field.setAccessible(true);
+                float progress = field.getFloat(screen);
+                if (Float.isNaN(progress) || Float.isInfinite(progress)) return 0.0F;
+                return Math.max(0.0F, Math.min(1.0F, progress));
+            } catch (NoSuchFieldException ignored) {
+                // Check the superclass.
+            } catch (Throwable inaccessible) {
+                return 0.0F;
             }
         }
-        return Math.max(0.0F, Math.min(1.0F, value));
+        return 0.0F;
     }
 
     public static void render(MatrixStack matrices, float progress) {

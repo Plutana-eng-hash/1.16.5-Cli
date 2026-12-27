@@ -40,6 +40,8 @@ import net.minecraft.client.renderer.texture.NativeImage;
  * so it remains readable while Minecraft is rebuilding its normal font atlas. */
 public final class PlutanaLoadingScreen {
     private static final int PURPLE = 0xFFB56BEE;
+    private static final int ICE = 0xFF83D8F4;
+    private static final int PANEL = 0xE90A111B;
     private static final ResourceLocation FOREST =
             new ResourceLocation("plutana_client", "textures/gui/loading_forest.png");
     private static boolean forestAttempted = false;
@@ -111,7 +113,7 @@ __CASES__
         int width = mc.getMainWindow().getScaledWidth();
         int height = mc.getMainWindow().getScaledHeight();
         int panelWidth = Math.min(440, Math.max(240, width - 24));
-        int panelHeight = 116;
+        int panelHeight = 148;
         int left = (width - panelWidth) / 2;
         int top = (height - panelHeight) / 2;
         int percent = Math.max(0, Math.min(100, Math.round(progress * 100.0F)));
@@ -135,21 +137,41 @@ __CASES__
                 AbstractGui.fill(matrices, 0, bandTop, width, height * (i + 1) / 8, color);
             }
         }
-        AbstractGui.fill(matrices, 0, 0, width, height, 0x5503080D);
-        AbstractGui.fill(matrices, left, top, left + panelWidth, top + panelHeight, 0xFF101820);
-        AbstractGui.fill(matrices, left, top, left + panelWidth, top + 3, PURPLE);
-        AbstractGui.fill(matrices, left + 20, top + 22, left + 24, top + 51, PURPLE);
-        drawText(matrices, "PLUTANA CLIENT", left + 36, top + 15, 2, 0xFFFFFFFF);
-        drawText(matrices, "MINECRAFT 1.16.5", left + 36, top + 32, 1, 0xFFBFA4D9);
-        drawText(matrices, "LOADING RESOURCES", left + 20, top + 53, 1, 0xFFE0E5ED);
+        // Layered vignette and glass card keep the forest art visible without sacrificing contrast.
+        AbstractGui.fill(matrices, 0, 0, width, height, 0x66030810);
+        AbstractGui.fill(matrices, 0, height * 3 / 4, width, height, 0x44000000);
+        AbstractGui.fill(matrices, left - 5, top - 5, left + panelWidth + 5, top + panelHeight + 5, 0x55000000);
+        AbstractGui.fill(matrices, left, top, left + panelWidth, top + panelHeight, PANEL);
+        AbstractGui.fill(matrices, left, top, left + panelWidth, top + 2, 0x99FFFFFF);
+        AbstractGui.fill(matrices, left, top + 2, left + 3, top + panelHeight - 2, PURPLE);
+        AbstractGui.fill(matrices, left + 3, top + panelHeight - 3, left + panelWidth - 2, top + panelHeight - 2, 0x557BCDE8);
 
-        int barLeft = left + 20;
-        int barRight = left + panelWidth - 20;
-        int barTop = top + 77;
-        AbstractGui.fill(matrices, barLeft, barTop, barRight, barTop + 7, 0xFF303744);
+        // Compact geometric emblem and clear product identity.
+        int ix = left + 22, iy = top + 18;
+        AbstractGui.fill(matrices, ix + 7, iy, ix + 23, iy + 16, 0xFF28394A);
+        AbstractGui.fill(matrices, ix + 10, iy + 3, ix + 20, iy + 13, PURPLE);
+        AbstractGui.fill(matrices, ix + 13, iy + 6, ix + 17, iy + 10, 0xFFFFFFFF);
+        drawText(matrices, "PLUTANA", left + 56, top + 18, 2, 0xFFFFFFFF);
+        drawText(matrices, "CLIENT  /  JAVA 1.16.5", left + 56, top + 36, 1, 0xFFB9C9D9);
+        int pillX = left + panelWidth - 94;
+        AbstractGui.fill(matrices, pillX, top + 18, left + panelWidth - 17, top + 38, 0x883B5065);
+        drawText(matrices, "LOADING", pillX + 9, top + 25, 1, ICE);
+
+        drawText(matrices, "PREPARING GAME RESOURCES", left + 22, top + 63, 1, 0xFFE0E8F1);
+        int barLeft = left + 22;
+        int barRight = left + panelWidth - 22;
+        int barTop = top + 83;
+        AbstractGui.fill(matrices, barLeft, barTop, barRight, barTop + 8, 0xFF253342);
+        AbstractGui.fill(matrices, barLeft, barTop, barRight, barTop + 1, 0x553FFFFFFF);
         int filled = (barRight - barLeft) * percent / 100;
-        if (filled > 0) AbstractGui.fill(matrices, barLeft, barTop, barLeft + filled, barTop + 7, PURPLE);
-        drawText(matrices, percent + "%", barRight - 18, top + 94, 1, 0xFFFFFFFF);
+        if (filled > 0) {
+            AbstractGui.fill(matrices, barLeft, barTop + 1, barLeft + filled, barTop + 7, PURPLE);
+            if (filled > 3) AbstractGui.fill(matrices, barLeft + 2, barTop + 1, barLeft + filled, barTop + 2, 0x88FFFFFF);
+        }
+        drawText(matrices, "INITIALIZING CLIENT", left + 22, top + 105, 1, 0xFF9EAFBF);
+        drawText(matrices, percent + "%", barRight - 18, top + 105, 1, 0xFFFFFFFF);
+        AbstractGui.fill(matrices, left + 22, top + 126, left + 30, top + 132, ICE);
+        drawText(matrices, "PLEASE WAIT", left + 36, top + 126, 1, 0xFF9EAFBF);
     }
 }
 '''

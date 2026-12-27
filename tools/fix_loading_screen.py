@@ -11,10 +11,32 @@ java = r'''package com.plutana.client;
 import com.mojang.blaze3d.matrix.MatrixStack;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.AbstractGui;
+import net.minecraft.util.ResourceLocation;
+import java.io.InputStream;
+import java.io.IOException;
+import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.client.renderer.texture.NativeImage;
 
 /** Minimal loading screen: existing forest background and a white progress bar only. */
 public final class PlutanaLoadingScreen {
+    private static final ResourceLocation FOREST =
+            new ResourceLocation("plutana_client", "textures/gui/loading_forest.png");
+    private static boolean forestAttempted = false;
     private PlutanaLoadingScreen() {}
+
+    /** Load the bundled artwork directly so it remains available during resource reload. */
+    private static void ensureForestTexture(Minecraft mc) {
+        if (forestAttempted) return;
+        forestAttempted = true;
+        try (InputStream stream = PlutanaLoadingScreen.class.getResourceAsStream(
+                "/assets/plutana_client/textures/gui/loading_forest.png")) {
+            if (stream == null) throw new IOException("Bundled loading_forest.png is missing");
+            NativeImage image = NativeImage.read(stream);
+            mc.getTextureManager().loadTexture(FOREST, new DynamicTexture(image));
+        } catch (Throwable ignored) {
+            // Keep the fallback if the packaged background cannot be read.
+        }
+    }
 
     /** Read the smoothed progress field without depending on its mapped name. */
     public static float progressFromScreen(Object screen) {
@@ -43,8 +65,8 @@ public final class PlutanaLoadingScreen {
 
         // Preserve the existing forest image as the full-screen background.
         try {
-            mc.getTextureManager().bindTexture(new net.minecraft.util.ResourceLocation(
-                "plutana_client", "textures/gui/loading_forest.png"));
+            ensureForestTexture(mc);
+            mc.getTextureManager().bindTexture(FOREST);
             AbstractGui.blit(matrices, 0, 0, width, height, 0.0F, 0.0F, 736, 414, 736, 414);
         } catch (Throwable missingTexture) {
             AbstractGui.fill(matrices, 0, 0, width, height, 0xFF050907);

@@ -22,6 +22,7 @@ hooks = require(unique("PlutanaHooks"), "render/gameplay hooks")
 loading = require(unique("PlutanaLoadingScreen"), "loading screen")
 reload_screen = require(unique("ResourceLoadProgressGui"), "Minecraft resource reload screen")
 camera = require(unique("ActiveRenderInfo"), "third-person camera collision method")
+world_renderer = require(unique("WorldRenderer"), "world ESP render integration")
 
 checks = [
     (screen, "public final class PlutanaScreen", "menu class declaration"),
@@ -51,6 +52,7 @@ checks = [
     (loading, "loading_forest.png", "existing forest loading artwork"),
     (loading, "0xFFFFFFFF", "white loading progress fill"),
     (reload_screen, "PlutanaLoadingScreen.render(", "loading screen render hook"),
+    (world_renderer, "PlutanaHooks.renderEntityEsp(", "active world-pass ESP invocation"),
 ]
 for source, needle, description in checks:
     if needle not in source:

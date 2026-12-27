@@ -27,11 +27,14 @@ internal sealed class ControllerService : IDisposable
         if (TryGetState(out _)) devices.Add("XInput gamepad (Xbox-compatible)");
         try
         {
-            uint count = joyGetNumDevs();
+            uint count = Math.Min(joyGetNumDevs(), 16u);
             for (uint i = 0; i < count; i++)
             {
                 var caps = new JoyCaps();
-                if (joyGetDevCaps(new UIntPtr(i), ref caps, (uint)Marshal.SizeOf<JoyCaps>()) == 0)
+                var state = new JoyInfoEx { Size = (uint)Marshal.SizeOf<JoyInfoEx>(), Flags = 0x000000FF };
+                // Capabilities alone do not mean a joystick is connected: require a live state read.
+                if (joyGetDevCaps(new UIntPtr(i), ref caps, (uint)Marshal.SizeOf<JoyCaps>()) == 0 &&
+                    joyGetPosEx(i, ref state) == 0)
                 {
                     var name = caps.ProductName;
                     if (!string.IsNullOrWhiteSpace(name) && !devices.Contains(name)) devices.Add(name);
@@ -48,12 +51,13 @@ internal sealed class ControllerService : IDisposable
         {
             if (!Enabled || !IsMinecraftForeground() || !TryGetState(out var state))
             {
-                if (!Enabled || !TryGetState(out _)) ReleaseAll();
+                // Always release injected input when Minecraft loses focus or the device disconnects.
+                ReleaseAll();
                 return;
             }
             var g = state.Gamepad;
-            float lx = Normalize(g.LeftThumbX), ly = Normalize(g.LeftThumbY);
-            float rx = Normalize(g.RightThumbX), ry = Normalize(g.RightThumbY);
+            NormalizeStick(g.LeftThumbX, g.LeftThumbY, Deadzone, out float lx, out float ly);
+            NormalizeStick(g.RightThumbX, g.RightThumbY, Deadzone, out float rx, out float ry);
             ApplyKey(ref a, lx < -Deadzone, 0x41); ApplyKey(ref d, lx > Deadzone, 0x44);
             ApplyKey(ref w, ly > Deadzone, 0x57); ApplyKey(ref s, ly < -Deadzone, 0x53);
             ApplyKey(ref jump, (g.Buttons & 0x1000) != 0, 0x20);
@@ -88,6 +92,19 @@ internal sealed class ControllerService : IDisposable
         catch { return false; }
     }
     private static float Normalize(short v) => v < 0 ? v / 32768f : v / 32767f;
+
+    private static void NormalizeStick(short rawX, short rawY, float configuredDeadzone, out float x, out float y)
+    {
+        float nx = Normalize(rawX), ny = Normalize(rawY);
+        float magnitude = MathF.Sqrt(nx * nx + ny * ny);
+        float deadzone = Math.Clamp(configuredDeadzone, 0.05f, 0.85f);
+        if (magnitude <= deadzone || magnitude <= 0.0001f)
+        {
+            x = 0; y = 0; return;
+        }
+        float scaled = Math.Clamp((magnitude - deadzone) / (1.0f - deadzone), 0.0f, 1.0f) / magnitude;
+        x = nx * scaled; y = ny * scaled;
+    }
     private static void ApplyKey(ref bool old, bool down, ushort vk) { if (old != down) { SendKey(vk, down); old = down; } }
     private static void ApplyMouse(ref bool old, bool down, int button) { if (old != down) { SendMouseButton(button, down); old = down; } }
     private void ReleaseAll()
@@ -132,12 +149,72 @@ internal sealed class ControllerService : IDisposable
                 catch (DllNotFoundException) { } catch (EntryPointNotFoundException) { }
             }
         }
+        // WinMM fallback provides real live input for legacy DirectInput-style joysticks.
+        uint joystickCount = Math.Min(joyGetNumDevs(), 16u);
+        for (uint index = 0; index < joystickCount; index++)
+        {
+            var joy = new JoyInfoEx { Size = (uint)Marshal.SizeOf<JoyInfoEx>(), Flags = 0x000000FF };
+            try
+            {
+                if (joyGetPosEx(index, ref joy) != 0) continue;
+                ushort buttons = MapLegacyButtons(joy.Buttons);
+                MapPov(joy.Pov, ref buttons);
+                state = new XINPUT_STATE
+                {
+                    PacketNumber = 0,
+                    Gamepad = new XINPUT_GAMEPAD
+                    {
+                        Buttons = buttons,
+                        LeftThumbX = ToAxis(joy.X), LeftThumbY = ToAxis(joy.Y, true),
+                        RightThumbX = ToAxis(joy.R), RightThumbY = ToAxis(joy.U, true),
+                        LeftTrigger = ToTrigger(joy.Z), RightTrigger = ToTrigger(joy.V)
+                    }
+                };
+                return true;
+            }
+            catch (DllNotFoundException) { break; }
+            catch (EntryPointNotFoundException) { break; }
+        }
         state = default; return false;
     }
+
+    private static short ToAxis(uint position, bool invert = false)
+    {
+        int value = Math.Clamp((int)position, 0, 65535) - 32768;
+        if (invert) value = -value;
+        return (short)Math.Clamp(value, short.MinValue, short.MaxValue);
+    }
+
+    private static byte ToTrigger(uint position) =>
+        (byte)Math.Clamp((int)Math.Round(Math.Clamp(position, 0u, 65535u) / 65535.0 * 255.0), 0, 255);
+
+    private static ushort MapLegacyButtons(uint source)
+    {
+        int[] map = { 0x1000, 0x2000, 0x4000, 0x8000, 0x0100, 0x0200, 0x0020, 0x0010, 0x0040, 0x0080, 0x0001, 0x0002 };
+        ushort result = 0;
+        for (int i = 0; i < map.Length; i++)
+            if ((source & (1u << i)) != 0) result |= (ushort)map[i];
+        return result;
+    }
+
+    private static void MapPov(uint pov, ref ushort buttons)
+    {
+        if (pov == uint.MaxValue || pov == 0xFFFFFFFF) return;
+        int angle = (int)(pov % 36000u);
+        if (angle < 4500 || angle >= 31500) buttons |= 0x0001;
+        if (angle >= 4500 && angle < 13500) buttons |= 0x0008;
+        if (angle >= 13500 && angle < 22500) buttons |= 0x0002;
+        if (angle >= 22500 && angle < 31500) buttons |= 0x0004;
+    }
+
     public void Dispose() { Enabled = false; timer.Dispose(); }
 
     [StructLayout(LayoutKind.Sequential)] private struct XINPUT_STATE { public uint PacketNumber; public XINPUT_GAMEPAD Gamepad; }
     [StructLayout(LayoutKind.Sequential)] private struct XINPUT_GAMEPAD { public ushort Buttons; public byte LeftTrigger, RightTrigger; public short LeftThumbX, LeftThumbY, RightThumbX, RightThumbY; }
+    [StructLayout(LayoutKind.Sequential)] private struct JoyInfoEx
+    {
+        public uint Size, Flags, X, Y, Z, R, U, V, Buttons, ButtonNumber, Pov, Reserved1, Reserved2;
+    }
     [StructLayout(LayoutKind.Sequential, CharSet=CharSet.Unicode)] private struct JoyCaps { public ushort ManufacturerId, ProductId; [MarshalAs(UnmanagedType.ByValTStr, SizeConst=32)] public string ProductName; public uint XMin, XMax, YMin, YMax, ZMin, ZMax, NumButtons, PeriodMin, PeriodMax, RMin, RMax, UMin, UMax, VMin, VMax, Capabilities, MaxAxes, NumAxes, MaxButtons; [MarshalAs(UnmanagedType.ByValTStr, SizeConst=32)] public string RegKey; [MarshalAs(UnmanagedType.ByValTStr, SizeConst=32)] public string OEMVxD; }
     [StructLayout(LayoutKind.Sequential)] private struct INPUT { public uint type; public InputUnion U; }
     [StructLayout(LayoutKind.Explicit)] private struct InputUnion { [FieldOffset(0)] public MOUSEINPUT mi; [FieldOffset(0)] public KEYBDINPUT ki; }
@@ -147,6 +224,7 @@ internal sealed class ControllerService : IDisposable
     [DllImport("xinput1_3.dll", EntryPoint="XInputGetState")] private static extern uint XInput13(uint i, out XINPUT_STATE s);
     [DllImport("xinput9_1_0.dll", EntryPoint="XInputGetState")] private static extern uint XInput91(uint i, out XINPUT_STATE s);
     [DllImport("winmm.dll")] private static extern uint joyGetNumDevs();
+    [DllImport("winmm.dll")] private static extern uint joyGetPosEx(uint id, ref JoyInfoEx info);
     [DllImport("winmm.dll", CharSet=CharSet.Unicode)] private static extern uint joyGetDevCaps(UIntPtr id, ref JoyCaps caps, uint size);
     [DllImport("user32.dll")] private static extern uint SendInput(uint n, INPUT[] inputs, int size);
     [DllImport("user32.dll")] private static extern IntPtr GetForegroundWindow();

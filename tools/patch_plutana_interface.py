@@ -60,6 +60,25 @@ title = locate("MainMenuScreen")
 t = title.read_text(encoding="utf-8")
 t = re.sub(r"(?m)^import com\.plutana\.client\.PlutanaScreen;\s*\n", "", t)
 title.write_text(t, encoding="utf-8")
+# Remove the legacy "Menu Toggles" entry if an older patch or source revision
+# added it. Remove it from both the visible button list and input children.
+init_pattern = r"(?:public|protected)\\s+void\\s+init\\s*\\(\\s*\\)"
+_, init_open, init_close = method_span(t, init_pattern, "MainMenuScreen.init()")
+init_body = t[init_open + 1:init_close]
+remove_toggle = """
+        java.util.function.Predicate<net.minecraft.client.gui.widget.button.Button> isMenuToggle =
+            button -> button.getMessage().getString().trim().equalsIgnoreCase("Menu Toggles");
+        this.buttons.removeIf(widget ->
+            widget instanceof net.minecraft.client.gui.widget.button.Button &&
+            isMenuToggle.test((net.minecraft.client.gui.widget.button.Button) widget));
+        this.children.removeIf(widget ->
+            widget instanceof net.minecraft.client.gui.widget.button.Button &&
+            isMenuToggle.test((net.minecraft.client.gui.widget.button.Button) widget));
+"""
+if 'equalsIgnoreCase("Menu Toggles")' not in init_body:
+    init_body += remove_toggle
+    t = t[:init_open + 1] + init_body + t[init_close:]
+title.write_text(t, encoding="utf-8")
 
 # Add a compact glass identity panel after vanilla's title-screen rendering.
 render_pattern = r"(?:public|protected)\s+void\s+render\s*\(\s*MatrixStack\s+(\w+)\s*,\s*int\s+\w+\s*,\s*int\s+\w+\s*,\s*float\s+\w+\s*\)"

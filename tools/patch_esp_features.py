@@ -48,11 +48,20 @@ s=settings_path.read_text(encoding="utf-8")
 s=once(s,"public static boolean entityEsp = false, espPlayers = true, espMobs = true, espItems = true;",
 """public static boolean entityEsp = false, espPlayers = true, espMobs = true, espItems = true;
     public static boolean espChests = false, espSigns = false;
+    public static boolean espHolidayChests = true, espTrappedChests = true, espEnderChests = true;
+    public static boolean espOtherContainers = false, espChestTracers = false;
+    public static int espBlockRange = 16;
     public static boolean noFog = false, noLight = false, noGuiBackground = false, caveViewer = false;""","ESP settings")
 s=once(s,'espItems = Boolean.parseBoolean(p.getProperty("entity.items", "true"));',
 """espItems = Boolean.parseBoolean(p.getProperty("entity.items", "true"));
             espChests = Boolean.parseBoolean(p.getProperty("entity.chests", "false"));
             espSigns = Boolean.parseBoolean(p.getProperty("entity.signs", "false"));
+            espHolidayChests = Boolean.parseBoolean(p.getProperty("entity.holidayChests", "true"));
+            espTrappedChests = Boolean.parseBoolean(p.getProperty("entity.trappedChests", "true"));
+            espEnderChests = Boolean.parseBoolean(p.getProperty("entity.enderChests", "true"));
+            espOtherContainers = Boolean.parseBoolean(p.getProperty("entity.otherContainers", "false"));
+            espChestTracers = Boolean.parseBoolean(p.getProperty("entity.chestTracers", "false"));
+            espBlockRange = Math.max(8, Math.min(32, Integer.parseInt(p.getProperty("entity.blockRange", "16"))));
             noFog = Boolean.parseBoolean(p.getProperty("visuals.noFog", "false"));
             noLight = Boolean.parseBoolean(p.getProperty("visuals.noLight", "false"));
             noGuiBackground = Boolean.parseBoolean(p.getProperty("visuals.noGuiBackground", "false"));
@@ -61,6 +70,12 @@ s=once(s,'p.setProperty("entity.items", Boolean.toString(espItems));',
 """p.setProperty("entity.items", Boolean.toString(espItems));
         p.setProperty("entity.chests", Boolean.toString(espChests));
         p.setProperty("entity.signs", Boolean.toString(espSigns));
+        p.setProperty("entity.holidayChests", Boolean.toString(espHolidayChests));
+        p.setProperty("entity.trappedChests", Boolean.toString(espTrappedChests));
+        p.setProperty("entity.enderChests", Boolean.toString(espEnderChests));
+        p.setProperty("entity.otherContainers", Boolean.toString(espOtherContainers));
+        p.setProperty("entity.chestTracers", Boolean.toString(espChestTracers));
+        p.setProperty("entity.blockRange", Integer.toString(espBlockRange));
         p.setProperty("visuals.noFog", Boolean.toString(noFog));
         p.setProperty("visuals.noLight", Boolean.toString(noLight));
         p.setProperty("visuals.noGuiBackground", Boolean.toString(noGuiBackground));
@@ -82,7 +97,13 @@ u=once(u,
    t("Target information","Show target name, health and distance",PlutanaSettings.targetInfo,()->PlutanaSettings.targetInfo=!PlutanaSettings.targetInfo);""",
 """   t("Players","Highlight nearby player entities",PlutanaSettings.espPlayers,()->PlutanaSettings.espPlayers=!PlutanaSettings.espPlayers);
    t("Mobs","Highlight nearby living mobs",PlutanaSettings.espMobs,()->PlutanaSettings.espMobs=!PlutanaSettings.espMobs);
-   t("Chests","Outline chest and trapped-chest blocks only",PlutanaSettings.espChests,()->PlutanaSettings.espChests=!PlutanaSettings.espChests);
+   t("Chests","Master toggle for storage ESP",PlutanaSettings.espChests,()->PlutanaSettings.espChests=!PlutanaSettings.espChests);
+   t("Holiday Chests","Detect custom-named holiday, seasonal, gift and event chests",PlutanaSettings.espHolidayChests,()->PlutanaSettings.espHolidayChests=!PlutanaSettings.espHolidayChests);
+   t("Trapped Chests","Include trapped chests",PlutanaSettings.espTrappedChests,()->PlutanaSettings.espTrappedChests=!PlutanaSettings.espTrappedChests);
+   t("Ender Chests","Include ender chests",PlutanaSettings.espEnderChests,()->PlutanaSettings.espEnderChests=!PlutanaSettings.espEnderChests);
+   t("Other Containers","Include barrels and shulker boxes",PlutanaSettings.espOtherContainers,()->PlutanaSettings.espOtherContainers=!PlutanaSettings.espOtherContainers);
+   t("Chest Tracers","Draw a line from your view to detected storage",PlutanaSettings.espChestTracers,()->PlutanaSettings.espChestTracers=!PlutanaSettings.espChestTracers);
+   a("Block ESP Range: "+PlutanaSettings.espBlockRange+" blocks","Cycle storage and sign scan range",()->{int[] v={8,12,16,24,32};int i=0;while(i<v.length&&v[i]!=PlutanaSettings.espBlockRange)i++;PlutanaSettings.espBlockRange=v[(i+1)%v.length];});
    t("Signs","Outline standing and wall signs",PlutanaSettings.espSigns,()->PlutanaSettings.espSigns=!PlutanaSettings.espSigns);
    t("Dropped items","Outline dropped item entities",PlutanaSettings.espItems,()->PlutanaSettings.espItems=!PlutanaSettings.espItems);
    t("Only current target","Limit living-entity ESP to the entity under your crosshair",PlutanaSettings.espOnlyTarget,()->PlutanaSettings.espOnlyTarget=!PlutanaSettings.espOnlyTarget);
@@ -97,6 +118,9 @@ screen_path.write_text(u,encoding="utf-8")
 # Actual runtime behavior: entity, dropped-item and nearby block outlines.
 h=hooks_path.read_text(encoding="utf-8")
 for imp in ["net.minecraft.block.AbstractChestBlock","net.minecraft.block.AbstractSignBlock",
+            "net.minecraft.block.TrappedChestBlock","net.minecraft.block.EnderChestBlock",
+            "net.minecraft.block.BarrelBlock","net.minecraft.block.ShulkerBoxBlock",
+            "net.minecraft.tileentity.ChestTileEntity",
             "net.minecraft.entity.item.ItemEntity","net.minecraft.util.math.BlockPos",
             "net.minecraft.client.renderer.FogRenderer"]:
     h=add_import(h,imp)
@@ -105,6 +129,17 @@ h=once(h,"private static boolean ownsNightVision=false;",
  private static double originalGamma=-1.0D;
  // Ambient-occlusion is controlled by the 1.16.5 options field in GameSettings; avoid touching it here.
  private static long lastBlockEspScan=-1L;
+ private static boolean isHolidayChest(Minecraft mc,BlockPos pos){
+  net.minecraft.tileentity.TileEntity tile=mc.world.getTileEntity(pos);
+  if(!(tile instanceof ChestTileEntity))return false;
+  ChestTileEntity chest=(ChestTileEntity)tile;
+  if(!chest.hasCustomName()||chest.getCustomName()==null)return false;
+  String name=chest.getCustomName().getString().toLowerCase(java.util.Locale.ROOT);
+  return name.contains("holiday")||name.contains("christmas")||name.contains("winter")||
+   name.contains("festive")||name.contains("gift")||name.contains("present")||
+   name.contains("season")||name.contains("event")||name.contains("easter")||
+   name.contains("halloween")||name.contains("valentine");
+ }
  private static final java.util.List<BlockPos> ESP_BLOCK_CACHE=new java.util.ArrayList<BlockPos>();""","runtime state")
 h=once(h,"if(PlutanaSettings.nightLighting){",
         "if(PlutanaSettings.nightLighting||PlutanaSettings.caveViewer){","Cave Viewer")
@@ -125,11 +160,18 @@ h=once(h,"public static void renderEntityEsp(MatrixStack matrices, net.minecraft
   lastBlockEspScan=tick;ESP_BLOCK_CACHE.clear();
   if(!PlutanaSettings.espChests&&!PlutanaSettings.espSigns)return;
   BlockPos center=mc.player.getPosition();
-  for(int x=center.getX()-12;x<=center.getX()+12;x++)
+  for(int x=center.getX()-PlutanaSettings.espBlockRange;x<=center.getX()+PlutanaSettings.espBlockRange;x++)
    for(int y=Math.max(0,center.getY()-8);y<=Math.min(255,center.getY()+8);y++)
-    for(int z=center.getZ()-12;z<=center.getZ()+12;z++){
+    for(int z=center.getZ()-PlutanaSettings.espBlockRange;z<=center.getZ()+PlutanaSettings.espBlockRange;z++){
      BlockPos pos=new BlockPos(x,y,z);net.minecraft.block.Block block=mc.world.getBlockState(pos).getBlock();
-     if((PlutanaSettings.espChests&&block instanceof AbstractChestBlock)||(PlutanaSettings.espSigns&&block instanceof AbstractSignBlock))
+     boolean chest=block instanceof AbstractChestBlock;
+     boolean trapped=block instanceof TrappedChestBlock;
+     boolean ender=block instanceof EnderChestBlock;
+     boolean other=block instanceof BarrelBlock||block instanceof ShulkerBoxBlock;
+     boolean holiday=chest&&PlutanaSettings.espHolidayChests&&isHolidayChest(mc,pos);
+     boolean storage=PlutanaSettings.espChests&&((chest&&(!trapped||PlutanaSettings.espTrappedChests)&&(!holiday||PlutanaSettings.espHolidayChests))||
+      (ender&&PlutanaSettings.espEnderChests)||(other&&PlutanaSettings.espOtherContainers));
+     if(storage||(PlutanaSettings.espSigns&&block instanceof AbstractSignBlock))
       ESP_BLOCK_CACHE.add(pos.toImmutable());
     }
  }
@@ -165,7 +207,18 @@ h=once(h,
    net.minecraft.util.math.AxisAlignedBB shape=voxel.getBoundingBox();
    net.minecraft.util.math.AxisAlignedBB box=shape.offset(pos.getX()-view.x,pos.getY()-view.y,pos.getZ()-view.z).grow(0.015D);
    boolean chest=state.getBlock() instanceof AbstractChestBlock;
-   drawBox(matrices,vb,box,chest?1.0F:0.25F,chest?0.72F:0.85F,chest?0.18F:1.0F);
+   boolean holiday=chest&&PlutanaSettings.espHolidayChests&&isHolidayChest(mc,pos);
+   boolean trapped=state.getBlock() instanceof TrappedChestBlock;
+   boolean ender=state.getBlock() instanceof EnderChestBlock;
+   boolean container=state.getBlock() instanceof BarrelBlock||state.getBlock() instanceof ShulkerBoxBlock;
+   float cr=holiday?1.0F:(trapped?1.0F:(ender?0.55F:(container?0.25F:0.25F)));
+   float cg=holiday?0.18F:(trapped?0.28F:(ender?0.25F:(container?0.78F:0.78F)));
+   float cb=holiday?0.12F:(trapped?0.12F:(ender?1.0F:(container?1.0F:0.20F)));
+   drawBox(matrices,vb,box,cr,cg,cb);
+   if(PlutanaSettings.espChestTracers&& (chest||ender||container)){
+    double tx=(box.minX+box.maxX)*0.5D,ty=(box.minY+box.maxY)*0.5D,tz=(box.minZ+box.maxZ)*0.5D;
+    espLine(matrices,vb,0.0D,0.0D,0.0D,tx,ty,tz,cr,cg,cb);
+   }
   }
   buffers.finish(lines);
   RenderSystem.lineWidth(1.0F);RenderSystem.enableDepthTest();RenderSystem.disableBlend();RenderSystem.enableTexture();RenderSystem.enableLighting();

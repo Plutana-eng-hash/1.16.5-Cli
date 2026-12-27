@@ -22,7 +22,12 @@ hooks = require(unique("PlutanaHooks"), "render/gameplay hooks")
 loading = require(unique("PlutanaLoadingScreen"), "loading screen")
 
 checks = [
-    (screen, "public final class PlutanaScreen", "menu class declaration"),\n    (screen, "New layout: compact left navigation rail", "complete menu layout redesign"),\n    (screen, "private void dropdown(", "dropdown control implementation"),\n    (screen, "private void slider(", "slider control implementation"),\n    (screen, "updateMenuSlider", "draggable slider interaction"),\n    (screen, "mouseScrolled(double mx,double my,double d)", "menu tab and content scrolling"),
+    (screen, "public final class PlutanaScreen", "menu class declaration"),
+    (screen, "New layout: compact left navigation rail", "complete menu layout redesign"),
+    (screen, "private void dropdown(", "dropdown control implementation"),
+    (screen, "private void slider(", "slider control implementation"),
+    (screen, "updateMenuSlider", "draggable slider interaction"),
+    (screen, "mouseScrolled(double mx,double my,double d)", "menu tab and content scrolling"),
     (settings, "static void load()", "settings loader"),
     (settings, "static void save()", "settings persistence"),
     (hooks, "renderEntityEsp", "entity ESP renderer"),

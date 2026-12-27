@@ -145,14 +145,12 @@ h=once(h,
   scanEspBlocks(mc);
   net.minecraft.client.renderer.IRenderTypeBuffer.Impl buffers=mc.getRenderTypeBuffers().getBufferSource();""","ESP render gate")
 h=once(h,
-"""  for(Entity e:mc.world.getAllEntities()){
-   if(!(e instanceof LivingEntity)||e==mc.player)continue;""",
+"""  for(Entity e:mc.world.getAllEntities()){""",
 """  for(Entity e:mc.world.getAllEntities()){
    if(PlutanaSettings.espItems&&e instanceof ItemEntity&&mc.player.getDistanceSq(e)<=4096.0D){
     net.minecraft.util.math.AxisAlignedBB itemBox=e.getBoundingBox().offset(-view.x,-view.y,-view.z).grow(0.04D);
     drawBox(matrices,vb,itemBox,1.0F,0.78F,0.20F);
-   }
-   if(!drawLiving||!(e instanceof LivingEntity)||e==mc.player)continue;""","dropped item ESP")
+   }""","dropped item ESP")
 h=once(h,
 """  buffers.finish(lines);
   RenderSystem.lineWidth(1.0F);RenderSystem.enableDepthTest();RenderSystem.disableBlend();RenderSystem.enableTexture();

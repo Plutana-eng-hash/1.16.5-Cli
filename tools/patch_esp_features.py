@@ -357,7 +357,7 @@ screen_base.write_text(base,encoding="utf-8")
 def inject_render_guard(file_name, method_name, setting_name):
     path=next(root.rglob(file_name))
     source=add_import(path.read_text(encoding="utf-8"),"com.plutana.client.PlutanaSettings")
-    matches=list(re.finditer(r"(?:(?:public|protected|private)\s+)?void\s+"+re.escape(method_name)+r"\s*\([^)]*\)",source,re.S))
+    matches=list(re.finditer(r"(?:(?:public|protected|private)\s+)?(?:static\s+)?void\s+"+re.escape(method_name)+r"\s*\([^)]*\)",source,re.S))
     if not matches:
         print("WARNING: render hook not found: "+file_name+"."+method_name)
         return

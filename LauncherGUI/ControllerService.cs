@@ -9,7 +9,12 @@ internal sealed class ControllerService : IDisposable
 {
     private readonly System.Threading.Timer timer;
     private bool enabled, w, a, s, d, jump, sneak, inventory, drop, attack, use;
+    private volatile bool calibrating;
     private ushort previousButtons;
+    public float LeftCenterX { get; set; }
+    public float LeftCenterY { get; set; }
+    public float RightCenterX { get; set; }
+    public float RightCenterY { get; set; }
     private static readonly string[] XInputDlls = { "xinput1_4.dll", "xinput1_3.dll", "xinput9_1_0.dll" };
     public bool Enabled { get => enabled; set { enabled = value; if (!enabled) ReleaseAll(); } }
     public float Deadzone { get; set; } = .18f;
@@ -49,15 +54,15 @@ internal sealed class ControllerService : IDisposable
     {
         try
         {
-            if (!Enabled || !IsMinecraftForeground() || !TryGetState(out var state))
+            if (!Enabled || calibrating || !IsMinecraftForeground() || !TryGetState(out var state))
             {
                 // Always release injected input when Minecraft loses focus or the device disconnects.
                 ReleaseAll();
                 return;
             }
             var g = state.Gamepad;
-            NormalizeStick(g.LeftThumbX, g.LeftThumbY, Deadzone, out float lx, out float ly);
-            NormalizeStick(g.RightThumbX, g.RightThumbY, Deadzone, out float rx, out float ry);
+            NormalizeStick(g.LeftThumbX, g.LeftThumbY, Deadzone, LeftCenterX, LeftCenterY, out float lx, out float ly);
+            NormalizeStick(g.RightThumbX, g.RightThumbY, Deadzone, RightCenterX, RightCenterY, out float rx, out float ry);
             // NormalizeStick already applies a radial deadzone and rescales the remaining travel.
             // Do not apply the threshold a second time: that makes the effective deadzone much larger.
             ApplyKey(ref a, lx < 0f, 0x41); ApplyKey(ref d, lx > 0f, 0x44);
@@ -96,9 +101,10 @@ internal sealed class ControllerService : IDisposable
     }
     private static float Normalize(short v) => v < 0 ? v / 32768f : v / 32767f;
 
-    private static void NormalizeStick(short rawX, short rawY, float configuredDeadzone, out float x, out float y)
+    private static void NormalizeStick(short rawX, short rawY, float configuredDeadzone, float centerX, float centerY, out float x, out float y)
     {
-        float nx = Normalize(rawX), ny = Normalize(rawY);
+        float nx = Math.Clamp(Normalize(rawX) - centerX, -1f, 1f);
+        float ny = Math.Clamp(Normalize(rawY) - centerY, -1f, 1f);
         float magnitude = MathF.Sqrt(nx * nx + ny * ny);
         float deadzone = Math.Clamp(configuredDeadzone, 0.05f, 0.85f);
         if (magnitude <= deadzone || magnitude <= 0.0001f)
@@ -232,6 +238,32 @@ internal sealed class ControllerService : IDisposable
         if (angle >= 4500 && angle < 13500) buttons |= 0x0008;
         if (angle >= 13500 && angle < 22500) buttons |= 0x0002;
         if (angle >= 22500 && angle < 31500) buttons |= 0x0004;
+    }
+
+    public async Task<bool> CalibrateStickCentersAsync()
+    {
+        // Sample the resting position instead of assuming a worn stick returns to exactly zero.
+        // The controller is held neutral during sampling, and injected game input is released.
+        calibrating = true;
+        try
+        {
+            const int sampleCount = 40;
+            double lx = 0, ly = 0, rx = 0, ry = 0;
+            for (int i = 0; i < sampleCount; i++)
+            {
+                if (!TryGetState(out var state)) return false;
+                var g = state.Gamepad;
+                lx += Normalize(g.LeftThumbX); ly += Normalize(g.LeftThumbY);
+                rx += Normalize(g.RightThumbX); ry += Normalize(g.RightThumbY);
+                await Task.Delay(12).ConfigureAwait(false);
+            }
+            LeftCenterX = (float)(lx / sampleCount);
+            LeftCenterY = (float)(ly / sampleCount);
+            RightCenterX = (float)(rx / sampleCount);
+            RightCenterY = (float)(ry / sampleCount);
+            return true;
+        }
+        finally { calibrating = false; }
     }
 
     public void Dispose() { Enabled = false; timer.Dispose(); }

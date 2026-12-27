@@ -807,7 +807,7 @@ if "PlutanaLoadingScreen.render(" not in loading_source:
     # currentProgress is the smoothed value ResourceLoadProgressGui itself updates
     # from IAsyncReloader.getActualProgress() during its original render routine.
     # Inject after the vanilla routine so this frame's value is current.
-    loading_source = loading_source[:loading_end] + "\n        PlutanaLoadingScreen.render(" + loading_stack + ", PlutanaLoadingScreen.progressFromScreen(this));\n    " + loading_source[loading_end:]
+    loading_source = loading_source[:loading_end] + "\n        PlutanaLoadingScreen.render(" + loading_stack + ", PlutanaLoadingScreen.readProgress(this));\n    " + loading_source[loading_end:]
 loading.write_text(loading_source, encoding="utf-8")
 
 (pkg / "PlutanaLoadingScreen.java").write_text(r'''package com.plutana.client;
@@ -816,17 +816,14 @@ import com.mojang.blaze3d.matrix.MatrixStack;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.AbstractGui;
 
-/** Plutana overlay rendered inside Minecraft 1.16.5 native resource reload. */
+/** Minimal resource loading screen: existing background plus a white progress bar. */
 public final class PlutanaLoadingScreen {
-    private static final int PURPLE = 0xFF9B59E8;
     private PlutanaLoadingScreen() {}
 
-    /** Resolve the reload task without depending on MCP field names. */
+    /** Read Minecraft's smoothed resource reload progress without relying on mapped field names. */
     public static float readProgress(Object screen) {
         if (screen == null) return 0.0F;
         float value = 0.0F;
-        // ResourceLoadProgressGui has one primitive float field: its smoothed
-        // currentProgress. Read it by type so this works with MCP and SRG names.
         for (Class<?> type = screen.getClass(); type != null; type = type.getSuperclass()) {
             for (java.lang.reflect.Field field : type.getDeclaredFields()) {
                 if (field.getType() != Float.TYPE) continue;
@@ -847,51 +844,25 @@ public final class PlutanaLoadingScreen {
         if (mc == null || mc.getMainWindow() == null) return;
         int width = mc.getMainWindow().getScaledWidth();
         int height = mc.getMainWindow().getScaledHeight();
-        int panelWidth = Math.min(420, Math.max(220, width - 24));
-        int panelHeight = 112;
-        int left = (width - panelWidth) / 2;
-        int top = (height - panelHeight) / 2;
-        int percent = Math.max(0, Math.min(100, Math.round(progress * 100.0F)));
 
-        // Use the exact forest image supplied for this client, scaled to fill the screen.
+        // Keep the checked-in forest artwork as the entire loading-screen background.
         try {
-            mc.getTextureManager().bindTexture(new net.minecraft.util.ResourceLocation("plutana_client", "textures/gui/loading_forest.png"));
+            mc.getTextureManager().bindTexture(new net.minecraft.util.ResourceLocation(
+                "plutana_client", "textures/gui/loading_forest.png"));
             AbstractGui.blit(matrices, 0, 0, width, height, 0.0F, 0.0F, 512, 288, 512, 288);
         } catch (Throwable missingTexture) {
             AbstractGui.fill(matrices, 0, 0, width, height, 0xFF050907);
         }
-        // Opaque dark treatment keeps the centered loading panel legible.
-        AbstractGui.fill(matrices, 0, 0, width, height, 0x5503080D);
-        AbstractGui.fill(matrices, left, top, left + panelWidth, top + panelHeight, 0xFF101820);
-        AbstractGui.fill(matrices, left, top, left + panelWidth, top + 3, PURPLE);
-        AbstractGui.fill(matrices, left + 20, top + 22, left + 24, top + 50, PURPLE);
 
-        int barLeft = left + 20;
-        int barRight = left + panelWidth - 20;
-        int barTop = top + 76;
-        AbstractGui.fill(matrices, barLeft, barTop, barRight, barTop + 7, 0xFF303744);
-        int filled = (barRight - barLeft) * percent / 100;
-        if (filled > 0) AbstractGui.fill(matrices, barLeft, barTop, barLeft + filled, barTop + 7, PURPLE);
-
-        // Draw the client title and loading status from the very first frame.
-        // This overlay is called by Minecraft's own ResourceLoadProgressGui, so
-        // textures, sounds, fonts and other assets continue loading in the same
-        // vanilla reload task; the overlay never starts a second loader or waits.
-        // If the font atlas is being replaced on this exact frame, skip only that
-        // frame's text and retry next frame while the opaque background stays up.
-        if (mc.fontRenderer != null) {
-            try {
-                mc.fontRenderer.drawStringWithShadow(matrices, "MOJANG STUDIOS", left + 20, top + 13, 0xFFFFFFFF);
-                mc.fontRenderer.drawStringWithShadow(matrices, "PLUTANA", left + 34, top + 29, 0xFFFFFFFF);
-                mc.fontRenderer.drawStringWithShadow(matrices, "MINECRAFT 1.16.5  /  CLIENT", left + 34, top + 45, 0xFFB7A0D2);
-                mc.fontRenderer.drawStringWithShadow(matrices, "Loading Minecraft resources...", left + 20, top + 59, 0xFFE0E5ED);
-                String value = percent + "%";
-                mc.fontRenderer.drawStringWithShadow(matrices, value,
-                        barRight - mc.fontRenderer.getStringWidth(value), top + 91, 0xFFB7A0D2);
-            } catch (Throwable ignored) {
-                // Font resources are mid-reload; retry on the next render tick.
-            }
+        // No panel, no track, no tinted backdrop: only the white progress fill.
+        int barWidth = Math.min(240, Math.max(120, width - 48));
+        int barHeight = 3;
+        int left = (width - barWidth) / 2;
+        int top = Math.max(8, height - 28);
+        int filled = Math.max(0, Math.min(barWidth, Math.round(barWidth * progress)));
+        if (filled > 0) {
+            AbstractGui.fill(matrices, left, top, left + filled, top + barHeight, 0xFFFFFFFF);
         }
     }
 }
-''', encoding="utf-8")
+'''

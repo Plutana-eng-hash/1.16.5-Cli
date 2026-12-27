@@ -798,7 +798,7 @@ key_name, action_name = key_match.group(1), key_match.group(2)
 _, key_open, key_close = method_span(k, key_pattern, "KeyboardListener.onKeyEvent")
 key_body = k[key_open + 1:key_close]
 if "GLFW_KEY_INSERT" not in key_body:
-    key_body = "\n        if (" + action_name + " == GLFW.GLFW_PRESS && " + key_name + " == GLFW.GLFW_KEY_INSERT) {\n            if (Minecraft.getInstance().currentScreen instanceof PlutanaScreen) {\n                Minecraft.getInstance().displayGuiScreen(null);\n            } else if (Minecraft.getInstance().currentScreen == null) {\n                Minecraft.getInstance().displayGuiScreen(new PlutanaScreen(null));\n            }\n        }\n" + key_body
+    key_body = "\n        if (" + action_name + " == GLFW.GLFW_PRESS && " + key_name + " == GLFW.GLFW_KEY_INSERT) {\n            if (Minecraft.getInstance().currentScreen instanceof PlutanaScreen) {\n                Minecraft.getInstance().displayGuiScreen(null);\n            } else if (Minecraft.getInstance().currentScreen == null && Minecraft.getInstance().world != null && Minecraft.getInstance().player != null) {\n                Minecraft.getInstance().displayGuiScreen(new PlutanaScreen(null));\n            }\n        }\n" + key_body
     k = k[:key_open + 1] + key_body + k[key_close:]
 keyboard.write_text(k, encoding="utf-8")
 print("Patched standalone client: compact draggable menu, expanded visual settings, forest loading background, Insert shortcut.")

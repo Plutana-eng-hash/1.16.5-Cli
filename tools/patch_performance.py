@@ -55,6 +55,7 @@ if "PLUTANA_PERFORMANCE_CACHE" not in hooks:
     if anchor not in hooks: raise SystemExit("Missing hooks cache anchor")
     fields="""// PLUTANA_PERFORMANCE_CACHE
  private static final java.util.List<Entity> ESP_RENDER_CACHE=new java.util.ArrayList<Entity>(128);
+ private static Object espCacheWorld=null;
  private static final java.util.List<Entity> RADAR_ENTITY_CACHE=new java.util.ArrayList<Entity>(128);
  private static long radarCacheTick=-1L;
  private static Object radarCacheWorld=null;
@@ -66,7 +67,7 @@ if "ESP_RENDER_CACHE.clear();" not in hooks:
     body=hooks[op+1:cl]
     loop="for(Entity e:mc.world.getAllEntities()){"
     if loop not in body: raise SystemExit("Missing updateEsp entity loop")
-    body=body.replace(loop,"ESP_RENDER_CACHE.clear();\n  "+loop,1)
+    body="ESP_RENDER_CACHE.clear();\n  "+body
     marker="if(!ESP_ORIGINAL.containsKey(e))"
     if marker not in body: raise SystemExit("Missing updateEsp allowed entity anchor")
     body=body.replace(marker,"if(PlutanaSettings.espMode!=0)ESP_RENDER_CACHE.add(e);\n   "+marker,1)
@@ -98,6 +99,8 @@ if "for(Entity e:RADAR_ENTITY_CACHE)" not in body:
     hooks=hooks[:op+1]+body+hooks[cl:]
 
 hooks=hooks.replace("int scanInterval=PlutanaSettings.lowUpdateRate?12:4;","int scanInterval=PlutanaSettings.lowUpdateRate?12:(PlutanaSettings.performanceProfile==2?12:(PlutanaSettings.performanceProfile==1?4:2));",1)
+hooks=hooks.replace("long tick=mc.player.ticksExisted;int scanInterval=",
+                    "if(espCacheWorld!=mc.world){ESP_RENDER_CACHE.clear();espCacheWorld=mc.world;lastEspTick=-1L;}long tick=mc.player.ticksExisted;int scanInterval=",1)
 hooks_path.write_text(hooks,encoding="utf-8")
 
 screen=screen_path.read_text(encoding="utf-8")

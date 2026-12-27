@@ -265,13 +265,35 @@ h=once(h,
   updateNoLight(mc);
   boolean drawLiving=PlutanaSettings.entityEsp&&PlutanaSettings.espMode!=0;
   boolean drawObjects=PlutanaSettings.espItems||PlutanaSettings.espChests||PlutanaSettings.espSigns||PlutanaSettings.espOres||PlutanaSettings.espSpawners||PlutanaSettings.espPortals;
-  if(!drawLiving&&!drawObjects)return;
+  boolean drawTrajectory=PlutanaSettings.renderTrajectories;
+  if(!drawLiving&&!drawObjects&&!drawTrajectory)return;
   scanEspBlocks(mc);
   net.minecraft.client.renderer.IRenderTypeBuffer.Impl buffers=mc.getRenderTypeBuffers().getBufferSource();""","ESP render gate")
 anchor="  for(Entity e:mc.world.getAllEntities()){"
 pos=h.find(anchor, h.find("boolean drawObjects="))
 if pos<0: raise SystemExit("dropped item ESP: renderer entity loop not found")
-h=h[:pos]+h[pos:].replace(anchor, """  for(Entity e:mc.world.getAllEntities()){
+h=h[:pos]+"""  if(PlutanaSettings.renderTrajectories){
+   net.minecraft.item.ItemStack held=mc.player.getHeldItemMainhand();
+   net.minecraft.item.Item item=held.getItem();
+   boolean projectile=item instanceof net.minecraft.item.BowItem||item instanceof net.minecraft.item.CrossbowItem||
+    item instanceof net.minecraft.item.TridentItem||item instanceof net.minecraft.item.SnowballItem||
+    item instanceof net.minecraft.item.EggItem||item instanceof net.minecraft.item.EnderPearlItem||
+    item instanceof net.minecraft.item.PotionItem||item instanceof net.minecraft.item.FishingRodItem;
+   if(projectile){
+    double speed=item instanceof net.minecraft.item.BowItem?3.0D:(item instanceof net.minecraft.item.CrossbowItem?3.15D:
+     (item instanceof net.minecraft.item.TridentItem?2.5D:1.5D));
+    double gravity=item instanceof net.minecraft.item.TridentItem?0.05D:0.03D;
+    net.minecraft.util.math.vector.Vector3d look=mc.player.getLookVec().normalize().scale(speed);
+    double px=mc.player.getPosX()-view.x, py=mc.player.getPosY()+mc.player.getEyeHeight()-0.12D-view.y, pz=mc.player.getPosZ()-view.z;
+    double vx=look.x, vy=look.y, vz=look.z;
+    for(int step=0;step<48;step++){
+     double nx=px+vx*0.1D, ny=py+vy*0.1D, nz=pz+vz*0.1D;
+     espLine(matrices,vb,px,py,pz,nx,ny,nz,0.35F,0.85F,1.0F);
+     px=nx;py=ny;pz=nz;vy-=gravity*0.1D;
+    }
+   }
+  }
+  for(Entity e:mc.world.getAllEntities()){""" + h[pos+anchor.length():]
    if(PlutanaSettings.espItems&&e instanceof ItemEntity&&mc.player.getDistanceSq(e)<=4096.0D){
     net.minecraft.util.math.AxisAlignedBB itemBox=e.getBoundingBox().offset(-view.x,-view.y,-view.z).grow(0.04D);
     drawBox(matrices,vb,itemBox,1.0F,0.78F,0.20F);

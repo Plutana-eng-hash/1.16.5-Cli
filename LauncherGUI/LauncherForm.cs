@@ -309,6 +309,30 @@ public sealed class LauncherForm : Form
         };
         viewerCard.Controls.Add(controller3DViewer);
         _ = InitializeController3DViewer(controller3DViewer, viewerFallback);
+
+        var calibrationHint = MakeLabel("Leave both sticks untouched, then calibrate to remove resting drift.", 8.2f, false, Muted);
+        calibrationHint.Location = new Point(22, 282); controls.Controls.Add(calibrationHint);
+        var calibrate = MakeButton("CALIBRATE STICK CENTER", Surface2, White, 220, 32);
+        calibrate.Location = new Point(530, 274);
+        calibrate.Click += async (_, _) =>
+        {
+            calibrate.Enabled = false;
+            controllerDevice.Text = "Keep both sticks untouched while sampling…";
+            bool ok = await controllerService.CalibrateStickCentersAsync();
+            if (ok)
+            {
+                SaveSettings();
+                controllerDevice.Text = "Stick centers calibrated and saved.";
+                SetStatus("STICKS CALIBRATED");
+            }
+            else
+            {
+                controllerDevice.Text = "No controller input found; calibration was not saved.";
+                SetStatus("CONTROLLER NOT FOUND");
+            }
+            calibrate.Enabled = true;
+        };
+        controls.Controls.Add(calibrate);
         RefreshControllerStatus();
     }
 
@@ -630,6 +654,10 @@ public sealed class LauncherForm : Form
             if (root.TryGetProperty("controllerLook", out var cl)) controllerLook.Value = Math.Clamp(cl.GetInt32(), controllerLook.Minimum, controllerLook.Maximum);
             if (root.TryGetProperty("controllerTrigger", out var ct)) controllerTrigger.Value = Math.Clamp(ct.GetInt32(), controllerTrigger.Minimum, controllerTrigger.Maximum);
             if (root.TryGetProperty("invertLookY", out var iy)) invertLookY.Checked = iy.GetBoolean();
+            if (root.TryGetProperty("controllerLeftCenterX", out var lcx)) controllerService.LeftCenterX = lcx.GetSingle();
+            if (root.TryGetProperty("controllerLeftCenterY", out var lcy)) controllerService.LeftCenterY = lcy.GetSingle();
+            if (root.TryGetProperty("controllerRightCenterX", out var rcx)) controllerService.RightCenterX = rcx.GetSingle();
+            if (root.TryGetProperty("controllerRightCenterY", out var rcy)) controllerService.RightCenterY = rcy.GetSingle();
             controllerService.Enabled = controllerEnabled.Checked;
         }
         catch { gameDirectory.Text = Path.Combine(AppContext.BaseDirectory, ".minecraft"); }
@@ -641,7 +669,7 @@ public sealed class LauncherForm : Form
         {
             Directory.CreateDirectory(Path.GetDirectoryName(settingsPath)!);
             gameDirectory.Text = Path.Combine(AppContext.BaseDirectory, ".minecraft");
-            var data = new { username = username.Text.Trim(), skinLookup, memory = memory.Value, gameDirectory = gameDirectory.Text, javaPath = javaPath.Text, portableJava = portableJava.Checked, controllerEnabled = controllerEnabled.Checked, controllerHotkey = controllerHotkey.SelectedItem?.ToString() ?? "F8", controllerDeadzone = controllerDeadzone.Value, controllerLook = controllerLook.Value, controllerTrigger = controllerTrigger.Value, invertLookY = invertLookY.Checked };
+            var data = new { username = username.Text.Trim(), skinLookup, memory = memory.Value, gameDirectory = gameDirectory.Text, javaPath = javaPath.Text, portableJava = portableJava.Checked, controllerEnabled = controllerEnabled.Checked, controllerHotkey = controllerHotkey.SelectedItem?.ToString() ?? "F8", controllerDeadzone = controllerDeadzone.Value, controllerLook = controllerLook.Value, controllerTrigger = controllerTrigger.Value, invertLookY = invertLookY.Checked, controllerLeftCenterX = controllerService.LeftCenterX, controllerLeftCenterY = controllerService.LeftCenterY, controllerRightCenterX = controllerService.RightCenterX, controllerRightCenterY = controllerService.RightCenterY };
             File.WriteAllText(settingsPath, JsonSerializer.Serialize(data, new JsonSerializerOptions { WriteIndented = true }));
         }
         catch (Exception ex) { Program.Log("Settings save failed: " + ex.Message); }

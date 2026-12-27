@@ -221,17 +221,22 @@ wr=add_import(wr,"com.mojang.blaze3d.systems.RenderSystem")
 render_methods=[m for m in re.finditer(
     r"(?:(?:public|protected|private)\s+)?void\s+(?:renderLevel|render)\s*\([^)]*\)",wr,re.S)
     if "MatrixStack" in m.group(0) and "ActiveRenderInfo" in m.group(0)]
-if not render_methods: raise SystemExit("Could not locate WorldRenderer world-render method for Cave Viewer")
-rm=render_methods[0]
-op,cl=method_bounds(wr,rm)
-body=wr[op+1:cl]
-if "PlutanaSettings.caveViewer" not in body:
-    body=body.replace("RenderSystem.enableDepthTest();",
-                      "if (!PlutanaSettings.caveViewer) RenderSystem.enableDepthTest();")
-    body=body.replace("RenderSystem.enableLighting();",
-                      "if (!PlutanaSettings.noLight) RenderSystem.enableLighting();")
-    body="\n        if (PlutanaSettings.noLight) RenderSystem.disableLighting();\n        if (PlutanaSettings.caveViewer) RenderSystem.disableDepthTest();\n"+body
-    body=body.rstrip()+"\n        if (PlutanaSettings.noLight) RenderSystem.enableLighting();\n        if (PlutanaSettings.caveViewer) RenderSystem.enableDepthTest();\n    "
-    wr=wr[:op+1]+body+wr[cl:]
+if not render_methods:
+    # Cave Viewer is optional. MCP mappings can rename or reshape this render
+    # signature between environments; never abort the entire client build for
+    # this optional hook. The setting remains safely disabled unless hooked.
+    print("WARNING: could not identify the optional WorldRenderer Cave Viewer hook; skipping it.")
+else:
+    rm=render_methods[0]
+    op,cl=method_bounds(wr,rm)
+    body=wr[op+1:cl]
+    if "PlutanaSettings.caveViewer" not in body:
+        body=body.replace("RenderSystem.enableDepthTest();",
+                          "if (!PlutanaSettings.caveViewer) RenderSystem.enableDepthTest();")
+        body=body.replace("RenderSystem.enableLighting();",
+                          "if (!PlutanaSettings.noLight) RenderSystem.enableLighting();")
+        body="\n        if (PlutanaSettings.noLight) RenderSystem.disableLighting();\n        if (PlutanaSettings.caveViewer) RenderSystem.disableDepthTest();\n"+body
+        body=body.rstrip()+"\n        if (PlutanaSettings.noLight) RenderSystem.enableLighting();\n        if (PlutanaSettings.caveViewer) RenderSystem.enableDepthTest();\n    "
+        wr=wr[:op+1]+body+wr[cl:]
 world_renderer.write_text(wr,encoding="utf-8")
-print("Installed native Player/Mob, Chest, Sign and Item ESP plus No Fog, No Light, No GUI Background and Cave Viewer.")
+print("Installed native Player/Mob, Chest, Sign and Item ESP plus No Fog, No Light, No GUI Background; Cave Viewer hook is best-effort.")

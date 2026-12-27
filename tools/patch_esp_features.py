@@ -239,7 +239,7 @@ h=once(h,"public static void renderEntityEsp(MatrixStack matrices, net.minecraft
   if(freecamCamera==null||freecamCamera.getEntityWorld()!=mc.world){
    freecamCamera=new net.minecraft.entity.item.ArmorStandEntity(net.minecraft.entity.EntityType.ARMOR_STAND,mc.world);
    freecamCamera.setPosition(mc.player.getPosX(),mc.player.getPosY(),mc.player.getPosZ());
-   freecamCamera.setRotation(mc.player.rotationYaw,mc.player.rotationPitch);
+   freecamCamera.rotationYaw=mc.player.rotationYaw;freecamCamera.rotationPitch=mc.player.rotationPitch;
    freecamCamera.setNoGravity(true);
    remoteViewTarget=null;
   }

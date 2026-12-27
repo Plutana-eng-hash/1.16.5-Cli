@@ -369,6 +369,22 @@ def inject_render_guard(file_name, method_name, setting_name):
             source=source[:op+1]+"\n        if ("+marker+") return;\n"+source[op+1:]
     path.write_text(source,encoding="utf-8")
 
+# CameraNoClip bypasses only the third-person camera's block-distance clipping.
+camera_path=next(root.rglob("ActiveRenderInfo.java"))
+camera_src=add_import(camera_path.read_text(encoding="utf-8"),"com.plutana.client.PlutanaSettings")
+zoom_match=re.search(r"private\\s+double\\s+getMaxZoom\\s*\\(([^)]*)\\)",camera_src,re.S)
+if zoom_match:
+    zoom_arg=re.search(r"double\\s+(\\w+)",zoom_match.group(1))
+    if zoom_arg:
+        op,cl=method_bounds(camera_src,zoom_match)
+        if "PlutanaSettings.renderCameraNoClip" not in camera_src[op:cl]:
+            camera_src=camera_src[:op+1]+"\\n        if (PlutanaSettings.renderCameraNoClip) return "+zoom_arg.group(1)+";\\n"+camera_src[op+1:]
+            camera_path.write_text(camera_src,encoding="utf-8")
+    else:
+        print("WARNING: ActiveRenderInfo.getMaxZoom parameter not found; CameraNoClip hook skipped.")
+else:
+    print("WARNING: ActiveRenderInfo.getMaxZoom not found; CameraNoClip hook skipped.")
+
 inject_render_guard("GameRenderer.java","bobHurt","renderNoHurtcam")
 inject_render_guard("WorldRenderer.java","renderSnowAndRain","renderNoWeather")
 

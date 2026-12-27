@@ -353,6 +353,75 @@ if "PlutanaSettings.noGuiBackground" not in base[op:cl]:
     base=base[:op+1]+"\n        if (PlutanaSettings.noGuiBackground) return;\n"+base[op+1:]
 screen_base.write_text(base,encoding="utf-8")
 
+# Wire the simple render toggles into the actual 1.16.5 render methods.
+def inject_render_guard(file_name, method_name, setting_name):
+    path=next(root.rglob(file_name))
+    source=add_import(path.read_text(encoding="utf-8"),"com.plutana.client.PlutanaSettings")
+    matches=list(re.finditer(r"(?:(?:public|protected|private)\\s+)?void\\s+"+re.escape(method_name)+r"\\s*\\([^)]*\\)",source,re.S))
+    if not matches:
+        print("WARNING: render hook not found: "+file_name+"."+method_name)
+        return
+    for match in reversed(matches):
+        op,cl=method_bounds(source,match)
+        body=source[op+1:cl]
+        marker="PlutanaSettings."+setting_name
+        if marker not in body:
+            source=source[:op+1]+"\\n        if ("+marker+") return;\\n"+source[op+1:]
+    path.write_text(source,encoding="utf-8")
+
+inject_render_guard("GameRenderer.java","hurtCameraEffect","renderNoHurtcam")
+inject_render_guard("WorldRenderer.java","renderRainSnow","renderNoWeather")
+for overlay_method in ["renderPumpkinOverlay","renderPortalOverlay","renderFire","renderWaterOverlay"]:
+    inject_render_guard("IngameGui.java",overlay_method,"renderNoOverlay")
+
+# Radar: render nearby loaded entities on the actual in-game HUD.
+hooks=hooks_path.read_text(encoding="utf-8")
+if "public static void renderRadar(MatrixStack matrices)" not in hooks:
+    radar_method="""
+ public static void renderRadar(MatrixStack matrices){
+  Minecraft mc=Minecraft.getInstance();
+  if(!PlutanaSettings.renderRadar||mc==null||mc.player==null||mc.world==null||mc.gameSettings.hideGUI)return;
+  int size=84, margin=8, left=mc.getMainWindow().getScaledWidth()-size-margin, top=margin;
+  int cx=left+size/2, cy=top+size/2, radius=34;
+  net.minecraft.client.gui.AbstractGui.fill(matrices,left,top,left+size,top+size,0x9906090D);
+  net.minecraft.client.gui.AbstractGui.fill(matrices,cx-1,cy-radius,cx+1,cy+radius,0x66FFFFFF);
+  net.minecraft.client.gui.AbstractGui.fill(matrices,cx-radius,cy-1,cx+radius,cy+1,0x66FFFFFF);
+  net.minecraft.client.gui.AbstractGui.fill(matrices,cx-2,cy-2,cx+2,cy+2,0xFFFFFFFF);
+  double yaw=Math.toRadians(mc.player.rotationYaw), scale=radius/32.0D;
+  for(Entity e:mc.world.getAllEntities()){
+   if(e==mc.player||!e.isAlive())continue;
+   double dx=e.getPosX()-mc.player.getPosX(), dz=e.getPosZ()-mc.player.getPosZ();
+   if(dx*dx+dz*dz>1024.0D)continue;
+   double rx=(dx*Math.cos(yaw)-dz*Math.sin(yaw))*scale;
+   double rz=(dx*Math.sin(yaw)+dz*Math.cos(yaw))*scale;
+   int px=cx+(int)Math.round(Math.max(-radius,Math.min(radius,rx)));
+   int py=cy+(int)Math.round(Math.max(-radius,Math.min(radius,rz)));
+   int color=e instanceof net.minecraft.entity.player.PlayerEntity?0xFFFF5555:
+    (e instanceof LivingEntity?0xFFFFC04A:0xFF55CCFF);
+   net.minecraft.client.gui.AbstractGui.fill(matrices,px-1,py-1,px+2,py+2,color);
+  }
+  if(mc.fontRenderer!=null)mc.fontRenderer.drawStringWithShadow(matrices,"N",cx-2,top+3,0xFFFFFFFF);
+ }
+"""
+    hooks=hooks[:hooks.rfind("}")]+radar_method+"\\n"+hooks[hooks.rfind("}"):]
+    hooks_path.write_text(hooks,encoding="utf-8")
+ingame=next(root.rglob("IngameGui.java"))
+gui=add_import(ingame.read_text(encoding="utf-8"),"com.plutana.client.PlutanaHooks")
+gui_methods=list(re.finditer(r"(?:(?:public|protected|private)\\s+)?void\\s+renderGameOverlay\\s*\\([^)]*\\)",gui,re.S))
+if gui_methods:
+    gm=gui_methods[0]
+    sig=gm.group(0)
+    matrix=re.search(r"MatrixStack\\s+(\\w+)",sig)
+    if matrix:
+        op,cl=method_bounds(gui,gm)
+        if "PlutanaHooks.renderRadar(" not in gui[op:cl]:
+            gui=gui[:cl]+"\\n        PlutanaHooks.renderRadar("+matrix.group(1)+");\\n    "+gui[cl:]
+            ingame.write_text(gui,encoding="utf-8")
+    else:
+        print("WARNING: HUD render signature found but MatrixStack parameter was not identified.")
+else:
+    print("WARNING: IngameGui.renderGameOverlay was not found; Radar hook skipped.")
+
 # Cave Viewer mirrors the reference renderer behavior: suppress depth testing
 # through the world pass so cave geometry can be seen through occluding blocks.
 world_renderer=next(root.rglob("WorldRenderer.java"))

@@ -27,6 +27,8 @@ checks = [
     (settings, "static void save()", "settings persistence"),
     (hooks, "renderEntityEsp", "entity ESP renderer"),
     (hooks, "scanEspBlocks", "block ESP scanner"),
+    (hooks, "blockScanCursor+4096", "bounded incremental block scanning"),
+    (hooks, "lastBlockEspCompleteTick", "periodic block ESP cache refresh"),
     (loading, 'getDeclaredField("currentProgress")', "exact Minecraft 1.16.5 loading progress field"),
     (loading, "loading_forest.png", "existing forest loading artwork"),
     (loading, "0xFFFFFFFF", "white loading progress fill"),

@@ -146,9 +146,14 @@ settings_path.write_text(s,encoding="utf-8")
 
 # Visible ESP tab: all entity/block/item ESP and rendering options are in this tab.
 u=screen_path.read_text(encoding="utf-8")
-u=once(u,'String[] names=w<560?new String[]{"HUD","MARKS","BLOCK","ESP","COMBAT","MORE"}:new String[]{"HUD","WAYPOINTS","BLOCKS","ENTITY","COMBAT","PERFORMANCE"};',
-'String[] names=w<560?new String[]{"HUD","MARKS","BLOCK","ESP","COMBAT","RENDER","MORE"}:new String[]{"HUD","WAYPOINTS","BLOCKS","ESP","COMBAT","RENDER","PERFORMANCE"};',
-'ESP tab name')
+# Keep the seven tab slots aligned with the seven content pages, including on
+# narrow scaled resolutions. Match the existing declaration rather than one
+# brittle historical spelling.
+tab_matches = list(re.finditer(r'String\[\]\s+names\s*=\s*[^;]+;', u))
+if len(tab_matches) != 1:
+    raise SystemExit("ESP tab names: expected one tab-name declaration, found " + str(len(tab_matches)))
+tab_decl = 'String[] names=w<560?new String[]{"HUD","MARKS","BLOCK","ESP","COMBAT","RENDER","MORE"}:new String[]{"HUD","WAYPOINTS","BLOCKS","ESP","COMBAT","RENDER","PERFORMANCE"};'
+u = u[:tab_matches[0].start()] + tab_decl + u[tab_matches[0].end():]
 u=once(u,
 """   t("Players","Include player entities",PlutanaSettings.espPlayers,()->PlutanaSettings.espPlayers=!PlutanaSettings.espPlayers);
    t("Mobs","Include living mobs",PlutanaSettings.espMobs,()->PlutanaSettings.espMobs=!PlutanaSettings.espMobs);
@@ -657,9 +662,16 @@ world_renderer=next(root.rglob("WorldRenderer.java"))
 wr=world_renderer.read_text(encoding="utf-8")
 wr=add_import(wr,"com.plutana.client.PlutanaSettings")
 wr=add_import(wr,"com.mojang.blaze3d.systems.RenderSystem")
-render_methods=[m for m in re.finditer(
-    r"(?:(?:public|protected|private)\s+)?void\s+(?:renderLevel|render)\s*\([^)]*\)",wr,re.S)
-    if "MatrixStack" in m.group(0) and "ActiveRenderInfo" in m.group(0)]
+# Find the mapped render method from its actual argument types; MCP can
+# rename the method independently of its signature.
+render_methods=[]
+for candidate in re.finditer(r"(?:(?:public|protected|private)\s+)?void\s+[A-Za-z_$][\w$]*\s*\(",wr):
+    close=wr.find(")",candidate.end())
+    if close<0:
+        continue
+    signature=wr[candidate.start():close+1]
+    if "MatrixStack" in signature and "ActiveRenderInfo" in signature:
+        render_methods.append(candidate)
 if not render_methods:
     # Cave Viewer is optional. MCP mappings can rename or reshape this render
     # signature between environments; never abort the entire client build for

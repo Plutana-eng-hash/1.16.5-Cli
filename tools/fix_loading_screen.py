@@ -162,7 +162,7 @@ __CASES__
         int barRight = left + panelWidth - 22;
         int barTop = top + 83;
         AbstractGui.fill(matrices, barLeft, barTop, barRight, barTop + 8, 0xFF253342);
-        AbstractGui.fill(matrices, barLeft, barTop, barRight, barTop + 1, 0x553FFFFFFF);
+        AbstractGui.fill(matrices, barLeft, barTop, barRight, barTop + 1, 0x55FFFFFF);
         int filled = (barRight - barLeft) * percent / 100;
         if (filled > 0) {
             AbstractGui.fill(matrices, barLeft, barTop + 1, barLeft + filled, barTop + 7, PURPLE);

@@ -79,7 +79,7 @@ op,cl=method(hooks,r"public\s+static\s+void\s+renderEntityEsp\s*\(","renderEntit
 body=hooks[op+1:cl]
 loop="for(Entity e:mc.world.getAllEntities()){"
 if loop in body:
-    body=body.replace(loop,"for(Entity e:ESP_RENDER_CACHE){\\n   if(!e.isAlive())continue;")
+    body=body.replace(loop,"for(Entity e:ESP_RENDER_CACHE){\n   if(!e.isAlive())continue;")
 if "for(Entity e:ESP_RENDER_CACHE)" not in body:
     raise SystemExit("ESP render hook is not using the entity cache")
 if loop in body:
@@ -89,8 +89,8 @@ hooks=hooks[:op+1]+body+hooks[cl:]
 # Settings.load() reads the properties file. Never perform disk I/O from
 # render callbacks: settings are loaded by the client/menu initialization path.
 for hot_method, hot_label in [
-    (r"public\\s+static\\s+void\\s+renderEntityEsp\\s*\\(", "renderEntityEsp"),
-    (r"public\\s+static\\s+void\\s+render\\s*\\(", "HUD render"),
+    (r"public\s+static\s+void\s+renderEntityEsp\s*\(", "renderEntityEsp"),
+    (r"public\s+static\s+void\s+render\s*\(", "HUD render"),
 ]:
     op,cl=method(hooks,hot_method,hot_label)
     body=hooks[op+1:cl]

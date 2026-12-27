@@ -8,6 +8,7 @@ Plutana is a customized **standalone Minecraft Java 1.16.5 client**. Changes are
 - Six settings sections: Visuals, World, HUD, Entity, Animations, and Misc.
 - FPS, memory, coordinates, crosshair dot, accent color, block-outline color, and entity-outline options.
 - Vanilla graphics and input controls, including smooth camera, view bobbing, break/place particles, shadows, fancy graphics, VSync, subtitles, auto-jump, and inverted mouse.
+- Multiplayer is unlocked in the rebuilt vanilla client itself: the main-menu Multiplayer button, server permission check, and online-chat permission are patched into Minecraft source. Realms remains account-gated.
 - Brightness and FOV presets.
 - Opaque dark block-forest loading backdrop with resource-reload progress; text waits until fonts are ready.
 - No gameplay automation or cheat features.

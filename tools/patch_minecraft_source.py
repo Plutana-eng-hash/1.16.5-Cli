@@ -147,8 +147,10 @@ public final class PlutanaSettings {
     public static int outlineAnimation = 0; // 0 static, 1 pulse, 2 rainbow
     public static int heartColor = 0xFFFF5555;
     public static boolean isXrayBlock(net.minecraft.block.BlockState state) {
-        if (state == null || state.getBlock().getRegistryName() == null) return false;
-        String id = state.getBlock().getRegistryName().getPath();
+        if (state == null) return false;
+        net.minecraft.util.ResourceLocation key = net.minecraft.util.registry.Registry.BLOCK.getKey(state.getBlock());
+        if (key == null) return false;
+        String id = key.getPath();
         if (xrayGlass && (id.equals("glass") || id.endsWith("_stained_glass") || id.endsWith("_glass_pane"))) return true;
         return id.endsWith("_ore") || id.equals("ancient_debris");
     }

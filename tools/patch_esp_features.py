@@ -717,5 +717,24 @@ else:
         body="\n        if (PlutanaSettings.noLight) RenderSystem.disableLighting();\n        if (PlutanaSettings.caveViewer) RenderSystem.disableDepthTest();\n"+body
         body=body.rstrip()+"\n        if (PlutanaSettings.noLight) RenderSystem.enableLighting();\n        if (PlutanaSettings.caveViewer) RenderSystem.enableDepthTest();\n    "
         wr=wr[:op+1]+body+wr[cl:]
+# Invoke the custom ESP renderer during the actual world pass. Match the
+# mapped method by its 1.16.5 parameter types, not its version-sensitive name.
+world_candidates=[]
+for wm in re.finditer(r"(?:(?:public|protected|private)\\s+)?void\\s+[A-Za-z_$][\\w$]*\\s*\\(([^)]*)\\)",wr,re.S):
+    params=wm.group(1)
+    required=("MatrixStack","float","long","boolean","ActiveRenderInfo","GameRenderer","LightTexture","Matrix4f")
+    if not all(t in params for t in required):
+        continue
+    names=[]
+    for part in params.split(","):
+        bits=part.strip().split()
+        if len(bits)>=2:names.append(bits[-1])
+    if len(names)==8:world_candidates.append((wm,names))
+if len(world_candidates)!=1:
+    raise SystemExit("Expected one MCP 1.16.5 WorldRenderer render pass by parameter types; found "+str(len(world_candidates)))
+wm,world_args=world_candidates[0]
+op,cl=method_bounds(wr,wm)
+if "PlutanaHooks.renderEntityEsp(" not in wr[op:cl]:
+    wr=wr[:cl]+"\\n        PlutanaHooks.renderEntityEsp("+world_args[0]+", "+world_args[4]+");\\n    "+wr[cl:]
 world_renderer.write_text(wr,encoding="utf-8")
 print("Installed native Player/Mob, Chest, Sign and Item ESP plus No Fog, No Light, No GUI Background; Cave Viewer hook is best-effort.")

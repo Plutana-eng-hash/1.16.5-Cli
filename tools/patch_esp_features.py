@@ -197,7 +197,8 @@ h=once(h,
    boolean playerEntity=e instanceof net.minecraft.entity.player.PlayerEntity;
    if(PlutanaSettings.espEntityTracers&&(playerEntity?PlutanaSettings.espPlayerTracers:PlutanaSettings.espMobTracers))
     espLine(matrices,vb,0.0D,-0.35D,0.0D,(bb.minX+bb.maxX)*0.5D,(bb.minY+bb.maxY)*0.5D,(bb.minZ+bb.maxZ)*0.5D,playerEntity?0.25F:1.0F,playerEntity?0.85F:0.45F,playerEntity?1.0F:0.20F);""",
- "entity tracers")or imp in ["net.minecraft.block.AbstractChestBlock","net.minecraft.block.AbstractSignBlock",
+ "entity tracers")
+for imp in ["net.minecraft.block.AbstractChestBlock","net.minecraft.block.AbstractSignBlock",
             "net.minecraft.block.TrappedChestBlock","net.minecraft.block.EnderChestBlock",
             "net.minecraft.block.BarrelBlock","net.minecraft.block.ShulkerBoxBlock",
             "net.minecraft.tileentity.ChestTileEntity",

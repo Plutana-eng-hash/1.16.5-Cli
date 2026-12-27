@@ -182,7 +182,9 @@ screen_path.write_text(u,encoding="utf-8")
 # Actual runtime behavior: entity, dropped-item and nearby block outlines.
 h=hooks_path.read_text(encoding="utf-8")
 h=once(h,
-"""   if(!allowed)continue;
+"""   boolean disguised=PlutanaSettings.renderProphuntEsp&&!item&&e.isInvisible();
+   if(!allowed&&!disguised)continue;
+   if(disguised){drawBox(matrices,vb,e.getBoundingBox().offset(-view.x,-view.y,-view.z).grow(0.025D),1.0F,0.08F,0.08F);continue;}
    if(PlutanaSettings.espOnlyTarget&&(!(mc.objectMouseOver instanceof EntityRayTraceResult)||((EntityRayTraceResult)mc.objectMouseOver).getEntity()!=e))continue;
    if(mc.player.getDistanceSq(e)>4096.0D)continue;
    net.minecraft.util.math.AxisAlignedBB bb=e.getBoundingBox().offset(-view.x,-view.y,-view.z).grow(0.025D);""",
@@ -319,7 +321,7 @@ h=once(h,
   net.minecraft.client.renderer.IRenderTypeBuffer.Impl buffers=mc.getRenderTypeBuffers().getBufferSource();""",
 """  if(mc==null||mc.world==null||mc.player==null||camera==null)return;
   updateNoLight(mc);
-  boolean drawLiving=PlutanaSettings.entityEsp&&PlutanaSettings.espMode!=0;
+  boolean drawLiving=(PlutanaSettings.entityEsp&&PlutanaSettings.espMode!=0)||PlutanaSettings.renderProphuntEsp;
   boolean drawObjects=PlutanaSettings.espItems||PlutanaSettings.espChests||PlutanaSettings.espSigns||PlutanaSettings.espOres||PlutanaSettings.espSpawners||PlutanaSettings.espPortals||PlutanaSettings.renderSearch||PlutanaSettings.renderBaseFinder;
   boolean drawTrajectory=PlutanaSettings.renderTrajectories;
   if(!drawLiving&&!drawObjects&&!drawTrajectory)return;

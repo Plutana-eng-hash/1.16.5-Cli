@@ -369,10 +369,12 @@ def inject_render_guard(file_name, method_name, setting_name):
             source=source[:op+1]+"\n        if ("+marker+") return;\n"+source[op+1:]
     path.write_text(source,encoding="utf-8")
 
-inject_render_guard("GameRenderer.java","hurtCameraEffect","renderNoHurtcam")
-inject_render_guard("WorldRenderer.java","renderRainSnow","renderNoWeather")
-for overlay_method in ["renderPumpkinOverlay","renderPortalOverlay","renderFire","renderWaterOverlay"]:
+inject_render_guard("GameRenderer.java","bobHurt","renderNoHurtcam")
+inject_render_guard("WorldRenderer.java","renderSnowAndRain","renderNoWeather")
+for overlay_method in ["renderPumpkin","renderPortalOverlay"]:
     inject_render_guard("IngameGui.java",overlay_method,"renderNoOverlay")
+for overlay_method in ["renderFire","renderWater"]:
+    inject_render_guard("OverlayRenderer.java",overlay_method,"renderNoOverlay")
 
 # Radar: render nearby loaded entities on the actual in-game HUD.
 hooks=hooks_path.read_text(encoding="utf-8")

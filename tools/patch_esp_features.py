@@ -385,6 +385,18 @@ if zoom_match:
 else:
     print("WARNING: ActiveRenderInfo.getMaxZoom not found; CameraNoClip hook skipped.")
 
+# TrueSight is client-only: make invisible entities visible to the local renderer.
+entity_path=next(root.rglob("Entity.java"))
+entity_src=add_import(entity_path.read_text(encoding="utf-8"),"com.plutana.client.PlutanaSettings")
+invisible_match=re.search(r"public\s+boolean\s+isInvisibleTo\s*\([^)]*\)",entity_src,re.S)
+if invisible_match:
+    op,cl=method_bounds(entity_src,invisible_match)
+    if "PlutanaSettings.renderTrueSight" not in entity_src[op:cl]:
+        entity_src=entity_src[:op+1]+"\n        if (PlutanaSettings.renderTrueSight) return false;\n"+entity_src[op+1:]
+        entity_path.write_text(entity_src,encoding="utf-8")
+else:
+    print("WARNING: Entity.isInvisibleTo was not found; TrueSight hook skipped.")
+
 inject_render_guard("GameRenderer.java","bobHurt","renderNoHurtcam")
 inject_render_guard("WorldRenderer.java","renderSnowAndRain","renderNoWeather")
 

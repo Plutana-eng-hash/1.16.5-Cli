@@ -1,4 +1,4 @@
-name: Windows Runner Probe
+name: Ubuntu Runner Probe
 
 on:
   push:
@@ -8,8 +8,8 @@ permissions: {}
 
 jobs:
   probe:
-    runs-on: windows-latest
+    runs-on: ubuntu-latest
     steps:
       - name: Confirm hosted runner starts
-        shell: pwsh
-        run: Write-Output "runner-assigned"
+        shell: bash
+        run: echo "runner-assigned"; uname -a; df -h; java -version || true

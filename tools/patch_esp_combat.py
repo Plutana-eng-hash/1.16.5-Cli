@@ -97,7 +97,9 @@ screen_path = pkg / "PlutanaScreen.java"
 screen = screen_path.read_text(encoding="utf-8")
 screen = screen.replace("Math.min(4,PlutanaSettings.lastMenuTab)", "Math.min(6,PlutanaSettings.lastMenuTab)")
 old_perf = """  } else if(tab==4){
-   t("Low-update HUD","Refresh overlay data every five ticks",PlutanaSettings.lowUpdateRate,()->PlutanaSettings.lowUpdateRate=!PlutanaSettings.lowUpdateRate);"""
+   dropdown("Update profile","Choose normal or reduced background update work",new String[]{"Normal","Low impact"},PlutanaSettings.lowUpdateRate?1:0,()->{PlutanaSettings.lowUpdateRate=!PlutanaSettings.lowUpdateRate;});
+   a("Lightweight preset","Reduce background scans, particles and optional overlays",()->{PlutanaSettings.lowUpdateRate=true;PlutanaSettings.watermark=false;PlutanaSettings.keystrokes=false;PlutanaSettings.cpsCounter=false;PlutanaSettings.sessionTimer=false;PlutanaSettings.armorDisplay=false;PlutanaSettings.targetInfo=false;PlutanaSettings.showMemory=false;PlutanaSettings.showFps=false;PlutanaSettings.showCoordinates=false;PlutanaSettings.compassHud=false;PlutanaSettings.targetBlockInfo=false;PlutanaSettings.waypointHud=false;PlutanaSettings.waypointBeacons=false;PlutanaSettings.entityEsp=false;PlutanaSettings.save();});
+   a("Restore HUD preset","Restore the custom overlay set",()->{PlutanaSettings.lowUpdateRate=false;PlutanaSettings.watermark=true;PlutanaSettings.keystrokes=true;PlutanaSettings.cpsCounter=true;PlutanaSettings.sessionTimer=true;PlutanaSettings.armorDisplay=true;PlutanaSettings.targetInfo=true;PlutanaSettings.save();});"""
 new_combat = """  } else if(tab==4){
     t("Mouse lock","Hold the activation input to guide your view toward a nearby target",PlutanaSettings.combatLock,()->PlutanaSettings.combatLock=!PlutanaSettings.combatLock);
     t("Target players","Allow player entities",PlutanaSettings.combatPlayers,()->PlutanaSettings.combatPlayers=!PlutanaSettings.combatPlayers);

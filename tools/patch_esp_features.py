@@ -357,7 +357,7 @@ screen_base.write_text(base,encoding="utf-8")
 def inject_render_guard(file_name, method_name, setting_name):
     path=next(root.rglob(file_name))
     source=add_import(path.read_text(encoding="utf-8"),"com.plutana.client.PlutanaSettings")
-    matches=list(re.finditer(r"(?:(?:public|protected|private)\s+)?void\s+"+re.escape(method_name)+r"\s*\\([^)]*\\)",source,re.S))
+    matches=list(re.finditer(r"(?:(?:public|protected|private)\s+)?void\s+"+re.escape(method_name)+r"\s*\([^)]*\)",source,re.S))
     if not matches:
         print("WARNING: render hook not found: "+file_name+"."+method_name)
         return
@@ -409,11 +409,11 @@ if "public static void renderRadar(MatrixStack matrices)" not in hooks:
     hooks_path.write_text(hooks,encoding="utf-8")
 ingame=next(root.rglob("IngameGui.java"))
 gui=add_import(ingame.read_text(encoding="utf-8"),"com.plutana.client.PlutanaHooks")
-gui_methods=list(re.finditer(r"(?:(?:public|protected|private)\s+)?void\s+renderGameOverlay\s*\\([^)]*\\)",gui,re.S))
+gui_methods=list(re.finditer(r"(?:(?:public|protected|private)\s+)?void\s+renderGameOverlay\s*\([^)]*\)",gui,re.S))
 if gui_methods:
     gm=gui_methods[0]
     sig=gm.group(0)
-    matrix=re.search(r"MatrixStack\s+(\\w+)",sig)
+    matrix=re.search(r"MatrixStack\s+(\w+)",sig)
     if matrix:
         op,cl=method_bounds(gui,gm)
         if "PlutanaHooks.renderRadar(" not in gui[op:cl]:

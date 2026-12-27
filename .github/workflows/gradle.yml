@@ -1,4 +1,5 @@
 name: Build Standalone Plutana Minecraft 1.16.5 Client
+# Rebuild after qualifying the generated ESP renderer types.
 
 on:
   push:

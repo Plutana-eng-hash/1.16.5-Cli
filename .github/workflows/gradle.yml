@@ -85,7 +85,7 @@ jobs:
           opening = game.find("{", multiplayer[0].end())
           closing = game.find("}", opening)
           assert opening >= 0 and re.search(r"\breturn\s+true\s*;", game[opening:closing]), "Minecraft multiplayer permission is not forced true"
-          chat_fields = [m for alias in ("onlineChatEnabled", "allowsChat", "field_25034", "field_238176_af_") for m in re.finditer(
+          chat_fields = [m for alias in ("enableChat", "onlineChatEnabled", "allowsChat", "field_25034", "field_238176_af_") for m in re.finditer(
               r"\b(?:private|protected|public)\s+(?:(?:static|final|volatile)\s+)*boolean\s+" + re.escape(alias) + r"\s*;", game
           )]
           assert len(chat_fields) == 1, "Expected one mapped online-chat permission field; found " + str(len(chat_fields))

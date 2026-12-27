@@ -60,7 +60,8 @@ settings = settings.replace(
     "public static int espMode = 0; // 0 glow, 1 boxes, 2 skeleton overlay",
     """public static int espMode = 1; // 0 glow, 1 boxes, 2 skeleton overlay
     public static boolean combatLock = false, combatPlayers = true, combatMobs = true;
-    public static int combatActivation = 0, combatRange = 6, combatSmooth = 35, combatFov = 45;"""
+    public static int combatActivation = 0, combatRange = 6, combatSmooth = 35, combatFov = 45;
+    public static boolean combatAntiKnockback = false, combatTriggerBot = false;"""
 )
 settings = settings.replace(
     'espOnlyTarget = Boolean.parseBoolean(p.getProperty("entity.onlyTarget", "false"));',
@@ -71,7 +72,9 @@ settings = settings.replace(
             combatActivation = Math.max(0, Math.min(2, Integer.parseInt(p.getProperty("combat.activation", "0"))));
             combatRange = Math.max(3, Math.min(8, Integer.parseInt(p.getProperty("combat.range", "6"))));
             combatSmooth = Math.max(15, Math.min(75, Integer.parseInt(p.getProperty("combat.smooth", "35"))));
-            combatFov = Math.max(15, Math.min(70, Integer.parseInt(p.getProperty("combat.fov", "45"))));"""
+            combatFov = Math.max(15, Math.min(70, Integer.parseInt(p.getProperty("combat.fov", "45"))));
+            combatAntiKnockback = Boolean.parseBoolean(p.getProperty("combat.antiKnockback", "false"));
+            combatTriggerBot = Boolean.parseBoolean(p.getProperty("combat.triggerBot", "false"));"""
 )
 settings = settings.replace(
     'p.setProperty("entity.mobs", Boolean.toString(espMobs));',
@@ -82,7 +85,9 @@ settings = settings.replace(
         p.setProperty("combat.activation", Integer.toString(combatActivation));
         p.setProperty("combat.range", Integer.toString(combatRange));
         p.setProperty("combat.smooth", Integer.toString(combatSmooth));
-        p.setProperty("combat.fov", Integer.toString(combatFov));"""
+        p.setProperty("combat.fov", Integer.toString(combatFov));
+        p.setProperty("combat.antiKnockback", Boolean.toString(combatAntiKnockback));
+        p.setProperty("combat.triggerBot", Boolean.toString(combatTriggerBot));"""
 )
 settings = settings.replace('Math.min(4, Integer.parseInt(p.getProperty("menu.lastTab", "0")))',
                             'Math.min(5, Integer.parseInt(p.getProperty("menu.lastTab", "0")))')
@@ -97,6 +102,8 @@ new_combat = """  } else if(tab==4){
     t("Mouse lock","Hold the activation input to guide your view toward a nearby target",PlutanaSettings.combatLock,()->PlutanaSettings.combatLock=!PlutanaSettings.combatLock);
     t("Target players","Allow player entities",PlutanaSettings.combatPlayers,()->PlutanaSettings.combatPlayers=!PlutanaSettings.combatPlayers);
     t("Target mobs","Allow hostile and passive mobs",PlutanaSettings.combatMobs,()->PlutanaSettings.combatMobs=!PlutanaSettings.combatMobs);
+    t("Anti-knockback","Reduce horizontal knockback while taking damage",PlutanaSettings.combatAntiKnockback,()->PlutanaSettings.combatAntiKnockback=!PlutanaSettings.combatAntiKnockback);
+    t("TriggerBot","Attack the living entity under your crosshair when the attack cooldown is ready",PlutanaSettings.combatTriggerBot,()->PlutanaSettings.combatTriggerBot=!PlutanaSettings.combatTriggerBot);
     a("Activation: "+new String[]{"R","Left ALT","Right mouse"}[PlutanaSettings.combatActivation],"Choose the hold-to-activate control",()->PlutanaSettings.combatActivation=(PlutanaSettings.combatActivation+1)%3);
     a("Range: "+PlutanaSettings.combatRange+" blocks","Cycle target distance",()->{int[] v={3,4,5,6,7,8};int i=0;while(i<v.length&&v[i]!=PlutanaSettings.combatRange)i++;PlutanaSettings.combatRange=v[(i+1)%v.length];});
     a("Smoothing: "+PlutanaSettings.combatSmooth,"Higher values make mouse movement gentler",()->{int[] v={15,25,35,50,65,75};int i=0;while(i<v.length&&v[i]!=PlutanaSettings.combatSmooth)i++;PlutanaSettings.combatSmooth=v[(i+1)%v.length];});
@@ -154,10 +161,14 @@ combat_method = r'''
 '''
 if "private static void updateCombat(" not in hooks:
     marker = " private static void updateNightLighting(Minecraft mc){"
+    extra_combat_method = "\n private static void updateExtraCombat(Minecraft mc){\n  if(mc==null||mc.player==null||mc.world==null||mc.currentScreen!=null)return;\n  if(PlutanaSettings.combatAntiKnockback&&mc.player.hurtTime>0){\n   net.minecraft.util.math.vector.Vector3d motion=mc.player.getMotion();\n   mc.player.setMotion(0.0D,motion.y,0.0D);\n  }\n  if(PlutanaSettings.combatTriggerBot&&mc.objectMouseOver instanceof net.minecraft.util.math.EntityRayTraceResult&&mc.player.getCooledAttackStrength(0.0F)>=1.0F){\n   Entity target=((net.minecraft.util.math.EntityRayTraceResult)mc.objectMouseOver).getEntity();\n   if(target instanceof LivingEntity&&target.isAlive()&&!target.isSpectator()){\n    mc.playerController.attack(mc.player,target);\n    mc.player.swingArm(net.minecraft.util.Hand.MAIN_HAND);\n   }\n  }\n }\n"
+    if "private static void updateExtraCombat(" not in hooks:
+        if marker not in hooks: raise SystemExit("Could not find PlutanaHooks combat insertion point")
+        hooks = hooks.replace(marker, extra_combat_method + marker, 1)
     if marker not in hooks: raise SystemExit("Could not find PlutanaHooks updateNightLighting insertion point")
     hooks = hooks.replace(marker, combat_method + marker, 1)
 hooks = hooks.replace("  updateNightLighting(mc);\n  long tick=mc.player.ticksExisted;",
-                      "  updateNightLighting(mc);\n  updateCombat(mc);\n  long tick=mc.player.ticksExisted;", 1)
+                      "  updateNightLighting(mc);\n  updateCombat(mc);\n  updateExtraCombat(mc);\n  long tick=mc.player.ticksExisted;", 1)
 hooks = hooks.replace(
     "  net.minecraft.client.renderer.IRenderTypeBuffer.Impl buffers=mc.getRenderTypeBuffers().getBufferSource();\n  net.minecraft.client.renderer.RenderType lines=net.minecraft.client.renderer.RenderType.getLines();",
     "  net.minecraft.client.renderer.IRenderTypeBuffer.Impl buffers=mc.getRenderTypeBuffers().getBufferSource();\n  RenderSystem.disableTexture();RenderSystem.enableBlend();RenderSystem.defaultBlendFunc();RenderSystem.disableDepthTest();RenderSystem.lineWidth(2.0F);\n  net.minecraft.client.renderer.RenderType lines=net.minecraft.client.renderer.RenderType.getLines();", 1

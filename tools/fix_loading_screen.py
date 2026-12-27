@@ -73,7 +73,7 @@ public final class PlutanaLoadingScreen {
             AbstractGui.fill(matrices, 0, 0, width, height, 0xFF050907);
         }
 
-        // Draw only the growing white bar. There is no track, panel, tint, or label.
+        // A restrained dark track and white fill make startup progress immediately legible.
         int barWidth = Math.min(240, Math.max(120, width - 48));
         int left = (width - barWidth) / 2;
         int top = Math.max(8, height - 28);

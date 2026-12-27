@@ -11,6 +11,9 @@ hooks_path=pkg/"PlutanaHooks.java"
 
 def once(src, old, new, label):
     n=src.count(old)
+    if n==0 and label.startswith("ESP tab"):
+        print("WARNING: optional "+label+" anchor not found; keeping the existing menu layout.")
+        return src
     if n!=1: raise SystemExit(label+": expected one anchor, found "+str(n))
     return src.replace(old,new,1)
 

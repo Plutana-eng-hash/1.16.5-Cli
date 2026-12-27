@@ -57,19 +57,22 @@ def method_bounds(source, match, label):
     raise SystemExit("Unclosed body for " + label)
 
 
-def force_true(path, method_name):
+def force_true(path, method_names):
     source = path.read_text(encoding="utf-8")
-    matches = list(re.finditer(
-        r"\b(?:public|protected|private)\s+boolean\s+" +
-        re.escape(method_name) + r"\s*\(\s*\)",
-        source
-    ))
+    matches = []
+    for method_name in method_names:
+        matches.extend((m, method_name) for m in re.finditer(
+            r"\b(?:public|protected|private)\s+boolean\s+" +
+            re.escape(method_name) + r"\s*\(\s*\)",
+            source
+        ))
     if len(matches) != 1:
         raise SystemExit(
-            "Expected exactly one " + path.name + "." + method_name +
-            "() method, found " + str(len(matches))
+            "Expected exactly one mapped method in " + path.name + " from " +
+            ", ".join(method_names) + "; found " + str(len(matches))
         )
-    opening, closing = method_bounds(source, matches[0], method_name)
+    match, method_name = matches[0]
+    opening, closing = method_bounds(source, match, method_name)
     body = source[opening + 1:closing]
     if re.search(r"\breturn\s+true\s*;", body):
         print(path.name + "." + method_name + "() is already enabled.")
@@ -114,8 +117,10 @@ minecraft_files = [p for p in ROOT.rglob("Minecraft.java") if p.parent.name == "
 if len(minecraft_files) != 1:
     raise SystemExit("Expected exactly one net.minecraft.client.Minecraft.java, found " + str(len(minecraft_files)))
 minecraft_path = minecraft_files[0]
-force_true(minecraft_path, "allowsMultiplayer")
-force_true(minecraft_path, "allowsChat")
+# MCP-Reborn's 1.16.5 source uses SRG names for these methods, while
+# Mojang-mapped variants call them allowsMultiplayer/allowsChat.
+force_true(minecraft_path, ("allowsMultiplayer", "func_238216_r_"))
+force_true(minecraft_path, ("allowsChat", "func_238217_s_"))
 
 final_source = minecraft_path.read_text(encoding="utf-8")
 for name in ("allowsMultiplayer", "allowsChat"):

@@ -583,10 +583,30 @@ if "public static void renderRadar(MatrixStack matrices)" not in hooks:
     (e instanceof LivingEntity?0xFFFFC04A:0xFF55CCFF);
    net.minecraft.client.gui.AbstractGui.fill(matrices,px-1,py-1,px+2,py+2,color);
   }
+  if(PlutanaSettings.renderPlayerFinder&&finderExpireTick>=mc.player.ticksExisted){
+   double dx=finderX-mc.player.getPosX(),dz=finderZ-mc.player.getPosZ();
+   double rx=dx*Math.cos(yaw)-dz*Math.sin(yaw),rz=dx*Math.sin(yaw)+dz*Math.cos(yaw);
+   double length=Math.sqrt(rx*rx+rz*rz);
+   if(length>0.001D){int fx=cx+(int)Math.round(rx/length*(radius-4)),fy=cy+(int)Math.round(rz/length*(radius-4));
+    net.minecraft.client.gui.AbstractGui.fill(matrices,fx-3,fy-3,fx+4,fy+4,0xFFFF3333);}
+  }
   if(mc.fontRenderer!=null)mc.fontRenderer.drawStringWithShadow(matrices,"N",cx-2,top+3,0xFFFFFFFF);
  }
 """
     hooks=hooks[:hooks.rfind("}")]+radar_method+"\n"+hooks[hooks.rfind("}"):]
+    if "private static double finderX" not in hooks:
+        finder_code="""
+ private static double finderX=0.0D,finderY=0.0D,finderZ=0.0D;
+ private static long finderExpireTick=-1L;
+ public static void recordPlayerFinder(double x,double y,double z){
+  Minecraft mc=Minecraft.getInstance();
+  if(!PlutanaSettings.renderPlayerFinder||mc==null||mc.player==null)return;
+  if(Math.abs(mc.player.getPosX()-x)>250.0D||Math.abs(mc.player.getPosZ()-z)>250.0D){
+   finderX=x;finderY=y;finderZ=z;finderExpireTick=mc.player.ticksExisted+600L;
+  }
+ }
+"""
+        hooks=hooks[:hooks.rfind("}")]+finder_code+"\n"+hooks[hooks.rfind("}"):]
     hooks_path.write_text(hooks,encoding="utf-8")
 ingame=next(root.rglob("IngameGui.java"))
 gui=add_import(ingame.read_text(encoding="utf-8"),"com.plutana.client.PlutanaHooks")
@@ -604,6 +624,24 @@ if gui_methods:
         print("WARNING: HUD render signature found but MatrixStack parameter was not identified.")
 else:
     print("WARNING: IngameGui.renderGameOverlay was not found; Radar hook skipped.")
+
+# PlayerFinder listens to the two 1.16.5 server packets Wurst used for distant sound/effect locations.
+network_path=next(root.rglob("ClientPlayNetHandler.java"))
+network_src=add_import(network_path.read_text(encoding="utf-8"),"com.plutana.client.PlutanaHooks")
+for method_name,call_builder in [
+ ("handleSoundEvent",lambda arg:"PlutanaHooks.recordPlayerFinder("+arg+".getX(),"+arg+".getY(),"+arg+".getZ());"),
+ ("handleLevelEvent",lambda arg:"{ net.minecraft.util.math.BlockPos p="+arg+".getPos(); PlutanaHooks.recordPlayerFinder(p.getX()+0.5D,p.getY()+0.5D,p.getZ()+0.5D); }")
+]:
+    method=re.search(r"public\s+void\s+"+method_name+r"\s*\(([^)]*)\)",network_src,re.S)
+    if method:
+        arg=method.group(1).strip().split()[-1]
+        op,cl=method_bounds(network_src,method)
+        marker="PlutanaHooks.recordPlayerFinder("
+        if marker not in network_src[op:cl]:
+            network_src=network_src[:op+1]+"\n        "+call_builder(arg)+"\n"+network_src[op+1:]
+    else:
+        print("WARNING: ClientPlayNetHandler."+method_name+" not found; PlayerFinder packet hook skipped.")
+network_path.write_text(network_src,encoding="utf-8")
 
 # Cave Viewer mirrors the reference renderer behavior: suppress depth testing
 # through the world pass so cave geometry can be seen through occluding blocks.

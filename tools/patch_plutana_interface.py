@@ -58,7 +58,7 @@ settings.write_text(p, encoding="utf-8")
 # over MainMenuScreen or replace the normal title-screen flow.
 title = locate("MainMenuScreen")
 t = title.read_text(encoding="utf-8")
-t = t.replace("import com.plutana.client.PlutanaScreen;\\n", "")
+t = re.sub(r"(?m)^import com\.plutana\.client\.PlutanaScreen;\s*\n", "", t)
 title.write_text(t, encoding="utf-8")
 
 # Add a compact glass identity panel after vanilla's title-screen rendering.
@@ -80,4 +80,4 @@ if "PLUTANA_TITLE_GLASS" not in body:
         """.replace("MATRIX", stack)
     t = t[:render_close] + overlay + t[render_close:]
 title.write_text(t, encoding="utf-8")
-print("Applied Plutana blue-glass module palette and branded vanilla title-screen entry point.")
+print("Applied Plutana blue-glass module palette; vanilla title screen remains free of client menu buttons.")

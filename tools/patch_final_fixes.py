@@ -60,9 +60,9 @@ if "import com.plutana.client.PlutanaSettings;" not in camera:
     if not m:
         raise SystemExit("Missing ActiveRenderInfo package declaration")
     camera = camera[:m.end()] + "\n\nimport com.plutana.client.PlutanaSettings;" + camera[m.end():]
-method = re.search(r"(?:private|protected|public)\s+double\s+getMaxZoom\s*\(([^)]*)\)", camera, re.S)
+method = re.search(r"(?:private|protected|public)\s+double\s+(?:getMaxZoom|func_216779_a)\s*\(([^)]*)\)", camera, re.S)
 if not method:
-    raise SystemExit("CameraNoClip: ActiveRenderInfo.getMaxZoom(double) was not found")
+    raise SystemExit("CameraNoClip: ActiveRenderInfo camera-distance method (getMaxZoom/func_216779_a) was not found")
 arg = re.search(r"double\s+([A-Za-z_$][\w$]*)", method.group(1))
 if not arg:
     raise SystemExit("CameraNoClip: getMaxZoom distance parameter was not found")

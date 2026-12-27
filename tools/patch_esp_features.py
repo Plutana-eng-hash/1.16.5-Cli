@@ -331,7 +331,7 @@ h=once(h,
 anchor="  for(Entity e:mc.world.getAllEntities()){"
 pos=h.find(anchor, h.find("boolean drawObjects="))
 if pos<0: raise SystemExit("dropped item ESP: renderer entity loop not found")
-h=h[:pos]+"""  if(PlutanaSettings.renderTrajectories){
+insert="""  if(PlutanaSettings.renderTrajectories){
    net.minecraft.item.ItemStack held=mc.player.getHeldItemMainhand();
    net.minecraft.item.Item item=held.getItem();
    boolean projectile=item instanceof net.minecraft.item.BowItem||item instanceof net.minecraft.item.CrossbowItem||
@@ -352,13 +352,14 @@ h=h[:pos]+"""  if(PlutanaSettings.renderTrajectories){
     }
    }
   }
-  for(Entity e:mc.world.getAllEntities()){""" + h[pos+anchor.length():]
+  for(Entity e:mc.world.getAllEntities()){
    if(PlutanaSettings.espItems&&e instanceof ItemEntity&&mc.player.getDistanceSq(e)<=4096.0D){
     net.minecraft.util.math.AxisAlignedBB itemBox=e.getBoundingBox().offset(-view.x,-view.y,-view.z).grow(0.04D);
     drawBox(matrices,vb,itemBox,1.0F,0.78F,0.20F);
     if(PlutanaSettings.espItemTracers)espLine(matrices,vb,0.0D,-0.35D,0.0D,(itemBox.minX+itemBox.maxX)*0.5D,(itemBox.minY+itemBox.maxY)*0.5D,(itemBox.minZ+itemBox.maxZ)*0.5D,1.0F,0.78F,0.20F);
    }
-   if(!drawLiving||!(e instanceof LivingEntity)||e==mc.player)continue;""", 1)
+"""
+h=h[:pos]+insert+h[pos+anchor.length():]
 h=once(h,
 """  buffers.finish(lines);
   RenderSystem.lineWidth(1.0F);RenderSystem.enableDepthTest();RenderSystem.disableBlend();RenderSystem.enableTexture();

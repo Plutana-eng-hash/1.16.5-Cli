@@ -47,6 +47,19 @@ for source, needle, description in checks:
     if needle not in source:
         raise SystemExit("Missing generated " + description)
 
+# Render callbacks must not reopen the settings file or walk the live world entity list.
+if "PlutanaSettings.load();Minecraft mc=Minecraft.getInstance();" in hooks:
+    raise SystemExit("Settings file I/O remains in a render hot path")
+esp_start = hooks.find("public static void renderEntityEsp")
+esp_end = hooks.find("private static void espLine", esp_start)
+if esp_start < 0 or esp_end < 0:
+    raise SystemExit("Could not isolate the entity ESP render method")
+esp_render = hooks[esp_start:esp_end]
+if "mc.world.getAllEntities()" in esp_render:
+    raise SystemExit("Entity ESP still walks every loaded entity each frame instead of using its cache")
+if "for(Entity e:ESP_RENDER_CACHE)" not in esp_render:
+    raise SystemExit("Entity ESP cache is not used for all render passes")
+
 if "getDeclaredFields()" in loading:
     raise SystemExit("Loading screen must not guess progress by scanning arbitrary float fields")
 if "ESP style:" in screen or "Skeleton" in screen:

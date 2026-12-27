@@ -334,7 +334,9 @@ public final class PlutanaScreen extends Screen {
  public PlutanaScreen(Screen p){super(new StringTextComponent("Plutana"));parent=p;PlutanaSettings.load();tab=Math.max(0,Math.min(6,PlutanaSettings.lastMenuTab));}
  @Override protected void init(){w=Math.max(1,Math.min(760,width-16));h=Math.max(1,Math.min(500,height-16));x=(width-w)/2;y=(height-h)/2;top=y+(h<250?108:129);bottom=y+h-24;build();}
  private void t(String n,String d,boolean v,Runnable r){rows.add(new Row(n,d,true,v,r));}
- private void a(String n,String d,Runnable r){rows.add(new Row(n,d,false,false,r));}\n private void dropdown(String n,String d,String[] options,int value,Runnable r){Row q=new Row(n,d,false,false,r);q.type=2;q.options=options;q.value=value;rows.add(q);}\n private void slider(String n,String d,int value,int min,int max){Row q=new Row(n,d,false,false,()->{});q.type=3;q.value=value;q.min=min;q.max=max;rows.add(q);}
+ private void a(String n,String d,Runnable r){rows.add(new Row(n,d,false,false,r));}
+ private void dropdown(String n,String d,String[] options,int value,Runnable r){Row q=new Row(n,d,false,false,r);q.type=2;q.options=options;q.value=value;rows.add(q);}
+ private void slider(String n,String d,int value,int min,int max){Row q=new Row(n,d,false,false,()->{});q.type=3;q.value=value;q.min=min;q.max=max;rows.add(q);}
  private void build(){
   rows.clear();
   if(tab==0){
@@ -344,7 +346,8 @@ public final class PlutanaScreen extends Screen {
    t("Coordinates","Show your current XYZ position",PlutanaSettings.showCoordinates,()->PlutanaSettings.showCoordinates=!PlutanaSettings.showCoordinates);
    t("Keystrokes","Show WASD, jump and sprint keys",PlutanaSettings.keystrokes,()->PlutanaSettings.keystrokes=!PlutanaSettings.keystrokes);
    t("CPS counter","Show left and right clicks per second",PlutanaSettings.cpsCounter,()->PlutanaSettings.cpsCounter=!PlutanaSettings.cpsCounter);
-   t("Session timer","Show time in the current session",PlutanaSettings.sessionTimer,()->PlutanaSettings.sessionTimer=!PlutanaSettings.sessionTimer);\n   slider("Rainbow speed","Adjust animated accent and waypoint color speed",PlutanaSettings.rainbowSpeed,1,100);
+   t("Session timer","Show time in the current session",PlutanaSettings.sessionTimer,()->PlutanaSettings.sessionTimer=!PlutanaSettings.sessionTimer);
+   slider("Rainbow speed","Adjust animated accent and waypoint color speed",PlutanaSettings.rainbowSpeed,1,100);
    t("Armor durability","Show equipped armor durability",PlutanaSettings.armorDisplay,()->PlutanaSettings.armorDisplay=!PlutanaSettings.armorDisplay);
    t("Target information","Show the entity under your crosshair",PlutanaSettings.targetInfo,()->PlutanaSettings.targetInfo=!PlutanaSettings.targetInfo);
    t("Compass","Show your current facing direction",PlutanaSettings.compassHud,()->PlutanaSettings.compassHud=!PlutanaSettings.compassHud);

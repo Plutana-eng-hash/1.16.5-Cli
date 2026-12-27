@@ -549,7 +549,9 @@ public final class PlutanaHooks {
    if((!(e instanceof LivingEntity)&&!(e instanceof net.minecraft.entity.item.ItemEntity))||e==mc.player)continue;
    boolean item=e instanceof net.minecraft.entity.item.ItemEntity;
    boolean allowed=item?PlutanaSettings.espItems:(e instanceof PlayerEntity?PlutanaSettings.espPlayers:PlutanaSettings.espMobs);
-   if(!allowed)continue;
+   boolean disguised=PlutanaSettings.renderProphuntEsp&&!item&&e.isInvisible();
+   if(!allowed&&!disguised)continue;
+   if(disguised){drawBox(matrices,vb,bb,1.0F,0.08F,0.08F);continue;}
    if(PlutanaSettings.espOnlyTarget&&(!(mc.objectMouseOver instanceof EntityRayTraceResult)||((EntityRayTraceResult)mc.objectMouseOver).getEntity()!=e))continue;
    if(mc.player.getDistanceSq(e)>4096.0D)continue;
    net.minecraft.util.math.AxisAlignedBB bb=e.getBoundingBox().offset(-view.x,-view.y,-view.z).grow(0.025D);

@@ -235,7 +235,7 @@ h=once(h,"public static void renderEntityEsp(MatrixStack matrices, net.minecraft
   long tick=mc.player.ticksExisted;
   if(lastBlockEspScan>=0L&&tick-lastBlockEspScan<10L)return;
   lastBlockEspScan=tick;ESP_BLOCK_CACHE.clear();
-  if(!PlutanaSettings.espChests&&!PlutanaSettings.espSigns&&!PlutanaSettings.espOres&&!PlutanaSettings.espSpawners&&!PlutanaSettings.espPortals)return;
+  if(!PlutanaSettings.espChests&&!PlutanaSettings.espSigns&&!PlutanaSettings.espOres&&!PlutanaSettings.espSpawners&&!PlutanaSettings.espPortals&&!PlutanaSettings.renderSearch&&!PlutanaSettings.renderBaseFinder)return;
   BlockPos center=mc.player.getPosition();
   for(int x=center.getX()-PlutanaSettings.espBlockRange;x<=center.getX()+PlutanaSettings.espBlockRange;x++)
    for(int y=Math.max(0,center.getY()-8);y<=Math.min(255,center.getY()+8);y++)
@@ -253,7 +253,13 @@ h=once(h,"public static void renderEntityEsp(MatrixStack matrices, net.minecraft
      boolean ore=PlutanaSettings.espOres&&(blockName.endsWith("_ore")||blockName.equals("ancient_debris"));
      boolean spawner=PlutanaSettings.espSpawners&&blockName.equals("spawner");
      boolean portal=PlutanaSettings.espPortals&&(blockName.equals("nether_portal")||blockName.equals("end_portal")||blockName.equals("end_gateway"));
-     if(storage||(PlutanaSettings.espSigns&&block instanceof AbstractSignBlock)||ore||spawner||portal)
+     boolean search=PlutanaSettings.renderSearch&&(blockName.endsWith("_ore")||blockName.equals("ancient_debris")||blockName.equals("spawner")||blockName.contains("chest")||blockName.equals("barrel"));
+     boolean base=PlutanaSettings.renderBaseFinder&&(block instanceof AbstractChestBlock||block instanceof BarrelBlock||
+      block instanceof net.minecraft.block.AbstractFurnaceBlock||block instanceof net.minecraft.block.CraftingTableBlock||
+      block instanceof AbstractSignBlock||block instanceof net.minecraft.block.DoorBlock||block instanceof net.minecraft.block.BedBlock||
+      block instanceof net.minecraft.block.RedstoneWireBlock||block instanceof net.minecraft.block.RepeaterBlock||
+      block instanceof net.minecraft.block.ComparatorBlock);
+     if(storage||(PlutanaSettings.espSigns&&block instanceof AbstractSignBlock)||ore||spawner||portal||search||base)
       ESP_BLOCK_CACHE.add(pos.toImmutable());
     }
  }
@@ -264,7 +270,7 @@ h=once(h,
 """  if(mc==null||mc.world==null||mc.player==null||camera==null)return;
   updateNoLight(mc);
   boolean drawLiving=PlutanaSettings.entityEsp&&PlutanaSettings.espMode!=0;
-  boolean drawObjects=PlutanaSettings.espItems||PlutanaSettings.espChests||PlutanaSettings.espSigns||PlutanaSettings.espOres||PlutanaSettings.espSpawners||PlutanaSettings.espPortals;
+  boolean drawObjects=PlutanaSettings.espItems||PlutanaSettings.espChests||PlutanaSettings.espSigns||PlutanaSettings.espOres||PlutanaSettings.espSpawners||PlutanaSettings.espPortals||PlutanaSettings.renderSearch||PlutanaSettings.renderBaseFinder;
   boolean drawTrajectory=PlutanaSettings.renderTrajectories;
   if(!drawLiving&&!drawObjects&&!drawTrajectory)return;
   scanEspBlocks(mc);

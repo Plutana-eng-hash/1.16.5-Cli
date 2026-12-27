@@ -409,7 +409,7 @@ if "public static void renderRadar(MatrixStack matrices)" not in hooks:
     hooks_path.write_text(hooks,encoding="utf-8")
 ingame=next(root.rglob("IngameGui.java"))
 gui=add_import(ingame.read_text(encoding="utf-8"),"com.plutana.client.PlutanaHooks")
-gui_methods=list(re.finditer(r"(?:(?:public|protected|private)\s+)?void\s+renderGameOverlay\s*\([^)]*\)",gui,re.S))
+gui_methods=list(re.finditer(r"(?:(?:public|protected|private)\s+)?void\s+render\s*\([^)]*\)",gui,re.S))
 if gui_methods:
     gm=gui_methods[0]
     sig=gm.group(0)

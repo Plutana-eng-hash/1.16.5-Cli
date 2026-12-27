@@ -79,8 +79,8 @@ jobs:
           game = games[0].read_text(encoding="utf-8")
           assert re.search(r"\.active\s*=\s*true\s*;", menu), "Multiplayer button is not enabled"
           methods = (
-              ("multiplayer", ("allowsMultiplayer", "func_238216_r_")),
-              ("chat", ("allowsChat", "func_238217_s_")),
+              ("multiplayer", ("allowsMultiplayer", "isMultiplayerEnabled", "func_238216_r_", "method_29043", "s")),
+              ("chat", ("allowsChat", "isOnlineChatEnabled", "func_238217_s_", "method_29044", "u")),
           )
           for label, aliases in methods:
               matches = [m for alias in aliases for m in re.finditer(

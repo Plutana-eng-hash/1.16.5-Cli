@@ -689,6 +689,7 @@ network_path.write_text(network_src,encoding="utf-8")
 world_renderer=next(root.rglob("WorldRenderer.java"))
 wr=world_renderer.read_text(encoding="utf-8")
 wr=add_import(wr,"com.plutana.client.PlutanaSettings")
+wr=add_import(wr,"com.plutana.client.PlutanaHooks")
 wr=add_import(wr,"com.mojang.blaze3d.systems.RenderSystem")
 # Find the mapped render method from its actual argument types; MCP can
 # rename the method independently of its signature.

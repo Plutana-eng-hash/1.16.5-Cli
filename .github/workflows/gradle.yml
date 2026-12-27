@@ -78,18 +78,20 @@ jobs:
           menu = menus[0].read_text(encoding="utf-8")
           game = games[0].read_text(encoding="utf-8")
           assert re.search(r"\.active\s*=\s*true\s*;", menu), "Multiplayer button is not enabled"
-          methods = (
-              ("multiplayer", ("allowsMultiplayer", "isMultiplayerEnabled", "func_238216_r_", "method_29043", "s")),
-              ("chat", ("allowsChat", "isOnlineChatEnabled", "func_238217_s_", "method_29044", "u")),
-          )
-          for label, aliases in methods:
-              matches = [m for alias in aliases for m in re.finditer(
-                  r"\b(?:public|protected|private)\s+boolean\s+" + re.escape(alias) + r"\s*\(\s*\)", game
-              )]
-              assert len(matches) == 1, "Expected one mapped Minecraft " + label + " permission method; found " + str(len(matches))
-              opening = game.find("{", matches[0].end())
-              assert opening >= 0 and re.search(r"\breturn\s+true\s*;", game[opening:]), "Minecraft " + label + " permission is not forced true"
-          print("Verified multiplayer button, server permission, and online-chat permission in Minecraft source.")
+          multiplayer = [m for alias in ("allowsMultiplayer", "isMultiplayerEnabled", "func_238216_r_", "method_29043", "s") for m in re.finditer(
+              r"\b(?:public|protected|private)\s+(?:(?:final|static|synchronized)\s+)*boolean\s+" + re.escape(alias) + r"\s*\(\s*\)", game
+          )]
+          assert len(multiplayer) == 1, "Expected one mapped Minecraft multiplayer permission method; found " + str(len(multiplayer))
+          opening = game.find("{", multiplayer[0].end())
+          closing = game.find("}", opening)
+          assert opening >= 0 and re.search(r"\breturn\s+true\s*;", game[opening:closing]), "Minecraft multiplayer permission is not forced true"
+          chat_fields = [m for alias in ("onlineChatEnabled", "allowsChat", "field_25034", "field_238176_af_") for m in re.finditer(
+              r"\b(?:private|protected|public)\s+(?:(?:static|final|volatile)\s+)*boolean\s+" + re.escape(alias) + r"\s*;", game
+          )]
+          assert len(chat_fields) == 1, "Expected one mapped online-chat permission field; found " + str(len(chat_fields))
+          field_name = re.search(r"\bboolean\s+([A-Za-z_$][\w$]*)\s*;", chat_fields[0].group(0)).group(1)
+          assert re.search(r"\b(?:this\s*\.\s*)?" + re.escape(field_name) + r"\s*=\s*true\s*;", game), "Online-chat permission field is not forced true"
+          print("Verified multiplayer button, server permission method, and online-chat permission field in Minecraft source.")
           PY
           python ../tools/fix_loading_screen.py
           test -f src/main/java/com/plutana/client/PlutanaScreen.java

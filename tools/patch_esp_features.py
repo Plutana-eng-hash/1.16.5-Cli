@@ -53,7 +53,12 @@ s=once(s,"public static boolean entityEsp = false, espPlayers = true, espMobs = 
     public static boolean espEntityTracers = false, espItemTracers = false, espPlayerTracers = true, espMobTracers = true;
     public static boolean espOres = false, espSpawners = false, espPortals = false;
     public static int espBlockRange = 16;
-    public static boolean noFog = false, noLight = false, noGuiBackground = false, caveViewer = false;""","ESP settings")
+    public static boolean noFog = false, noLight = false, noGuiBackground = false, caveViewer = false;
+    public static boolean renderAntiBlind=false, renderBaseFinder=false, renderCameraNoClip=false, renderFreecam=false;
+    public static boolean renderHealthTags=false, renderNameProtect=false, renderNameTags=false, renderNoHurtcam=false;
+    public static boolean renderNoOverlay=false, renderNoWeather=false, renderOverlay=false, renderPlayerFinder=false;
+    public static boolean renderProphuntEsp=false, renderRadar=false, renderRemoteView=false, renderSearch=false;
+    public static boolean renderTrajectories=false, renderTrueSight=false;""","ESP settings")
 s=once(s,'espItems = Boolean.parseBoolean(p.getProperty("entity.items", "true"));',
 """espItems = Boolean.parseBoolean(p.getProperty("entity.items", "true"));
             espChests = Boolean.parseBoolean(p.getProperty("entity.chests", "false"));
@@ -74,7 +79,25 @@ s=once(s,'espItems = Boolean.parseBoolean(p.getProperty("entity.items", "true"))
             noFog = Boolean.parseBoolean(p.getProperty("visuals.noFog", "false"));
             noLight = Boolean.parseBoolean(p.getProperty("visuals.noLight", "false"));
             noGuiBackground = Boolean.parseBoolean(p.getProperty("visuals.noGuiBackground", "false"));
-            caveViewer = Boolean.parseBoolean(p.getProperty("visuals.caveViewer", "false"));""","ESP settings load")
+            caveViewer = Boolean.parseBoolean(p.getProperty("visuals.caveViewer", "false"));
+            renderAntiBlind=Boolean.parseBoolean(p.getProperty("render.antiBlind","false"));
+            renderBaseFinder=Boolean.parseBoolean(p.getProperty("render.baseFinder","false"));
+            renderCameraNoClip=Boolean.parseBoolean(p.getProperty("render.cameraNoClip","false"));
+            renderFreecam=Boolean.parseBoolean(p.getProperty("render.freecam","false"));
+            renderHealthTags=Boolean.parseBoolean(p.getProperty("render.healthTags","false"));
+            renderNameProtect=Boolean.parseBoolean(p.getProperty("render.nameProtect","false"));
+            renderNameTags=Boolean.parseBoolean(p.getProperty("render.nameTags","false"));
+            renderNoHurtcam=Boolean.parseBoolean(p.getProperty("render.noHurtcam","false"));
+            renderNoOverlay=Boolean.parseBoolean(p.getProperty("render.noOverlay","false"));
+            renderNoWeather=Boolean.parseBoolean(p.getProperty("render.noWeather","false"));
+            renderOverlay=Boolean.parseBoolean(p.getProperty("render.overlay","false"));
+            renderPlayerFinder=Boolean.parseBoolean(p.getProperty("render.playerFinder","false"));
+            renderProphuntEsp=Boolean.parseBoolean(p.getProperty("render.prophuntEsp","false"));
+            renderRadar=Boolean.parseBoolean(p.getProperty("render.radar","false"));
+            renderRemoteView=Boolean.parseBoolean(p.getProperty("render.remoteView","false"));
+            renderSearch=Boolean.parseBoolean(p.getProperty("render.search","false"));
+            renderTrajectories=Boolean.parseBoolean(p.getProperty("render.trajectories","false"));
+            renderTrueSight=Boolean.parseBoolean(p.getProperty("render.trueSight","false"));""","ESP settings load")
 s=once(s,'p.setProperty("entity.items", Boolean.toString(espItems));',
 """p.setProperty("entity.items", Boolean.toString(espItems));
         p.setProperty("entity.chests", Boolean.toString(espChests));
@@ -95,7 +118,25 @@ s=once(s,'p.setProperty("entity.items", Boolean.toString(espItems));',
         p.setProperty("visuals.noFog", Boolean.toString(noFog));
         p.setProperty("visuals.noLight", Boolean.toString(noLight));
         p.setProperty("visuals.noGuiBackground", Boolean.toString(noGuiBackground));
-        p.setProperty("visuals.caveViewer", Boolean.toString(caveViewer));""","ESP settings save")
+        p.setProperty("visuals.caveViewer", Boolean.toString(caveViewer));
+        p.setProperty("render.antiBlind",Boolean.toString(renderAntiBlind));
+        p.setProperty("render.baseFinder",Boolean.toString(renderBaseFinder));
+        p.setProperty("render.cameraNoClip",Boolean.toString(renderCameraNoClip));
+        p.setProperty("render.freecam",Boolean.toString(renderFreecam));
+        p.setProperty("render.healthTags",Boolean.toString(renderHealthTags));
+        p.setProperty("render.nameProtect",Boolean.toString(renderNameProtect));
+        p.setProperty("render.nameTags",Boolean.toString(renderNameTags));
+        p.setProperty("render.noHurtcam",Boolean.toString(renderNoHurtcam));
+        p.setProperty("render.noOverlay",Boolean.toString(renderNoOverlay));
+        p.setProperty("render.noWeather",Boolean.toString(renderNoWeather));
+        p.setProperty("render.overlay",Boolean.toString(renderOverlay));
+        p.setProperty("render.playerFinder",Boolean.toString(renderPlayerFinder));
+        p.setProperty("render.prophuntEsp",Boolean.toString(renderProphuntEsp));
+        p.setProperty("render.radar",Boolean.toString(renderRadar));
+        p.setProperty("render.remoteView",Boolean.toString(renderRemoteView));
+        p.setProperty("render.search",Boolean.toString(renderSearch));
+        p.setProperty("render.trajectories",Boolean.toString(renderTrajectories));
+        p.setProperty("render.trueSight",Boolean.toString(renderTrueSight));""","ESP settings save")
 s=s.replace("entityEsp=false; espPlayers=true; espMobs=true; save();",
             "entityEsp=false; espPlayers=true; espMobs=true; espChests=false; espSigns=false; espItems=false; noFog=false; noLight=false; noGuiBackground=false; caveViewer=false; save();")
 settings_path.write_text(s,encoding="utf-8")
@@ -103,7 +144,7 @@ settings_path.write_text(s,encoding="utf-8")
 # Visible ESP tab: all entity/block/item ESP and rendering options are in this tab.
 u=screen_path.read_text(encoding="utf-8")
 u=once(u,'String[] names=w<560?new String[]{"HUD","MARKS","BLOCK","ESP","COMBAT","MORE"}:new String[]{"HUD","WAYPOINTS","BLOCKS","ENTITY","COMBAT","PERFORMANCE"};',
-'String[] names=w<560?new String[]{"HUD","MARKS","BLOCK","ESP","COMBAT","MORE"}:new String[]{"HUD","WAYPOINTS","BLOCKS","ESP","COMBAT","PERFORMANCE"};',
+'String[] names=w<560?new String[]{"HUD","MARKS","BLOCK","ESP","COMBAT","RENDER","MORE"}:new String[]{"HUD","WAYPOINTS","BLOCKS","ESP","COMBAT","RENDER","PERFORMANCE"};',
 'ESP tab name')
 u=once(u,
 """   t("Players","Include player entities",PlutanaSettings.espPlayers,()->PlutanaSettings.espPlayers=!PlutanaSettings.espPlayers);

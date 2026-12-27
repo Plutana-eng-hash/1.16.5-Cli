@@ -67,10 +67,10 @@ if "ESP_RENDER_CACHE.clear();" not in hooks:
     body=hooks[op+1:cl]
     loop="for(Entity e:mc.world.getAllEntities()){"
     if loop not in body: raise SystemExit("Missing updateEsp entity loop")
-    body="ESP_RENDER_CACHE.clear();\n  "+body
+    body="ESP_RENDER_CACHE.clear();\n  double espCacheRange=PlutanaSettings.performanceProfile==2?32.0D:(PlutanaSettings.performanceProfile==1?48.0D:64.0D);\n  "+body
     marker="if(!ESP_ORIGINAL.containsKey(e))"
     if marker not in body: raise SystemExit("Missing updateEsp allowed entity anchor")
-    body=body.replace(marker,"if(PlutanaSettings.espMode!=0)ESP_RENDER_CACHE.add(e);\n   "+marker,1)
+    body=body.replace(marker,"if(PlutanaSettings.espMode!=0&&mc.player.getDistanceSq(e)<=espCacheRange*espCacheRange)ESP_RENDER_CACHE.add(e);\n   "+marker,1)
     hooks=hooks[:op+1]+body+hooks[cl:]
 
 # Keep every entity pass in the render hook off the live world iterator.
@@ -86,17 +86,6 @@ if loop in body:
     raise SystemExit("Uncached world entity iteration remains in ESP renderer")
 hooks=hooks[:op+1]+body+hooks[cl:]
 
-# Settings.load() reads the properties file. Never perform disk I/O from
-# render callbacks: settings are loaded by the client/menu initialization path.
-for hot_method, hot_label in [
-    (r"public\s+static\s+void\s+renderEntityEsp\s*\(", "renderEntityEsp"),
-    (r"public\s+static\s+void\s+render\s*\(", "HUD render"),
-]:
-    op,cl=method(hooks,hot_method,hot_label)
-    body=hooks[op+1:cl]
-    body=body.replace("PlutanaSettings.load();","",1)
-    hooks=hooks[:op+1]+body+hooks[cl:]
-
 op,cl=method(hooks,r"public\s+static\s+void\s+renderRadar\s*\(","renderRadar")
 body=hooks[op+1:cl]
 loop="for(Entity e:mc.world.getAllEntities()){"
@@ -105,7 +94,7 @@ if loop in body:
   int radarRefresh=PlutanaSettings.performanceProfile==2?10:(PlutanaSettings.performanceProfile==1?5:2);
   if(radarCacheWorld!=mc.world||radarCacheTick<0L||radarTick-radarCacheTick>=radarRefresh){
    RADAR_ENTITY_CACHE.clear();
-   for(Entity candidate:mc.world.getAllEntities())if(candidate!=mc.player&&candidate.isAlive())RADAR_ENTITY_CACHE.add(candidate);
+   for(Entity candidate:mc.world.getAllEntities())if(candidate!=mc.player&&candidate.isAlive()&&mc.player.getDistanceSq(candidate)<=1024.0D)RADAR_ENTITY_CACHE.add(candidate);
    radarCacheWorld=mc.world;radarCacheTick=radarTick;
   }
   for(Entity e:RADAR_ENTITY_CACHE){

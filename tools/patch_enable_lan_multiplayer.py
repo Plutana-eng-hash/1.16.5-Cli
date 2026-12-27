@@ -164,11 +164,11 @@ minecraft_path = minecraft_files[0]
 # MCP-Reborn's 1.16.5 source uses SRG names for these methods, while
 # Mojang-mapped variants call them allowsMultiplayer/allowsChat.
 force_true(minecraft_path, ("allowsMultiplayer", "isMultiplayerEnabled", "func_238216_r_", "method_29043", "s"))
-force_boolean_field_true(minecraft_path, ("onlineChatEnabled", "allowsChat", "field_25034", "field_238176_af_"))
+force_boolean_field_true(minecraft_path, ("enableChat", "onlineChatEnabled", "allowsChat", "field_25034", "field_238176_af_"))
 
 final_source = minecraft_path.read_text(encoding="utf-8")
 field_matches = []
-for field_name in ("onlineChatEnabled", "allowsChat", "field_25034", "field_238176_af_"):
+for field_name in ("enableChat", "onlineChatEnabled", "allowsChat", "field_25034", "field_238176_af_"):
     field_matches.extend(re.finditer(
         r"\b(?:private|protected|public)\s+(?:(?:static|final|volatile)\s+)*boolean\s+" +
         re.escape(field_name) + r"\s*;",

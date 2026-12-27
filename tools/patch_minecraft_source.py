@@ -323,7 +323,7 @@ public final class PlutanaScreen extends Screen {
  private static boolean plutanaIconLoaded=false;
  private static void ensurePlutanaIcon(){if(plutanaIconLoaded)return;try(InputStream in=PlutanaScreen.class.getResourceAsStream("/assets/plutana_client/textures/gui/dragon_egg.png")){if(in==null)throw new java.io.IOException("Dragon Egg icon resource missing");NativeImage image=NativeImage.read(in);Minecraft.getInstance().getTextureManager().loadTexture(PLUTANA_ICON,new DynamicTexture(image));plutanaIconLoaded=true;}catch(Throwable failure){plutanaIconLoaded=false;}}
  private final Screen parent;
- private int tab=0,scroll=0,max=0,x,y,w,h,top,bottom,dragX,dragY,scrollOffset;
+ private int tab=0,scroll=0,max=0,x,y,w,h,top,bottom,dragX,dragY,scrollOffset,navScroll=0; private final int[] tabScroll=new int[7];
  private boolean dragging=false,draggingWindow=false,pickerOpen=false,pickerOutline=false,dragWheel=false,pickerHeart=false,pickerWaypoint=false; private int sliderMode=-1;
  private int pendingAccent=0,displayAccent=0;
  private final List<Row> rows=new ArrayList<Row>();
@@ -404,17 +404,23 @@ public final class PlutanaScreen extends Screen {
   try{minecraft.getItemRenderer().renderItemAndEffectIntoGUI(new ItemStack(Items.DRAGON_EGG),x+16,y+15);}catch(Throwable ignored){}
   label(m,"PLUTANA",x+40,y+12,WHITE);label(m,"CLIENT  •  1.16.5",x+40,y+28,MUTED);
   renderProfile(m,mx,my);
-  String[] names={"HUD","WAYPOINTS","BLOCKS","ESP","COMBAT","RENDER","PERFORMANCE"};
+  String[] names={"HUD","WAYPOINTS","BLOCKS","ESP","COMBAT","RENDER","PERFORMANCE"};\n  String[] marks={"■","●","◆","●","★","◉","▣"};
   String[] subtitles={"Interface and overlays","Saved world markers","Block visuals and X-ray","Entity highlighting","Combat assistance","Visual effects","Client performance"};
-  int navY=y+66;
-  for(int i=0;i<7;i++){int ny=navY+i*39;boolean selected=i==tab;int bx=rail+9;
-   if(selected){AbstractGui.fill(m,bx,ny,bx+108,ny+32,0xB13B718E);AbstractGui.fill(m,bx,ny,bx+2,ny+32,ac);AbstractGui.fill(m,bx+3,ny,bx+107,ny+1,0x65FFFFFF);}
-   String mark=new String[]{"◈","⌖","▦","◎","✧","◌","⚙"}[i];label(m,mark,bx+10,ny+10,selected?WHITE:MUTED);label(m,names[i],bx+31,ny+10,selected?WHITE:0xFFB8C8D8);
+  int navY=y+66,navBottom=y+h-14,navHeight=Math.max(1,navBottom-navY),navMax=Math.max(0,7*39-navHeight);
+  navScroll=Math.max(0,Math.min(navScroll,navMax));
+  float navScaleX=minecraft.getMainWindow().getWidth()/(float)Math.max(1,width),navScaleY=minecraft.getMainWindow().getHeight()/(float)Math.max(1,height);
+  RenderSystem.enableScissor(Math.round(rail*navScaleX),Math.round(minecraft.getMainWindow().getHeight()-navBottom*navScaleY),Math.round(railW*navScaleX),Math.round(navHeight*navScaleY));
+  for(int i=0;i<7;i++){int ny=navY+i*39-navScroll;boolean selected=i==tab;int bx=rail+9;
+   if(ny+32>=navY&&ny<=navBottom){
+    if(selected){AbstractGui.fill(m,bx,ny,bx+108,ny+32,0xB13B718E);AbstractGui.fill(m,bx,ny,bx+2,ny+32,ac);AbstractGui.fill(m,bx+3,ny,bx+107,ny+1,0x65FFFFFF);}
+    label(m,marks[i],bx+10,ny+10,selected?WHITE:MUTED);label(m,names[i],bx+31,ny+10,selected?WHITE:0xFFB8C8D8);
+   }
   }
+  RenderSystem.disableScissor();
   label(m,"PLUTANA CLIENT",contentL+5,y+14,WHITE);label(m,"Insert  •  Toggle menu",contentL+5,y+31,MUTED);
   int contentTop=header+10,contentBottom=y+h-14;
   label(m,names[tab],contentL,contentTop+1,WHITE);label(m,subtitles[tab],contentL,contentTop+15,MUTED);
-  top=contentTop+35;bottom=contentBottom;max=Math.max(0,rows.size()*49-(bottom-top-12));scroll=Math.max(0,Math.min(scroll,max));
+  top=contentTop+35;bottom=contentBottom;max=Math.max(0,rows.size()*49-(bottom-top-12));scroll=Math.max(0,Math.min(tabScroll[tab],max));tabScroll[tab]=scroll;
   int listW=contentR-contentL;
   AbstractGui.fill(m,contentL,top,contentR,bottom,0x6D172638);
   AbstractGui.fill(m,contentL,top,contentR,top+1,0x42FFFFFF);
@@ -468,7 +474,7 @@ public final class PlutanaScreen extends Screen {
  private void selectColor(){if(pickerWaypoint&&PlutanaSettings.selected()!=null)PlutanaSettings.selected().color=pendingAccent;else if(pickerOutline)PlutanaSettings.customOutlineColor=pendingAccent;else if(!pickerRainbow())PlutanaSettings.customAccentColor=pendingAccent;PlutanaSettings.save();pickerOpen=false;build();}
  @Override public boolean mouseClicked(double mx,double my,int b){if(b==0){if(pickerOpen){float ps=pickerScale();mx=(mx-width/2.0D)/ps+width/2.0D;my=(my-height/2.0D)/ps+height/2.0D;int px=(width-254)/2,py=(height-300)/2;if(mx>=px+226&&mx<=px+253&&my>=py+3&&my<=py+29){pickerOpen=false;sliderMode=-1;return true;}if(mx>=px+188&&mx<=px+240&&my>=py+188&&my<=py+210){togglePickerRainbow();if(!pickerOutline&&!pickerWaypoint&&!pickerHeart&&PlutanaSettings.rainbowAccent)PlutanaSettings.customAccentColor=0;PlutanaSettings.save();return true;}if(mx>=px+65&&mx<=px+241&&my>=py+225&&my<=py+251){sliderMode=1;PlutanaSettings.rainbowSpeed=Math.max(1,Math.min(100,(int)((mx-(px+68))*100.0D/170.0D)));PlutanaSettings.save();return true;}if(mx>=px+174&&mx<=px+241&&my>=py+255&&my<=py+286){selectColor();return true;}if(mx>=px+20&&mx<=px+162&&my>=py+40&&my<=py+184){dragWheel=true;chooseColor(mx,my);return true;}return true;}
   if(mx>=x&&mx<=x+w&&my>=y+2&&my<=y+53){draggingWindow=true;dragX=(int)mx-x;dragY=(int)my-y;return true;}
-  int rail=x+2,navY=y+66;if(mx>=rail&&mx<=rail+126&&my>=navY&&my<navY+7*39){int next=Math.max(0,Math.min(6,((int)my-navY)/39));tab=next;PlutanaSettings.lastMenuTab=tab;PlutanaSettings.save();scroll=0;build();return true;}
+  int rail=x+2,navY=y+66;if(mx>=rail&&mx<=rail+126&&my>=navY&&my<navY+7*39){int next=Math.max(0,Math.min(6,((int)my-navY)/39));tab=next;PlutanaSettings.lastMenuTab=tab;PlutanaSettings.save();scroll=tabScroll[tab];build();return true;}
   int contentL=rail+126+12,contentR=x+w-14;
   if(mx>=contentL&&mx<=contentR&&my>=top&&my<=bottom){for(Row r:rows)if(my>=r.y&&my<=r.y+42){if(r.type==3){sliderMode=rows.indexOf(r);updateMenuSlider(r,mx,contentR);return true;}if(r.type==2){r.run.run();r.value=(r.value+1)%r.options.length;PlutanaSettings.save();build();return true;}r.run.run();save();return true;}}
   int track=bottom-top,thumb=max==0?track:Math.max(22,track*track/(track+max)),ty=top+(max==0?0:(track-thumb)*scroll/Math.max(1,max));if(mx>=contentR-8&&mx<=contentR+2&&my>=top&&my<=bottom){dragging=true;scrollOffset=(int)my-ty;return true;}
@@ -478,7 +484,7 @@ public final class PlutanaScreen extends Screen {
  private void updateColorSlider(double mx,int l,int r){}
  @Override public boolean mouseDragged(double mx,double my,int b,double dx,double dy){if(sliderMode>=0&&b==0&&!pickerOpen){Row r=rows.get(Math.min(sliderMode,rows.size()-1));updateMenuSlider(r,mx,x+w-14);return true;}if(pickerOpen&&b==0){float ps=pickerScale();mx=(mx-width/2.0D)/ps+width/2.0D;my=(my-height/2.0D)/ps+height/2.0D;}if(pickerOpen&&sliderMode==1&&b==0){int px=(width-254)/2;PlutanaSettings.rainbowSpeed=Math.max(1,Math.min(100,(int)((mx-(px+68))*100.0D/170.0D)));PlutanaSettings.save();return true;}if(sliderMode>=0&&b==0){return true;}if(pickerOpen&&dragWheel&&b==0){chooseColor(mx,my);return true;}if(pickerOpen&&b==0)return true;if(draggingWindow&&b==0){x=Math.max(4,Math.min(width-w-4,(int)mx-dragX));y=Math.max(4,Math.min(height-h-4,(int)my-dragY));top=y+99;bottom=y+h-14;return true;}if(dragging&&b==0){int track=bottom-top,thumb=max==0?track:Math.max(18,track*track/(track+max)),travel=Math.max(1,track-thumb),pos=Math.max(0,Math.min(travel,(int)my-scrollOffset-top));scroll=max*pos/travel;return true;}return super.mouseDragged(mx,my,b,dx,dy);}
  @Override public boolean mouseReleased(double mx,double my,int b){if(b==0){if(sliderMode>=0)PlutanaSettings.save();dragging=false;draggingWindow=false;dragWheel=false;sliderMode=-1;}return super.mouseReleased(mx,my,b);}
- @Override public boolean mouseScrolled(double mx,double my,double d){if(mx>=x+130&&mx<=x+w-8&&my>=top&&my<=bottom){scroll=Math.max(0,Math.min(max,scroll-(int)Math.signum(d)*49));return true;}if(mx>=x+2&&mx<=x+128&&my>=y+60&&my<=y+height-8){tab=Math.max(0,Math.min(6,tab-(int)Math.signum(d)));PlutanaSettings.lastMenuTab=tab;build();return true;}return super.mouseScrolled(mx,my,d);}
+ @Override public boolean mouseScrolled(double mx,double my,double d){if(d==0.0D)return super.mouseScrolled(mx,my,d);int navTop=y+66,navBottom=y+h-14;if(mx>=x+2&&mx<=x+128&&my>=navTop&&my<=navBottom){int navMax=Math.max(0,7*39-(navBottom-navTop));navScroll=Math.max(0,Math.min(navMax,navScroll-(int)Math.signum(d)*39));return true;}if(mx>=x+136&&mx<=x+w-8&&my>=top&&my<=bottom){scroll=Math.max(0,Math.min(max,scroll-(int)Math.signum(d)*49));tabScroll[tab]=scroll;return true;}return super.mouseScrolled(mx,my,d);}
  @Override public boolean keyPressed(int k,int s,int m){if(k==256){if(pickerOpen){pickerOpen=false;return true;}minecraft.displayGuiScreen(null);return true;}return super.keyPressed(k,s,m);}
  private void renderProfile(MatrixStack m,int mouseX,int mouseY){if(minecraft==null||minecraft.player==null)return;String username=minecraft.player.getName().getString();if(username==null||username.trim().isEmpty())username="Player";if(w<430||h<250){int ax=x+w-27,ay=y+38;try{float lookX=(float)(ax-mouseX);float lookY=(float)(ay-50-mouseY);InventoryScreen.drawEntityOnScreen(ax,ay,14,lookX,lookY,minecraft.player);}catch(Throwable ignored){}return;}int px=x+w-170,py=y+3;AbstractGui.fill(m,px,py,px+158,py+43,0xFF1B222D);AbstractGui.fill(m,px,py,px+2,py+43,accent());try{float lookX=(float)((px+27)-mouseX);float lookY=(float)((py+41-50)-mouseY);InventoryScreen.drawEntityOnScreen(px+27,py+41,19,lookX,lookY,minecraft.player);}catch(Throwable ignored){}label(m,username.length()>13?username.substring(0,12)+"…":username,px+54,py+18,WHITE);}
  @Override public boolean isPauseScreen(){return true;}

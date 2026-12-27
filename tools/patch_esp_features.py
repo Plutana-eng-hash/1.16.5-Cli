@@ -144,7 +144,7 @@ h=once(h,
   if(!drawLiving&&!drawObjects)return;
   scanEspBlocks(mc);
   net.minecraft.client.renderer.IRenderTypeBuffer.Impl buffers=mc.getRenderTypeBuffers().getBufferSource();""","ESP render gate")
-anchor="  for(Entity e:mc.world.getAllEntities(){"
+anchor="  for(Entity e:mc.world.getAllEntities()){"
 pos=h.find(anchor, h.find("boolean drawObjects="))
 if pos<0: raise SystemExit("dropped item ESP: renderer entity loop not found")
 h=h[:pos]+h[pos:].replace(anchor, """  for(Entity e:mc.world.getAllEntities()){

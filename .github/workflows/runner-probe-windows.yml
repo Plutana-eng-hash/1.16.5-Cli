@@ -1,4 +1,4 @@
-name: Ubuntu 22.04 Runner Probe
+name: Ubuntu Slim Runner Probe
 
 on:
   push:
@@ -8,7 +8,7 @@ permissions: {}
 
 jobs:
   probe:
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-slim
     steps:
       - name: Confirm hosted runner starts
         shell: bash

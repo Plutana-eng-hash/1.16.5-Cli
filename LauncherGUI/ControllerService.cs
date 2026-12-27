@@ -24,7 +24,7 @@ internal sealed class ControllerService : IDisposable
     public static List<string> GetConnectedDevices()
     {
         var devices = new List<string>();
-        if (TryGetState(out _)) devices.Add("XInput gamepad (Xbox-compatible)");
+        if (TryGetState(out _)) devices.Add("Gamepad (XInput or legacy joystick)");
         try
         {
             uint count = Math.Min(joyGetNumDevs(), 16u);
@@ -153,21 +153,28 @@ internal sealed class ControllerService : IDisposable
         uint joystickCount = Math.Min(joyGetNumDevs(), 16u);
         for (uint index = 0; index < joystickCount; index++)
         {
+            var caps = new JoyCaps();
             var joy = new JoyInfoEx { Size = (uint)Marshal.SizeOf<JoyInfoEx>(), Flags = 0x000000FF };
             try
             {
-                if (joyGetPosEx(index, ref joy) != 0) continue;
+                if (joyGetDevCaps(new UIntPtr(index), ref caps, (uint)Marshal.SizeOf<JoyCaps>()) != 0 ||
+                    joyGetPosEx(index, ref joy) != 0) continue;
                 ushort buttons = MapLegacyButtons(joy.Buttons);
                 MapPov(joy.Pov, ref buttons);
+                int axes = (int)caps.NumAxes;
                 state = new XINPUT_STATE
                 {
                     PacketNumber = 0,
                     Gamepad = new XINPUT_GAMEPAD
                     {
                         Buttons = buttons,
-                        LeftThumbX = ToAxis(joy.X), LeftThumbY = ToAxis(joy.Y, true),
-                        RightThumbX = ToAxis(joy.R), RightThumbY = ToAxis(joy.U, true),
-                        LeftTrigger = ToTrigger(joy.Z), RightTrigger = ToTrigger(joy.V)
+                        LeftThumbX = axes >= 1 ? ToAxis(joy.X) : (short)0,
+                        LeftThumbY = axes >= 2 ? ToAxis(joy.Y, true) : (short)0,
+                        RightThumbX = axes >= 4 ? ToAxis(joy.R) : (short)0,
+                        RightThumbY = axes >= 5 ? ToAxis(joy.U, true) : (short)0,
+                        // Treat a centered Z axis as two opposing analog triggers to avoid phantom presses.
+                        LeftTrigger = axes >= 3 ? ToTrigger(joy.Z, false) : (byte)0,
+                        RightTrigger = axes >= 3 ? ToTrigger(joy.Z, true) : (byte)0
                     }
                 };
                 return true;
@@ -185,8 +192,12 @@ internal sealed class ControllerService : IDisposable
         return (short)Math.Clamp(value, short.MinValue, short.MaxValue);
     }
 
-    private static byte ToTrigger(uint position) =>
-        (byte)Math.Clamp((int)Math.Round(Math.Clamp(position, 0u, 65535u) / 65535.0 * 255.0), 0, 255);
+    private static byte ToTrigger(uint position, bool negativeDirection)
+    {
+        int delta = Math.Clamp((int)position, 0, 65535) - 32768;
+        int amount = negativeDirection ? -delta : delta;
+        return (byte)Math.Clamp((int)Math.Round(Math.Max(0, amount) * 255.0 / 32767.0), 0, 255);
+    }
 
     private static ushort MapLegacyButtons(uint source)
     {

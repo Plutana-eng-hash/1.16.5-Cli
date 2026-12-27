@@ -21,17 +21,24 @@ settings = require(unique("PlutanaSettings"), "settings implementation")
 hooks = require(unique("PlutanaHooks"), "render/gameplay hooks")
 loading = require(unique("PlutanaLoadingScreen"), "loading screen")
 reload_screen = require(unique("ResourceLoadProgressGui"), "Minecraft resource reload screen")
+camera = require(unique("ActiveRenderInfo"), "third-person camera collision method")
 
 checks = [
     (screen, "public final class PlutanaScreen", "menu class declaration"),
     (screen, "New layout: compact left navigation rail", "complete menu layout redesign"),
     (screen, "private void dropdown(", "dropdown control implementation"),
+    (screen, "private void section(String n,String d)", "compact tab section groups"),
+    (screen, "r.type==4?28:42", "compact grouped menu row sizing"),
     (screen, "private void slider(", "slider control implementation"),
     (screen, "updateMenuSlider", "draggable slider interaction"),
     (screen, "mouseScrolled(double mx,double my,double d)", "menu tab and content scrolling"),
     (settings, "static void load()", "settings loader"),
     (settings, "static void save()", "settings persistence"),
     (hooks, "renderEntityEsp", "entity ESP renderer"),
+    (hooks, "PLUTANA_ESP_LINES", "always-visible ESP line renderer"),
+    (hooks, 'new RenderState.DepthTestState("always", 519)', "through-wall ESP depth test"),
+    (hooks, "new RenderState.WriteMaskState(true, false)", "ESP depth-buffer write protection"),
+    (camera, "if (PlutanaSettings.renderCameraNoClip) return", "third-person CameraNoClip bypass"),
     (hooks, "scanEspBlocks", "block ESP scanner"),
     (hooks, "blockScanCursor+4096", "bounded incremental block scanning"),
     (hooks, "lastBlockEspCompleteTick", "periodic block ESP cache refresh"),
@@ -58,6 +65,10 @@ if "mc.world.getAllEntities()" in esp_render:
     raise SystemExit("Entity ESP still walks every loaded entity each frame instead of using its cache")
 if "for(Entity e:ESP_RENDER_CACHE)" not in esp_render:
     raise SystemExit("Entity ESP cache is not used for all render passes")
+if "RenderType.getLines()" in esp_render:
+    raise SystemExit("ESP is still using the depth-tested vanilla line renderer")
+if "for(BlockPos pos:ESP_BLOCK_CACHE)" not in esp_render:
+    raise SystemExit("Chest/block outline cache is not rendered")
 if "mc.player.getDistanceSq(e)<=espCacheRange*espCacheRange" not in hooks:
     raise SystemExit("ESP cache is not distance-limited in Performance mode")
 if "mc.player.getDistanceSq(candidate)<=1024.0D" not in hooks:
@@ -68,4 +79,4 @@ if "getDeclaredFields()" in loading:
 if "ESP style:" in screen or "Skeleton" in screen:
     raise SystemExit("Menu advertises an ESP rendering style that is not implemented")
 
-print("Patch validation passed: menu, persisted settings, ESP hooks, exact loading progress and white bar.")
+print("Patch validation passed: compact menu, CameraNoClip, through-wall ESP, persisted settings, and loading screen.")

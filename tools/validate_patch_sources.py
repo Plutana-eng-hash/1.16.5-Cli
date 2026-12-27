@@ -20,6 +20,7 @@ screen = require(unique("PlutanaScreen"), "in-game menu")
 settings = require(unique("PlutanaSettings"), "settings implementation")
 hooks = require(unique("PlutanaHooks"), "render/gameplay hooks")
 loading = require(unique("PlutanaLoadingScreen"), "loading screen")
+reload_screen = require(unique("ResourceLoadProgressGui"), "Minecraft resource reload screen")
 
 checks = [
     (screen, "public final class PlutanaScreen", "menu class declaration"),
@@ -42,6 +43,7 @@ checks = [
     (loading, 'getDeclaredField("currentProgress")', "exact Minecraft 1.16.5 loading progress field"),
     (loading, "loading_forest.png", "existing forest loading artwork"),
     (loading, "0xFFFFFFFF", "white loading progress fill"),
+    (reload_screen, "PlutanaLoadingScreen.render(", "loading screen render hook"),
 ]
 for source, needle, description in checks:
     if needle not in source:

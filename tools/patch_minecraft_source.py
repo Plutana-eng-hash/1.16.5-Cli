@@ -332,7 +332,7 @@ public final class PlutanaScreen extends Screen {
  private String hoverName="",hoverDescription=""; private int hoverX,hoverY;
  private static class Row {String n,d;int y,value,min,max,type;boolean toggle,on;String[] options;Runnable run;Row(String n,String d,boolean t,boolean o,Runnable r){this.n=n;this.d=d;toggle=t;on=o;run=r;type=t?0:1;}}
  public PlutanaScreen(Screen p){super(new StringTextComponent("Plutana"));parent=p;PlutanaSettings.load();tab=Math.max(0,Math.min(6,PlutanaSettings.lastMenuTab));}
- @Override protected void init(){w=Math.max(1,Math.min(620,width-16));h=Math.max(1,Math.min(410,height-16));x=(width-w)/2;y=(height-h)/2;top=y+(h<250?108:129);bottom=y+h-24;build();}
+ @Override protected void init(){w=Math.max(1,Math.min(760,width-16));h=Math.max(1,Math.min(500,height-16));x=(width-w)/2;y=(height-h)/2;top=y+(h<250?108:129);bottom=y+h-24;build();}
  private void t(String n,String d,boolean v,Runnable r){rows.add(new Row(n,d,true,v,r));}
  private void a(String n,String d,Runnable r){rows.add(new Row(n,d,false,false,r));}\n private void dropdown(String n,String d,String[] options,int value,Runnable r){Row q=new Row(n,d,false,false,r);q.type=2;q.options=options;q.value=value;rows.add(q);}\n private void slider(String n,String d,int value,int min,int max){Row q=new Row(n,d,false,false,()->{});q.type=3;q.value=value;q.min=min;q.max=max;rows.add(q);}
  private void build(){
@@ -376,7 +376,7 @@ public final class PlutanaScreen extends Screen {
    t("Only current target","Outline only the entity under your crosshair",PlutanaSettings.espOnlyTarget,()->PlutanaSettings.espOnlyTarget=!PlutanaSettings.espOnlyTarget);
    t("Target information","Show target name, health and distance",PlutanaSettings.targetInfo,()->PlutanaSettings.targetInfo=!PlutanaSettings.targetInfo);
   } else if(tab==4){
-   t("Low-update HUD","Refresh overlay data every five ticks",PlutanaSettings.lowUpdateRate,()->PlutanaSettings.lowUpdateRate=!PlutanaSettings.lowUpdateRate);
+   dropdown("Update profile","Choose normal or reduced background update work",new String[]{"Normal","Low impact"},PlutanaSettings.lowUpdateRate?1:0,()->{PlutanaSettings.lowUpdateRate=!PlutanaSettings.lowUpdateRate;});
    a("Lightweight preset","Reduce background scans, particles and optional overlays",()->{PlutanaSettings.lowUpdateRate=true;PlutanaSettings.watermark=false;PlutanaSettings.keystrokes=false;PlutanaSettings.cpsCounter=false;PlutanaSettings.sessionTimer=false;PlutanaSettings.armorDisplay=false;PlutanaSettings.targetInfo=false;PlutanaSettings.showMemory=false;PlutanaSettings.showFps=false;PlutanaSettings.showCoordinates=false;PlutanaSettings.compassHud=false;PlutanaSettings.targetBlockInfo=false;PlutanaSettings.waypointHud=false;PlutanaSettings.waypointBeacons=false;PlutanaSettings.entityEsp=false;PlutanaSettings.save();});
    a("Restore HUD preset","Restore the custom overlay set",()->{PlutanaSettings.lowUpdateRate=false;PlutanaSettings.watermark=true;PlutanaSettings.keystrokes=true;PlutanaSettings.cpsCounter=true;PlutanaSettings.sessionTimer=true;PlutanaSettings.armorDisplay=true;PlutanaSettings.targetInfo=true;PlutanaSettings.save();});
   }
@@ -411,7 +411,7 @@ public final class PlutanaScreen extends Screen {
   label(m,"PLUTANA CLIENT",contentL+5,y+14,WHITE);label(m,"Insert  •  Toggle menu",contentL+5,y+31,MUTED);
   int contentTop=header+10,contentBottom=y+h-14;
   label(m,names[tab],contentL,contentTop+1,WHITE);label(m,subtitles[tab],contentL,contentTop+15,MUTED);
-  top=contentTop+35;bottom=contentBottom;
+  top=contentTop+35;bottom=contentBottom;max=Math.max(0,rows.size()*49-(bottom-top-12));scroll=Math.max(0,Math.min(scroll,max));
   int listW=contentR-contentL;
   AbstractGui.fill(m,contentL,top,contentR,bottom,0x6D172638);
   AbstractGui.fill(m,contentL,top,contentR,top+1,0x42FFFFFF);

@@ -187,8 +187,21 @@ screen_path.write_text(u,encoding="utf-8")
 
 # Actual runtime behavior: entity, dropped-item and nearby block outlines.
 h=hooks_path.read_text(encoding="utf-8")
-h=h.replace("net.minecraft.client.renderer.RenderType lines=net.minecraft.client.renderer.RenderType.getLines();",
-            "net.minecraft.client.renderer.RenderType lines=ESP_LINES;")
+# The hook class is generated in our own package, so MCP's vanilla imports are
+# not inherited. Add every 1.16.5 mapped block/entity type used by the ESP code.
+for name in (
+    "net.minecraft.tileentity.ChestTileEntity",
+    "net.minecraft.block.AbstractChestBlock",
+    "net.minecraft.block.TrappedChestBlock",
+    "net.minecraft.block.EnderChestBlock",
+    "net.minecraft.block.BarrelBlock",
+    "net.minecraft.block.ShulkerBoxBlock",
+    "net.minecraft.block.AbstractSignBlock",
+    "net.minecraft.entity.item.ItemEntity",
+):
+    h=add_import(h,name)
+h=h.replace("net.minecraft.client.renderer.RenderType lines=ESP_LINES;",
+            "net.minecraft.client.renderer.RenderType lines=net.minecraft.client.renderer.RenderType.getLines();")
 
 h=once(h,"private static boolean ownsNightVision=false;",
 """private static boolean ownsNightVision=false;
@@ -212,11 +225,6 @@ h=once(h,"private static boolean ownsNightVision=false;",
    name.contains("season")||name.contains("event")||name.contains("easter")||
    name.contains("halloween")||name.contains("valentine");
  }
- private static final net.minecraft.client.renderer.RenderType ESP_LINES=net.minecraft.client.renderer.RenderType.makeType("plutana:esp_lines",net.minecraft.client.renderer.vertex.DefaultVertexFormats.POSITION_COLOR,org.lwjgl.opengl.GL11.GL_LINES,256,
-  net.minecraft.client.renderer.RenderType.State.getBuilder().transparency(net.minecraft.client.renderer.RenderState.TRANSLUCENT_TRANSPARENCY)
-   .line(new net.minecraft.client.renderer.RenderState.LineState(java.util.OptionalDouble.of(2.0D)))
-   .texture(new net.minecraft.client.renderer.RenderState.TextureState())
-   .depthTest(new net.minecraft.client.renderer.RenderState.DepthTestState(org.lwjgl.opengl.GL11.GL_ALWAYS)).build(false));
  private static final java.util.List<BlockPos> ESP_BLOCK_CACHE=new java.util.ArrayList<BlockPos>();""","runtime state")
 h=once(h,"if(PlutanaSettings.nightLighting){",
         "if(PlutanaSettings.nightLighting||PlutanaSettings.caveViewer){","Cave Viewer")

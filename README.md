@@ -11,7 +11,7 @@ Plutana is a customized **standalone Minecraft Java 1.16.5 client**. Changes are
 - Multiplayer is unlocked in the rebuilt vanilla client itself: the main-menu Multiplayer button, server permission check, and online-chat permission are patched into Minecraft source. Realms remains account-gated.
 - Brightness and FOV presets.
 - Full-screen forest-art loading background with a thin white resource-reload progress bar and no panel, track, logo, or loading text.
-- Experimental entity, block ESP and combat-related options are present in the patch pipeline. Feature labels are not a guarantee that every mode is complete; verify each option in a test world before relying on it.
+- Entity ESP currently exposes the implemented 3D bounding-box mode; unsupported glow and skeleton modes are deliberately not offered in the menu. Experimental block ESP and combat-related options remain subject to in-game verification.
 
 ## Build architecture and validation
 

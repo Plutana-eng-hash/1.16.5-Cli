@@ -376,13 +376,13 @@ inject_render_guard("WorldRenderer.java","renderSnowAndRain","renderNoWeather")
 # remains controlled by the separate No Fog option.
 fog_anti=next(root.rglob("FogRenderer.java"))
 anti=add_import(fog_anti.read_text(encoding="utf-8"),"com.plutana.client.PlutanaSettings")
-fog_methods=list(re.finditer(r"(?:public|protected)\\s+static\\s+void\\s+setupFog\\s*\\([^)]*\\)",anti,re.S))
+fog_methods=list(re.finditer(r"(?:public|protected)\s+static\s+void\s+setupFog\s*\([^)]*\)",anti,re.S))
 if fog_methods:
     fm=fog_methods[0]
     op,cl=method_bounds(anti,fm)
     body=anti[op+1:cl]
-    updated=re.sub(r"(\\w+)\\.isPotionActive\\(Effects\\.BLINDNESS\\)",
-                   r"(!PlutanaSettings.renderAntiBlind && \\1.isPotionActive(Effects.BLINDNESS))",body)
+    updated=re.sub(r"(\w+)\\.isPotionActive\(Effects\\.BLINDNESS\)",
+                   r"(!PlutanaSettings.renderAntiBlind && \1.isPotionActive(Effects.BLINDNESS))",body)
     if updated!=body:
         anti=anti[:op+1]+updated+anti[cl:]
         fog_anti.write_text(anti,encoding="utf-8")

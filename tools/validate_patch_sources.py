@@ -39,5 +39,7 @@ for source, needle, description in checks:
 
 if "getDeclaredFields()" in loading:
     raise SystemExit("Loading screen must not guess progress by scanning arbitrary float fields")
+if "ESP style:" in screen or "Skeleton" in screen:
+    raise SystemExit("Menu advertises an ESP rendering style that is not implemented")
 
 print("Patch validation passed: menu, persisted settings, ESP hooks, exact loading progress and white bar.")

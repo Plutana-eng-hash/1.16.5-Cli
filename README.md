@@ -10,8 +10,22 @@ Plutana is a customized **standalone Minecraft Java 1.16.5 client**. Changes are
 - Vanilla graphics and input controls, including smooth camera, view bobbing, break/place particles, shadows, fancy graphics, VSync, subtitles, auto-jump, and inverted mouse.
 - Multiplayer is unlocked in the rebuilt vanilla client itself: the main-menu Multiplayer button, server permission check, and online-chat permission are patched into Minecraft source. Realms remains account-gated.
 - Brightness and FOV presets.
-- Opaque dark block-forest loading backdrop with resource-reload progress; text waits until fonts are ready.
-- No gameplay automation or cheat features.
+- Full-screen forest-art loading background with a thin white resource-reload progress bar and no panel, track, logo, or loading text.
+- Experimental entity, block ESP and combat-related options are present in the patch pipeline. Feature labels are not a guarantee that every mode is complete; verify each option in a test world before relying on it.
+
+## Build architecture and validation
+
+The standalone-client workflow checks out MCP-Reborn, generates Minecraft 1.16.5 source in a temporary build directory, and applies the scripts in `tools/`. Those Python patchers—not the older Fabric prototype under `src/main/java`—are the source of truth for the standalone client. The generated source is compiled and packaged by the workflow.
+
+Before running the patchers, GitHub Actions compiles every Python script for syntax errors. After patching, `tools/validate_patch_sources.py` checks that the generated menu, persisted settings, ESP hooks, incremental block scanner and loading screen are present before Gradle starts.
+
+The block ESP scanner processes a bounded number of positions per game tick, refreshes its cache periodically, and rebuilds when the player moves or its configuration changes. This reduces large one-frame scan spikes; it does not guarantee zero performance impact on every system.
+
+The Windows Forms launcher uses XInput when available and a WinMM joystick fallback for legacy devices. Legacy device input depends on the axes and buttons exposed by the device driver. Injected input is released when Minecraft loses foreground focus or the controller disconnects.
+
+## Distribution note
+
+The standalone output contains a rebuilt Minecraft client, not just Plutana-owned mod code. Review the applicable Minecraft usage terms and MCP-Reborn licensing/distribution conditions before publishing or redistributing generated client binaries. The build workflow's successful compilation does not itself grant distribution rights.
 
 ## Build on Windows
 

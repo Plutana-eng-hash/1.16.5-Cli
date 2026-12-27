@@ -77,10 +77,10 @@ public final class PlutanaLoadingScreen {
         int barWidth = Math.min(240, Math.max(120, width - 48));
         int left = (width - barWidth) / 2;
         int top = Math.max(8, height - 28);
-        int filled = Math.max(0, Math.min(barWidth, Math.round(barWidth * progress)));
-        if (filled > 0) {
-            AbstractGui.fill(matrices, left, top, left + filled, top + 3, 0xFFFFFFFF);
-        }
+        // Keep the bar visible from the first loading frame, even while progress is 0%.
+        AbstractGui.fill(matrices, left, top, left + barWidth, top + 3, 0x66FFFFFF);
+        int filled = Math.max(2, Math.min(barWidth, Math.round(barWidth * progress)));
+        AbstractGui.fill(matrices, left, top, left + filled, top + 3, 0xFFFFFFFF);
     }
 }
 '''

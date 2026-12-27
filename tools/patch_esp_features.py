@@ -372,13 +372,13 @@ def inject_render_guard(file_name, method_name, setting_name):
 # CameraNoClip bypasses only the third-person camera's block-distance clipping.
 camera_path=next(root.rglob("ActiveRenderInfo.java"))
 camera_src=add_import(camera_path.read_text(encoding="utf-8"),"com.plutana.client.PlutanaSettings")
-zoom_match=re.search(r"private\\s+double\\s+getMaxZoom\\s*\\(([^)]*)\\)",camera_src,re.S)
+zoom_match=re.search(r"private\s+double\s+getMaxZoom\s*\(([^)]*)\)",camera_src,re.S)
 if zoom_match:
-    zoom_arg=re.search(r"double\\s+(\\w+)",zoom_match.group(1))
+    zoom_arg=re.search(r"double\s+(\w+)",zoom_match.group(1))
     if zoom_arg:
         op,cl=method_bounds(camera_src,zoom_match)
         if "PlutanaSettings.renderCameraNoClip" not in camera_src[op:cl]:
-            camera_src=camera_src[:op+1]+"\\n        if (PlutanaSettings.renderCameraNoClip) return "+zoom_arg.group(1)+";\\n"+camera_src[op+1:]
+            camera_src=camera_src[:op+1]+"\n        if (PlutanaSettings.renderCameraNoClip) return "+zoom_arg.group(1)+";\n"+camera_src[op+1:]
             camera_path.write_text(camera_src,encoding="utf-8")
     else:
         print("WARNING: ActiveRenderInfo.getMaxZoom parameter not found; CameraNoClip hook skipped.")

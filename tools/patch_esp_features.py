@@ -381,7 +381,7 @@ if fog_methods:
     fm=fog_methods[0]
     op,cl=method_bounds(anti,fm)
     body=anti[op+1:cl]
-    updated=re.sub(r"(\w+)\\.isPotionActive\(Effects\\.BLINDNESS\)",
+    updated=re.sub(r"(\w+)\.isPotionActive\(Effects\.BLINDNESS\)",
                    r"(!PlutanaSettings.renderAntiBlind && \1.isPotionActive(Effects.BLINDNESS))",body)
     if updated!=body:
         anti=anti[:op+1]+updated+anti[cl:]

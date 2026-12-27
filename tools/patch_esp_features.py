@@ -189,42 +189,7 @@ screen_path.write_text(u,encoding="utf-8")
 h=hooks_path.read_text(encoding="utf-8")
 h=h.replace("net.minecraft.client.renderer.RenderType lines=net.minecraft.client.renderer.RenderType.getLines();",
             "net.minecraft.client.renderer.RenderType lines=ESP_LINES;")
-if "private static final RenderType ESP_LINES=" not in h:
-    marker=" private static final java.util.List<BlockPos> ESP_BLOCK_CACHE=new java.util.ArrayList<BlockPos>();"
-    if marker not in h: raise SystemExit("ESP cache insertion point missing for always-visible lines")
-    h=h.replace(marker, """ private static final RenderType ESP_LINES=RenderType.makeType("plutana:esp_lines",DefaultVertexFormats.POSITION_COLOR,GL11.GL_LINES,256,
-  RenderType.State.getBuilder().transparency(RenderState.TRANSLUCENT_TRANSPARENCY)
-   .line(new RenderState.LineState(OptionalDouble.of(2.0D)))
-   .texture(new RenderState.TextureState())
-   .depthTest(new RenderState.DepthTestState(GL11.GL_ALWAYS)).build(false));
-""" + marker, 1)
 
-h=once(h,
-"""   boolean disguised=PlutanaSettings.renderProphuntEsp&&!item&&e.isInvisible();
-   if(!allowed&&!disguised)continue;
-   if(PlutanaSettings.espOnlyTarget&&(!(mc.objectMouseOver instanceof EntityRayTraceResult)||((EntityRayTraceResult)mc.objectMouseOver).getEntity()!=e))continue;
-   if(mc.player.getDistanceSq(e)>4096.0D)continue;
-   net.minecraft.util.math.AxisAlignedBB bb=e.getBoundingBox().offset(-view.x,-view.y,-view.z).grow(0.025D);
-   if(disguised){drawBox(matrices,vb,bb,1.0F,0.08F,0.08F);continue;}""",
-"""   boolean disguised=PlutanaSettings.renderProphuntEsp&&!item&&e.isInvisible();
-   if(!allowed&&!disguised)continue;
-   if(PlutanaSettings.espOnlyTarget&&(!(mc.objectMouseOver instanceof EntityRayTraceResult)||((EntityRayTraceResult)mc.objectMouseOver).getEntity()!=e))continue;
-   if(mc.player.getDistanceSq(e)>4096.0D)continue;
-   net.minecraft.util.math.AxisAlignedBB bb=e.getBoundingBox().offset(-view.x,-view.y,-view.z).grow(0.025D);
-   if(disguised){drawBox(matrices,vb,bb,1.0F,0.08F,0.08F);continue;}
-   boolean playerEntity=e instanceof net.minecraft.entity.player.PlayerEntity;
-   if(PlutanaSettings.espEntityTracers&&(playerEntity?PlutanaSettings.espPlayerTracers:PlutanaSettings.espMobTracers))
-    espLine(matrices,vb,0.0D,-0.35D,0.0D,(bb.minX+bb.maxX)*0.5D,(bb.minY+bb.maxY)*0.5D,(bb.minZ+bb.maxZ)*0.5D,playerEntity?0.25F:1.0F,playerEntity?0.85F:0.45F,playerEntity?1.0F:0.20F);""",
- "entity tracers")
-for imp in ["net.minecraft.block.AbstractChestBlock","net.minecraft.block.AbstractSignBlock",
-            "net.minecraft.block.TrappedChestBlock","net.minecraft.block.EnderChestBlock",
-            "net.minecraft.block.BarrelBlock","net.minecraft.block.ShulkerBoxBlock",
-            "net.minecraft.tileentity.ChestTileEntity",
-            "net.minecraft.entity.item.ItemEntity","net.minecraft.util.math.BlockPos",
-            "net.minecraft.client.renderer.FogRenderer","net.minecraft.client.renderer.RenderState",
-            "net.minecraft.client.renderer.RenderType","net.minecraft.client.renderer.vertex.DefaultVertexFormats",
-            "org.lwjgl.opengl.GL11","java.util.OptionalDouble"]:
-    h=add_import(h,imp)
 h=once(h,"private static boolean ownsNightVision=false;",
 """private static boolean ownsNightVision=false;
  private static double originalGamma=-1.0D;

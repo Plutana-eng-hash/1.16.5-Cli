@@ -152,6 +152,7 @@ if len(tab_matches) != 1:
     raise SystemExit("ESP tab names: expected one tab-name declaration, found " + str(len(tab_matches)))
 tab_decl = 'String[] names=w<560?new String[]{"HUD","MARKS","BLOCK","ESP","COMBAT","RENDER","MORE"}:new String[]{"HUD","WAYPOINTS","BLOCKS","ESP","COMBAT","RENDER","PERFORMANCE"};'
 u = u[:tab_matches[0].start()] + tab_decl + u[tab_matches[0].end():]
+u = u.replace("\\n  String[] marks=", "\n  String[] marks=", 1)
 u=once(u,
 """   t("Players","Include player entities",PlutanaSettings.espPlayers,()->PlutanaSettings.espPlayers=!PlutanaSettings.espPlayers);
    t("Mobs","Include living mobs",PlutanaSettings.espMobs,()->PlutanaSettings.espMobs=!PlutanaSettings.espMobs);

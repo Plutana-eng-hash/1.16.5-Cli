@@ -62,7 +62,7 @@ t = re.sub(r"(?m)^import com\.plutana\.client\.PlutanaScreen;\s*\n", "", t)
 title.write_text(t, encoding="utf-8")
 # Remove the legacy "Menu Toggles" entry if an older patch or source revision
 # added it. Remove it from both the visible button list and input children.
-init_pattern = r"(?:public|protected)\\s+void\\s+init\\s*\\(\\s*\\)"
+init_pattern = r"(?:public|protected)\s+void\s+init\s*\(\s*\)"
 _, init_open, init_close = method_span(t, init_pattern, "MainMenuScreen.init()")
 init_body = t[init_open + 1:init_close]
 remove_toggle = """

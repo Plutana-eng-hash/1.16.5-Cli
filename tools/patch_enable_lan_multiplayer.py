@@ -57,6 +57,50 @@ def method_bounds(source, match, label):
     raise SystemExit("Unclosed body for " + label)
 
 
+def force_boolean_field_true(path, field_names):
+    """Force the launcher's online-chat permission field on.
+
+    In 1.16.5 this permission is represented by a final instance field in
+    the actual client source; MCP-Reborn does not expose its getter under a
+    stable name across mapping sets.
+    """
+    source = path.read_text(encoding="utf-8")
+    declarations = []
+    for field_name in field_names:
+        declarations.extend((m, field_name) for m in re.finditer(
+            r"\b(?:private|protected|public)\s+(?:(?:static|final|volatile)\s+)*boolean\s+" +
+            re.escape(field_name) + r"\s*;",
+            source
+        ))
+    if len(declarations) != 1:
+        fields = re.findall(
+            r"(?m)^\s*(?:private|protected|public)\s+(?:(?:static|final|volatile)\s+)*boolean\s+([A-Za-z_$][\w$]*)\s*(?:=[^;]*)?;",
+            source
+        )
+        raise SystemExit(
+            "Expected exactly one online-chat boolean field from " +
+            ", ".join(field_names) + "; found " + str(len(declarations)) +
+            ". Boolean fields in Minecraft.java: " + ", ".join(fields)
+        )
+    _, field_name = declarations[0]
+    assignments = list(re.finditer(
+        r"\b(?:this\s*\.\s*)?" + re.escape(field_name) + r"\s*=\s*([^;]+);",
+        source
+    ))
+    if len(assignments) != 1:
+        raise SystemExit(
+            "Expected one constructor assignment for Minecraft." + field_name +
+            "; found " + str(len(assignments))
+        )
+    assignment = assignments[0]
+    if assignment.group(1).strip() == "true":
+        print("Minecraft." + field_name + " is already enabled.")
+        return
+    source = source[:assignment.start(1)] + "true" + source[assignment.end(1):]
+    path.write_text(source, encoding="utf-8")
+    print("Enabled Minecraft." + field_name + " (online chat permission).")
+
+
 def force_true(path, method_names):
     source = path.read_text(encoding="utf-8")
     matches = []
@@ -120,23 +164,28 @@ minecraft_path = minecraft_files[0]
 # MCP-Reborn's 1.16.5 source uses SRG names for these methods, while
 # Mojang-mapped variants call them allowsMultiplayer/allowsChat.
 force_true(minecraft_path, ("allowsMultiplayer", "isMultiplayerEnabled", "func_238216_r_", "method_29043", "s"))
-force_true(minecraft_path, ("allowsChat", "isOnlineChatEnabled", "func_238217_s_", "method_29044", "u"))
+force_boolean_field_true(minecraft_path, ("onlineChatEnabled", "allowsChat", "field_25034", "field_238176_af_"))
 
 final_source = minecraft_path.read_text(encoding="utf-8")
-for label, aliases in (
-    ("multiplayer", ("allowsMultiplayer", "isMultiplayerEnabled", "func_238216_r_", "method_29043", "s")),
-    ("chat", ("allowsChat", "isOnlineChatEnabled", "func_238217_s_", "method_29044", "u")),
-):
-    matches = [m for alias in aliases for m in re.finditer(
-        r"\b(?:public|protected|private)\s+boolean\s+" +
-        re.escape(alias) + r"\s*\(\s*\)",
+field_matches = []
+for field_name in ("onlineChatEnabled", "allowsChat", "field_25034", "field_238176_af_"):
+    field_matches.extend(re.finditer(
+        r"\b(?:private|protected|public)\s+(?:(?:static|final|volatile)\s+)*boolean\s+" +
+        re.escape(field_name) + r"\s*;",
         final_source
-    )]
-    if len(matches) != 1:
-        raise SystemExit("Missing/ambiguous final " + label + " permission method")
-    op, cl = method_bounds(final_source, matches[0], label)
-    if not re.search(r"\breturn\s+true\s*;", final_source[op:cl]):
-        raise SystemExit("Permission method was not unlocked: " + label)
+    ))
+if len(field_matches) != 1:
+    raise SystemExit("Missing/ambiguous online-chat permission field in final Minecraft source")
+field_name = re.search(
+    r"\bboolean\s+([A-Za-z_$][\w$]*)\s*;",
+    field_matches[0].group(0)
+).group(1)
+if not re.search(
+    r"\b(?:this\s*\.\s*)?" + re.escape(field_name) + r"\s*=\s*true\s*;",
+    final_source
+):
+    raise SystemExit("Online-chat permission field is not initialized to true: " + field_name)
+
 
 
 print("Multiplayer button, server access, and online chat are enabled in the standalone client.")

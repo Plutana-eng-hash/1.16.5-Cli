@@ -424,13 +424,51 @@ for overlay_method in ["renderPumpkin","renderPortalOverlay"]:
 for overlay_method in ["renderScreenEffect","renderFire","renderWater"]:
     inject_render_guard("OverlayRenderer.java",overlay_method,"renderNoOverlay")
 
+# NameTags, HealthTags and NameProtect operate on the actual vanilla name-tag renderer.
+renderer_path=next(root.rglob("EntityRenderer.java"))
+renderer_src=add_import(renderer_path.read_text(encoding="utf-8"),"com.plutana.client.PlutanaSettings")
+show_match=re.search(r"protected\s+boolean\s+shouldShowName\s*\(([^)]*)\)",renderer_src,re.S)
+if show_match:
+    show_arg=re.search(r"(\w+)\s*$",show_match.group(1))
+    if show_arg:
+        op,cl=method_bounds(renderer_src,show_match)
+        if "PlutanaSettings.renderNameTags" not in renderer_src[op:cl]:
+            renderer_src=renderer_src[:op+1]+"\n        if (PlutanaSettings.renderNameTags && "+show_arg.group(1)+" instanceof net.minecraft.entity.LivingEntity) return true;\n"+renderer_src[op+1:]
+render_name=re.search(r"protected\s+void\s+renderNameTag\s*\(([^)]*)\)",renderer_src,re.S)
+if render_name:
+    args=[x.strip().split()[-1] for x in render_name.group(1).split(",") if x.strip()]
+    if len(args)>=2:
+        entity_arg,text_arg=args[0],args[1]
+        op,cl=method_bounds(renderer_src,render_name)
+        body=renderer_src[op+1:cl]
+        marker="PlutanaSettings.renderHealthTags"
+        if marker not in body:
+            code="""
+        if ("""+entity_arg+""" instanceof net.minecraft.entity.LivingEntity) {
+            net.minecraft.entity.LivingEntity living = (net.minecraft.entity.LivingEntity)"""+entity_arg+""";
+            if (PlutanaSettings.renderHealthTags)
+                """+text_arg+""" = new net.minecraft.util.text.StringTextComponent("""+text_arg+""".getString() + " §c" + String.format(java.util.Locale.ROOT, "%.1f", living.getHealth()));
+            if (PlutanaSettings.renderNameProtect && """+entity_arg+""" == net.minecraft.client.Minecraft.getInstance().player)
+                """+text_arg+""" = new net.minecraft.util.text.StringTextComponent("You");
+        }
+"""
+            renderer_src=renderer_src[:op+1]+code+renderer_src[op+1:]
+    else:
+        print("WARNING: EntityRenderer.renderNameTag arguments could not be parsed.")
+else:
+    print("WARNING: EntityRenderer.renderNameTag not found; name-tag options skipped.")
+renderer_path.write_text(renderer_src,encoding="utf-8")
+
 # Radar: render nearby loaded entities on the actual in-game HUD.
 hooks=hooks_path.read_text(encoding="utf-8")
 if "public static void renderRadar(MatrixStack matrices)" not in hooks:
     radar_method="""
  public static void renderRadar(MatrixStack matrices){
   Minecraft mc=Minecraft.getInstance();
-  if(!PlutanaSettings.renderRadar||mc==null||mc.player==null||mc.world==null||mc.gameSettings.hideGUI)return;
+  if(mc==null||mc.player==null||mc.world==null||mc.gameSettings.hideGUI)return;
+  if(PlutanaSettings.renderOverlay&&mc.fontRenderer!=null)
+   mc.fontRenderer.drawStringWithShadow(matrices,"PLUTANA  /  RENDER",8,8,0xFFE5E5E5);
+  if(!PlutanaSettings.renderRadar)return;
   int size=84, margin=8, left=mc.getMainWindow().getScaledWidth()-size-margin, top=margin;
   int cx=left+size/2, cy=top+size/2, radius=34;
   net.minecraft.client.gui.AbstractGui.fill(matrices,left,top,left+size,top+size,0x9906090D);

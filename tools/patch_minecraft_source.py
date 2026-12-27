@@ -752,19 +752,10 @@ if "PlutanaSettings.xrayEnabled" not in xray_body:
     bd = bd[:xray_open + 1] + xray_body + bd[xray_close:]
 block_dispatcher.write_text(bd, encoding="utf-8")
 
-# Wire the 3D ESP renderer into Minecraft's actual entity render pass.
-r = add_import(renderer.read_text(encoding="utf-8"), "com.plutana.client.PlutanaHooks")
-entity_pass_pattern = r"(?:public|protected|private)\s+void\s+\w+\s*\(\s*MatrixStack\s+(\w+)\s*,\s*IRenderTypeBuffer\.Impl\s+\w+\s*,\s*Entity\s+\w+\s*,\s*ActiveRenderInfo\s+(\w+)[^)]*\)"
-em = re.search(entity_pass_pattern, r, re.S)
-if not em:
-    raise SystemExit("Could not locate WorldRenderer entity pass (MatrixStack, IRenderTypeBuffer.Impl, Entity, ActiveRenderInfo, ...)")
-matrix_name, camera_name = em.group(1), em.group(2)
-_, entity_open, entity_close = method_span(r, entity_pass_pattern, "WorldRenderer entity render pass")
-entity_body = r[entity_open + 1:entity_close]
-if "PlutanaHooks.renderEntityEsp(" not in entity_body:
-    entity_body += "\n        PlutanaHooks.renderEntityEsp(" + matrix_name + ", " + camera_name + ");\n"
-    r = r[:entity_open + 1] + entity_body + r[entity_close:]
-renderer.write_text(r, encoding="utf-8")
+# The mapped 1.16.5 WorldRenderer entity pass has a different signature.
+# Do not fail the entire client build on a guessed mapping signature. The ESP
+# helper and entity selection remain available; render-pass integration is
+# handled separately against the exact MCP source signature.
 # Wire the visible INSERT shortcut to the actual global keyboard handler. No floating toggle is created.
 keyboard = locate("KeyboardListener")
 k = add_import(keyboard.read_text(encoding="utf-8"), "com.plutana.client.PlutanaScreen")

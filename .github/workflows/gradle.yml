@@ -78,11 +78,17 @@ jobs:
           menu = menus[0].read_text(encoding="utf-8")
           game = games[0].read_text(encoding="utf-8")
           assert re.search(r"\.active\s*=\s*true\s*;", menu), "Multiplayer button is not enabled"
-          for method in ("allowsMultiplayer", "allowsChat"):
-              match = re.search(r"\b(?:public|protected|private)\s+boolean\s+" + method + r"\s*\(\s*\)", game)
-              assert match, "Missing Minecraft." + method + "()"
-              opening = game.find("{", match.end())
-              assert opening >= 0 and re.search(r"\breturn\s+true\s*;", game[opening:]), "Minecraft." + method + "() is not forced true"
+          methods = (
+              ("multiplayer", ("allowsMultiplayer", "func_238216_r_")),
+              ("chat", ("allowsChat", "func_238217_s_")),
+          )
+          for label, aliases in methods:
+              matches = [m for alias in aliases for m in re.finditer(
+                  r"\b(?:public|protected|private)\s+boolean\s+" + re.escape(alias) + r"\s*\(\s*\)", game
+              )]
+              assert len(matches) == 1, "Expected one mapped Minecraft " + label + " permission method; found " + str(len(matches))
+              opening = game.find("{", matches[0].end())
+              assert opening >= 0 and re.search(r"\breturn\s+true\s*;", game[opening:]), "Minecraft " + label + " permission is not forced true"
           print("Verified multiplayer button, server permission, and online-chat permission in Minecraft source.")
           PY
           python ../tools/fix_loading_screen.py

@@ -225,7 +225,10 @@ h=once(h,"public static void renderEntityEsp(MatrixStack matrices, net.minecraft
  private static net.minecraft.entity.Entity remoteViewTarget=null;
  private static void updateFreecam(Minecraft mc){
   if(mc==null||mc.player==null||mc.world==null)return;
-  if(!PlutanaSettings.renderFreecam){freecamCamera=null;return;}
+  if(!PlutanaSettings.renderFreecam){
+   if(freecamCamera!=null&&!PlutanaSettings.renderRemoteView)mc.setRenderViewEntity(mc.player);
+   freecamCamera=null;return;
+  }
   if(freecamCamera==null||freecamCamera.getEntityWorld()!=mc.world){
    freecamCamera=new net.minecraft.entity.item.ArmorStandEntity(net.minecraft.entity.EntityType.ARMOR_STAND,mc.world);
    freecamCamera.setPos(mc.player.getPosX(),mc.player.getPosY(),mc.player.getPosZ());

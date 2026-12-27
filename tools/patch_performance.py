@@ -73,20 +73,35 @@ if "ESP_RENDER_CACHE.clear();" not in hooks:
     body=body.replace(marker,"if(PlutanaSettings.espMode!=0)ESP_RENDER_CACHE.add(e);\n   "+marker,1)
     hooks=hooks[:op+1]+body+hooks[cl:]
 
+# Keep every entity pass in the render hook off the live world iterator.
+# The ESP cache is refreshed on the tick path, not once per rendered frame.
 op,cl=method(hooks,r"public\s+static\s+void\s+renderEntityEsp\s*\(","renderEntityEsp")
 body=hooks[op+1:cl]
+loop="for(Entity e:mc.world.getAllEntities()){"
+if loop in body:
+    body=body.replace(loop,"for(Entity e:ESP_RENDER_CACHE){\\n   if(!e.isAlive())continue;")
 if "for(Entity e:ESP_RENDER_CACHE)" not in body:
-    loop="for(Entity e:mc.world.getAllEntities()){"
-    if loop not in body: raise SystemExit("Missing ESP render entity loop")
-    body=body.replace(loop,"for(Entity e:ESP_RENDER_CACHE){\n   if(!e.isAlive())continue;",1)
+    raise SystemExit("ESP render hook is not using the entity cache")
+if loop in body:
+    raise SystemExit("Uncached world entity iteration remains in ESP renderer")
+hooks=hooks[:op+1]+body+hooks[cl:]
+
+# Settings.load() reads the properties file. Never perform disk I/O from
+# render callbacks: settings are loaded by the client/menu initialization path.
+for hot_method, hot_label in [
+    (r"public\\s+static\\s+void\\s+renderEntityEsp\\s*\\(", "renderEntityEsp"),
+    (r"public\\s+static\\s+void\\s+render\\s*\\(", "HUD render"),
+]:
+    op,cl=method(hooks,hot_method,hot_label)
+    body=hooks[op+1:cl]
+    body=body.replace("PlutanaSettings.load();","",1)
     hooks=hooks[:op+1]+body+hooks[cl:]
 
-op,cl=method(hooks,r"public\s+static\s+void\s+renderRadar\s*\(","renderRadar")
+op,cl=method(hooks,r"public\s+static\s+void\s+renderRadar\s*\\(","renderRadar")
 body=hooks[op+1:cl]
-if "for(Entity e:RADAR_ENTITY_CACHE)" not in body:
-    loop="for(Entity e:mc.world.getAllEntities()){"
-    if loop not in body: raise SystemExit("Missing radar entity loop")
-    replacement="""long radarTick=mc.player.ticksExisted;
+loop="for(Entity e:mc.world.getAllEntities()){"
+if loop in body:
+    radar_replacement="""long radarTick=mc.player.ticksExisted;
   int radarRefresh=PlutanaSettings.performanceProfile==2?10:(PlutanaSettings.performanceProfile==1?5:2);
   if(radarCacheWorld!=mc.world||radarCacheTick<0L||radarTick-radarCacheTick>=radarRefresh){
    RADAR_ENTITY_CACHE.clear();
@@ -95,8 +110,12 @@ if "for(Entity e:RADAR_ENTITY_CACHE)" not in body:
   }
   for(Entity e:RADAR_ENTITY_CACHE){
    if(!e.isAlive())continue;"""
-    body=body.replace(loop,replacement,1)
-    hooks=hooks[:op+1]+body+hooks[cl:]
+    body=body.replace(loop,radar_replacement,1)
+if "for(Entity e:RADAR_ENTITY_CACHE)" not in body:
+    raise SystemExit("Radar renderer is not using the entity cache")
+if loop in body:
+    raise SystemExit("Uncached world entity iteration remains in radar renderer")
+hooks=hooks[:op+1]+body+hooks[cl:]
 
 hooks=hooks.replace("int scanInterval=PlutanaSettings.lowUpdateRate?12:4;","int scanInterval=PlutanaSettings.lowUpdateRate?12:(PlutanaSettings.performanceProfile==2?12:(PlutanaSettings.performanceProfile==1?4:2));",1)
 hooks=hooks.replace("long tick=mc.player.ticksExisted;int scanInterval=",

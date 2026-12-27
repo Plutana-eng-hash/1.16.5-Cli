@@ -59,7 +59,7 @@ s=once(s,"public static boolean entityEsp = false, espPlayers = true, espMobs = 
     public static boolean noFog = false, noLight = false, noGuiBackground = false, caveViewer = false;
     public static boolean renderAntiBlind=false, renderBaseFinder=false, renderCameraNoClip=false, renderFreecam=false;
     public static boolean renderHealthTags=false, renderNameProtect=false, renderNameTags=false, renderNoHurtcam=false;
-    public static boolean renderNoOverlay=false, renderNoWeather=false, renderOverlay=false, renderPlayerFinder=false;
+    public static boolean renderNoOverlay=false, renderNoWeather=false, renderPlayerFinder=false;
     public static boolean renderProphuntEsp=false, renderRadar=false, renderRemoteView=false, renderSearch=false;
     public static boolean renderTrajectories=false, renderTrueSight=false;""","ESP settings")
 s=once(s,'espItems = Boolean.parseBoolean(p.getProperty("entity.items", "true"));',
@@ -93,7 +93,6 @@ s=once(s,'espItems = Boolean.parseBoolean(p.getProperty("entity.items", "true"))
             renderNoHurtcam=Boolean.parseBoolean(p.getProperty("render.noHurtcam","false"));
             renderNoOverlay=Boolean.parseBoolean(p.getProperty("render.noOverlay","false"));
             renderNoWeather=Boolean.parseBoolean(p.getProperty("render.noWeather","false"));
-            renderOverlay=Boolean.parseBoolean(p.getProperty("render.overlay","false"));
             renderPlayerFinder=Boolean.parseBoolean(p.getProperty("render.playerFinder","false"));
             renderProphuntEsp=Boolean.parseBoolean(p.getProperty("render.prophuntEsp","false"));
             renderRadar=Boolean.parseBoolean(p.getProperty("render.radar","false"));
@@ -132,7 +131,6 @@ s=once(s,'p.setProperty("entity.items", Boolean.toString(espItems));',
         p.setProperty("render.noHurtcam",Boolean.toString(renderNoHurtcam));
         p.setProperty("render.noOverlay",Boolean.toString(renderNoOverlay));
         p.setProperty("render.noWeather",Boolean.toString(renderNoWeather));
-        p.setProperty("render.overlay",Boolean.toString(renderOverlay));
         p.setProperty("render.playerFinder",Boolean.toString(renderPlayerFinder));
         p.setProperty("render.prophuntEsp",Boolean.toString(renderProphuntEsp));
         p.setProperty("render.radar",Boolean.toString(renderRadar));
@@ -573,8 +571,6 @@ if "public static void renderRadar(MatrixStack matrices)" not in hooks:
  public static void renderRadar(MatrixStack matrices){
   Minecraft mc=Minecraft.getInstance();
   if(mc==null||mc.player==null||mc.world==null||mc.gameSettings.hideGUI)return;
-  if(PlutanaSettings.renderOverlay&&mc.fontRenderer!=null)
-   mc.fontRenderer.drawStringWithShadow(matrices,"PLUTANA  /  RENDER",8,8,0xFFE5E5E5);
   if(!PlutanaSettings.renderRadar&&!PlutanaSettings.renderPlayerFinder)return;
   int size=84, margin=8, left=mc.getMainWindow().getScaledWidth()-size-margin, top=margin;
   int cx=left+size/2, cy=top+size/2, radius=34;
@@ -638,7 +634,7 @@ if gui_methods:
 else:
     print("WARNING: IngameGui.renderGameOverlay was not found; Radar hook skipped.")
 
-# PlayerFinder listens to the two 1.16.5 server packets Wurst used for distant sound/effect locations.
+# PlayerFinder listens to the two 1.16.5 server packets used for distant sound/effect locations.
 network_path=next(root.rglob("ClientPlayNetHandler.java"))
 network_src=add_import(network_path.read_text(encoding="utf-8"),"com.plutana.client.PlutanaHooks")
 for method_name,call_builder in [

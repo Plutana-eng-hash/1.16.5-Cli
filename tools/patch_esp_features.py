@@ -188,13 +188,15 @@ h=once(h,
    if(PlutanaSettings.espOnlyTarget&&(!(mc.objectMouseOver instanceof EntityRayTraceResult)||((EntityRayTraceResult)mc.objectMouseOver).getEntity()!=e))continue;
    if(mc.player.getDistanceSq(e)>4096.0D)continue;
    net.minecraft.util.math.AxisAlignedBB bb=e.getBoundingBox().offset(-view.x,-view.y,-view.z).grow(0.025D);""",
-"""   if(!allowed)continue;
-   if(PlutanaSettings.espOnlyTarget&&(!(mc.objectMouseOver instanceof EntityRayTraceResult)||((EntityRayTraceResult)mc.objectMouseOver).getEntity()!=e))continue;
-   if(mc.player.getDistanceSq(e)>4096.0D)continue;
-   net.minecraft.util.math.AxisAlignedBB bb=e.getBoundingBox().offset(-view.x,-view.y,-view.z).grow(0.025D);
-   boolean playerEntity=e instanceof net.minecraft.entity.player.PlayerEntity;
-   if(PlutanaSettings.espEntityTracers&&(playerEntity?PlutanaSettings.espPlayerTracers:PlutanaSettings.espMobTracers))
-    espLine(matrices,vb,0.0D,-0.35D,0.0D,(bb.minX+bb.maxX)*0.5D,(bb.minY+bb.maxY)*0.5D,(bb.minZ+bb.maxZ)*0.5D,playerEntity?0.25F:1.0F,playerEntity?0.85F:0.45F,playerEntity?1.0F:0.20F);""",
+"""   boolean disguised=PlutanaSettings.renderProphuntEsp&&!item&&e.isInvisible();
+    if(!allowed&&!disguised)continue;
+    if(disguised){drawBox(matrices,vb,e.getBoundingBox().offset(-view.x,-view.y,-view.z).grow(0.025D),1.0F,0.08F,0.08F);continue;}
+    if(PlutanaSettings.espOnlyTarget&&(!(mc.objectMouseOver instanceof EntityRayTraceResult)||((EntityRayTraceResult)mc.objectMouseOver).getEntity()!=e))continue;
+    if(mc.player.getDistanceSq(e)>4096.0D)continue;
+    net.minecraft.util.math.AxisAlignedBB bb=e.getBoundingBox().offset(-view.x,-view.y,-view.z).grow(0.025D);
+    boolean playerEntity=e instanceof net.minecraft.entity.player.PlayerEntity;
+    if(PlutanaSettings.espEntityTracers&&(playerEntity?PlutanaSettings.espPlayerTracers:PlutanaSettings.espMobTracers))
+     espLine(matrices,vb,0.0D,-0.35D,0.0D,(bb.minX+bb.maxX)*0.5D,(bb.minY+bb.maxY)*0.5D,(bb.minZ+bb.maxZ)*0.5D,playerEntity?0.25F:1.0F,playerEntity?0.85F:0.45F,playerEntity?1.0F:0.20F);""",
 "entity tracers")
 for imp in ["net.minecraft.block.AbstractChestBlock","net.minecraft.block.AbstractSignBlock",
             "net.minecraft.block.TrappedChestBlock","net.minecraft.block.EnderChestBlock",

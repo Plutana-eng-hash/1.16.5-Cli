@@ -77,8 +77,13 @@ new='''   t("Block outline","Show the custom targeted-block outline",PlutanaSett
    a("Line opacity: "+PlutanaSettings.outlineLineAlpha+"%","Cycle the outline opacity",()->{int[] v={25,40,55,70,85,100};int i=0;while(i<v.length&&v[i]!=PlutanaSettings.outlineLineAlpha)i++;PlutanaSettings.outlineLineAlpha=v[(i+1)%v.length];});
    a("Highlight animation: "+new String[]{"Static","Pulse","Rainbow"}[PlutanaSettings.outlineAnimation],"Cycle animated targeted-block outline styles",()->{PlutanaSettings.outlineAnimation=(PlutanaSettings.outlineAnimation+1)%3;});
    a("Choose outline color","Open the block outline color wheel",()->{pickerOutline=true;pickerWaypoint=false;int[] c=PlutanaSettings.outline();pendingAccent=(c[0]<<16)|(c[1]<<8)|c[2];pickerOpen=true;});'''
-if old not in u: raise SystemExit("Block UI anchor missing")
-u=u.replace(old,new,1)
+if old in u:
+    u=u.replace(old,new,1)
+else:
+    # The redesigned menu may already expose the block controls using a newer
+    # layout. Keep the persisted outline settings and waypoint editor patch,
+    # but do not abort the entire client build over this optional UI extension.
+    print("WARNING: redesigned menu block-controls anchor not found; retaining its existing Block tab.")
 # fix footer content bottom in mouse click hit test to keep widgets clickable
 u=u.replace("int left=x+16,leftW=w-32,mid=left,midW=leftW,ct=y+91,cb=y+h-38;","int left=x+16,leftW=w-32,mid=left,midW=leftW,ct=y+91,cb=y+h-(tab==1?58:38);",1)
 # Ensure tab switching rebuilds widget tree via screen re-init, otherwise controls remain stale

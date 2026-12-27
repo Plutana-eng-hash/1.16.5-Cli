@@ -45,24 +45,31 @@ def method_bounds(src, match):
 
 # Persistent client settings.
 s=settings_path.read_text(encoding="utf-8")
-s=once(s,"public static boolean entityEsp = false, espPlayers = true, espMobs = true;",
-"""public static boolean entityEsp = false, espPlayers = true, espMobs = true;
-    public static boolean espChests = false, espSigns = false, espItems = false;
+s=once(s,"public static boolean entityEsp = false, espPlayers = true, espMobs = true, espItems = true;",
+"""public static boolean entityEsp = false, espPlayers = true, espMobs = true, espItems = true;
+    public static boolean espChests = false, espSigns = false;
+    public static boolean noFog = false, noLight = false, noGuiBackground = false, caveViewer = false;
     public static boolean noFog = false, noLight = false, noGuiBackground = false, caveViewer = false;""","ESP settings")
-s=once(s,'espMobs = Boolean.parseBoolean(p.getProperty("entity.mobs", "true"));',
-"""espMobs = Boolean.parseBoolean(p.getProperty("entity.mobs", "true"));
+s=once(s,'espItems = Boolean.parseBoolean(p.getProperty("entity.items", "true"));',
+"""espItems = Boolean.parseBoolean(p.getProperty("entity.items", "true"));
             espChests = Boolean.parseBoolean(p.getProperty("entity.chests", "false"));
             espSigns = Boolean.parseBoolean(p.getProperty("entity.signs", "false"));
-            espItems = Boolean.parseBoolean(p.getProperty("entity.items", "false"));
+            noFog = Boolean.parseBoolean(p.getProperty("visuals.noFog", "false"));
+            noLight = Boolean.parseBoolean(p.getProperty("visuals.noLight", "false"));
+            noGuiBackground = Boolean.parseBoolean(p.getProperty("visuals.noGuiBackground", "false"));
+            caveViewer = Boolean.parseBoolean(p.getProperty("visuals.caveViewer", "false"));
             noFog = Boolean.parseBoolean(p.getProperty("visuals.noFog", "false"));
             noLight = Boolean.parseBoolean(p.getProperty("visuals.noLight", "false"));
             noGuiBackground = Boolean.parseBoolean(p.getProperty("visuals.noGuiBackground", "false"));
             caveViewer = Boolean.parseBoolean(p.getProperty("visuals.caveViewer", "false"));""","ESP settings load")
-s=once(s,'p.setProperty("entity.mobs", Boolean.toString(espMobs));',
-"""p.setProperty("entity.mobs", Boolean.toString(espMobs));
+s=once(s,'p.setProperty("entity.items", Boolean.toString(espItems));',
+"""p.setProperty("entity.items", Boolean.toString(espItems));
         p.setProperty("entity.chests", Boolean.toString(espChests));
         p.setProperty("entity.signs", Boolean.toString(espSigns));
-        p.setProperty("entity.items", Boolean.toString(espItems));
+        p.setProperty("visuals.noFog", Boolean.toString(noFog));
+        p.setProperty("visuals.noLight", Boolean.toString(noLight));
+        p.setProperty("visuals.noGuiBackground", Boolean.toString(noGuiBackground));
+        p.setProperty("visuals.caveViewer", Boolean.toString(caveViewer));
         p.setProperty("visuals.noFog", Boolean.toString(noFog));
         p.setProperty("visuals.noLight", Boolean.toString(noLight));
         p.setProperty("visuals.noGuiBackground", Boolean.toString(noGuiBackground));
@@ -77,10 +84,17 @@ u=once(u,'String[] names=w<560?new String[]{"HUD","MARKS","BLOCK","ESP","COMBAT"
 'String[] names=w<560?new String[]{"HUD","MARKS","BLOCK","ESP","COMBAT","MORE"}:new String[]{"HUD","WAYPOINTS","BLOCKS","ESP","COMBAT","PERFORMANCE"};',
 'ESP tab name')
 u=once(u,
-"""   t("Players","Include player entities",PlutanaSettings.espPlayers,()->PlutanaSettings.espPlayers=!PlutanaSettings.espPlayers);
-   t("Mobs","Include living mobs",PlutanaSettings.espMobs,()->PlutanaSettings.espMobs=!PlutanaSettings.espMobs);
-   t("Only current target","Outline only the entity under your crosshair",PlutanaSettings.espOnlyTarget,()->PlutanaSettings.espOnlyTarget=!PlutanaSettings.espOnlyTarget);
-   t("Target information","Show target name, health and distance",PlutanaSettings.targetInfo,()->PlutanaSettings.targetInfo=!PlutanaSettings.targetInfo);""",
+"""   t("Players","Highlight nearby player entities",PlutanaSettings.espPlayers,()->PlutanaSettings.espPlayers=!PlutanaSettings.espPlayers);
+   t("Mobs","Highlight nearby living mobs",PlutanaSettings.espMobs,()->PlutanaSettings.espMobs=!PlutanaSettings.espMobs);
+   t("Chests","Outline chest and trapped-chest blocks only",PlutanaSettings.espChests,()->PlutanaSettings.espChests=!PlutanaSettings.espChests);
+   t("Signs","Outline standing and wall signs",PlutanaSettings.espSigns,()->PlutanaSettings.espSigns=!PlutanaSettings.espSigns);
+   t("Dropped items","Highlight dropped item stacks on the ground",PlutanaSettings.espItems,()->PlutanaSettings.espItems=!PlutanaSettings.espItems);
+   t("Only current target","Limit living-entity ESP to the entity under your crosshair",PlutanaSettings.espOnlyTarget,()->PlutanaSettings.espOnlyTarget=!PlutanaSettings.espOnlyTarget);
+   t("Target information","Show target name, health and distance",PlutanaSettings.targetInfo,()->PlutanaSettings.targetInfo=!PlutanaSettings.targetInfo);
+   t("No Fog","Disable world and distance fog",PlutanaSettings.noFog,()->PlutanaSettings.noFog=!PlutanaSettings.noFog);
+   t("No Light","Use full-bright gamma",PlutanaSettings.noLight,()->PlutanaSettings.noLight=!PlutanaSettings.noLight);
+   t("No GUI Background","Remove the dark background behind menus",PlutanaSettings.noGuiBackground,()->PlutanaSettings.noGuiBackground=!PlutanaSettings.noGuiBackground);
+   t("Cave Viewer","Enable cave visibility",PlutanaSettings.caveViewer,()->PlutanaSettings.caveViewer=!PlutanaSettings.caveViewer);""",
 """   t("Players","Highlight nearby player entities",PlutanaSettings.espPlayers,()->PlutanaSettings.espPlayers=!PlutanaSettings.espPlayers);
    t("Mobs","Highlight nearby living mobs",PlutanaSettings.espMobs,()->PlutanaSettings.espMobs=!PlutanaSettings.espMobs);
    t("Chests","Outline chest and trapped-chest blocks only",PlutanaSettings.espChests,()->PlutanaSettings.espChests=!PlutanaSettings.espChests);

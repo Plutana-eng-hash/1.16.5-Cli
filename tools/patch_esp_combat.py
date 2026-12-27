@@ -58,7 +58,7 @@ settings_path = pkg / "PlutanaSettings.java"
 settings = settings_path.read_text(encoding="utf-8")
 settings = settings.replace(
     "public static int espMode = 0; // 0 glow, 1 boxes, 2 skeleton overlay",
-    """public static int espMode = 1; // 0 glow, 1 boxes, 2 skeleton overlay
+    """public static int espMode = 1; // 1 = implemented 3D bounding boxes
     public static boolean combatLock = false, combatPlayers = true, combatMobs = true;
     public static int combatActivation = 0, combatRange = 6, combatSmooth = 35, combatFov = 45;
     public static boolean combatAntiKnockback = false, combatTriggerBot = false;"""

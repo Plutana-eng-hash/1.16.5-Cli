@@ -1,69 +1,133 @@
 #!/usr/bin/env python3
-"""Enable the Multiplayer button while leaving Realms/account gating unchanged."""
+"""Unlock the 1.16.5 multiplayer UI and runtime gates in the standalone client.
+
+Based on APeng215/EnableMultiplayer: force the multiplayer and online-chat
+permission checks to true. Realms remains account-gated.
+"""
 from pathlib import Path
 import re
 import sys
 
-root = Path(sys.argv[1] if len(sys.argv) > 1 else "mcp/src/main/java")
-matches = list(root.rglob("MainMenuScreen.java"))
-if len(matches) != 1:
-    raise SystemExit("Expected exactly one MainMenuScreen.java, found " + str(len(matches)))
-path = matches[0]
-source = path.read_text(encoding="utf-8")
-methods = list(re.finditer(
-    r"(?:private|protected|public)\s+void\s+addSingleplayerMultiplayerButtons\s*\([^)]*\)",
-    source
-))
-if len(methods) != 1:
-    raise SystemExit("Expected one MainMenuScreen.addSingleplayerMultiplayerButtons() method, found " + str(len(methods)))
-match = methods[0]
-opening = source.find("{", match.end())
-if opening < 0:
-    raise SystemExit("Multiplayer button method has no body")
-depth = 0
-in_string = in_char = escape = line_comment = block_comment = False
-i = opening
-while i < len(source):
-    c = source[i]
-    n = source[i + 1] if i + 1 < len(source) else ""
-    if line_comment:
-        if c == "\n": line_comment = False
-    elif block_comment:
-        if c == "*" and n == "/":
-            block_comment = False
+ROOT = Path(sys.argv[1] if len(sys.argv) > 1 else "mcp/src/main/java")
+
+
+def method_bounds(source, match, label):
+    opening = source.find("{", match.end())
+    if opening < 0:
+        raise SystemExit("No body for " + label)
+    depth = 0
+    in_string = in_char = escape = line_comment = block_comment = False
+    i = opening
+    while i < len(source):
+        c = source[i]
+        n = source[i + 1] if i + 1 < len(source) else ""
+        if line_comment:
+            if c == "\n":
+                line_comment = False
+        elif block_comment:
+            if c == "*" and n == "/":
+                block_comment = False
+                i += 1
+        elif in_string or in_char:
+            if escape:
+                escape = False
+            elif c == "\\":
+                escape = True
+            elif in_string and c == '"':
+                in_string = False
+            elif in_char and c == "'":
+                in_char = False
+        elif c == "/" and n == "/":
+            line_comment = True
             i += 1
-    elif in_string or in_char:
-        if escape: escape = False
-        elif c == "\\": escape = True
-        elif in_string and c == '"': in_string = False
-        elif in_char and c == "'": in_char = False
-    elif c == "/" and n == "/":
-        line_comment = True
+        elif c == "/" and n == "*":
+            block_comment = True
+            i += 1
+        elif c == '"':
+            in_string = True
+        elif c == "'":
+            in_char = True
+        elif c == "{":
+            depth += 1
+        elif c == "}":
+            depth -= 1
+            if depth == 0:
+                return opening, i
         i += 1
-    elif c == "/" and n == "*":
-        block_comment = True
-        i += 1
-    elif c == '"': in_string = True
-    elif c == "'": in_char = True
-    elif c == "{": depth += 1
-    elif c == "}":
-        depth -= 1
-        if depth == 0:
-            closing = i
-            break
-    i += 1
-else:
-    raise SystemExit("Unclosed multiplayer button method")
-body = source[opening:closing + 1]
+    raise SystemExit("Unclosed body for " + label)
+
+
+def force_true(path, method_name):
+    source = path.read_text(encoding="utf-8")
+    matches = list(re.finditer(
+        r"\b(?:public|protected|private)\s+boolean\s+" +
+        re.escape(method_name) + r"\s*\(\s*\)",
+        source
+    ))
+    if len(matches) != 1:
+        raise SystemExit(
+            "Expected exactly one " + path.name + "." + method_name +
+            "() method, found " + str(len(matches))
+        )
+    opening, closing = method_bounds(source, matches[0], method_name)
+    body = source[opening + 1:closing]
+    if re.search(r"\breturn\s+true\s*;", body):
+        print(path.name + "." + method_name + "() is already enabled.")
+        return
+    source = source[:opening + 1] + "\n        return true;\n    " + source[closing:]
+    path.write_text(source, encoding="utf-8")
+    print("Enabled " + path.name + "." + method_name + "()")
+
+
+menus = list(ROOT.rglob("MainMenuScreen.java"))
+if len(menus) != 1:
+    raise SystemExit("Expected exactly one MainMenuScreen.java, found " + str(len(menus)))
+menu_path = menus[0]
+menu_source = menu_path.read_text(encoding="utf-8")
+menu_methods = list(re.finditer(
+    r"(?:private|protected|public)\s+void\s+addSingleplayerMultiplayerButtons\s*\([^)]*\)",
+    menu_source
+))
+if len(menu_methods) != 1:
+    raise SystemExit("Expected one MainMenuScreen.addSingleplayerMultiplayerButtons() method")
+opening, closing = method_bounds(menu_source, menu_methods[0], "multiplayer button method")
+body = menu_source[opening:closing + 1]
 assignments = list(re.finditer(r"\.active\s*=\s*flag\s*;", body))
-if len(assignments) != 2:
-    if re.search(r"\.active\s*=\s*true\s*;", body):
-        print("Multiplayer button is already explicitly enabled.")
-    else:
-        raise SystemExit("Expected separate Multiplayer and Realms button gates; found " + str(len(assignments)))
-else:
+if len(assignments) == 2:
     first = assignments[0]
     body = body[:first.start()] + ".active = true;" + body[first.end():]
-    source = source[:opening] + body + source[closing + 1:]
-    path.write_text(source, encoding="utf-8")
-    print("Enabled the Multiplayer button only; Realms remains account-gated.")
+    menu_source = menu_source[:opening] + body + menu_source[closing + 1:]
+    menu_path.write_text(menu_source, encoding="utf-8")
+    print("Unlocked the Multiplayer button; Realms remains account-gated.")
+elif not re.search(r"\.active\s*=\s*true\s*;", body):
+    raise SystemExit(
+        "Expected separate Multiplayer and Realms button gates; found " +
+        str(len(assignments))
+    )
+else:
+    print("Multiplayer button is already enabled.")
+
+# MCP-Reborn uses Mojang's official names for these Yarn methods:
+# MinecraftClient.isMultiplayerEnabled -> Minecraft.allowsMultiplayer
+# MinecraftClient.isOnlineChatEnabled -> Minecraft.allowsChat
+minecraft_files = [p for p in ROOT.rglob("Minecraft.java") if p.parent.name == "client"]
+if len(minecraft_files) != 1:
+    raise SystemExit("Expected exactly one net.minecraft.client.Minecraft.java, found " + str(len(minecraft_files)))
+minecraft_path = minecraft_files[0]
+force_true(minecraft_path, "allowsMultiplayer")
+force_true(minecraft_path, "allowsChat")
+
+final_source = minecraft_path.read_text(encoding="utf-8")
+for name in ("allowsMultiplayer", "allowsChat"):
+    match = re.search(
+        r"\b(?:public|protected|private)\s+boolean\s+" +
+        re.escape(name) + r"\s*\(\s*\)",
+        final_source
+    )
+    if not match:
+        raise SystemExit("Missing final multiplayer permission method: " + name)
+    op, cl = method_bounds(final_source, match, name)
+    if not re.search(r"\breturn\s+true\s*;", final_source[op:cl]):
+        raise SystemExit("Multiplayer permission method was not unlocked: " + name)
+
+print("Multiplayer button, server access, and online chat are enabled in the standalone client.")

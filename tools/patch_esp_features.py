@@ -357,7 +357,7 @@ screen_base.write_text(base,encoding="utf-8")
 def inject_render_guard(file_name, method_name, setting_name):
     path=next(root.rglob(file_name))
     source=add_import(path.read_text(encoding="utf-8"),"com.plutana.client.PlutanaSettings")
-    matches=list(re.finditer(r"(?:(?:public|protected|private)\\s+)?void\\s+"+re.escape(method_name)+r"\\s*\\([^)]*\\)",source,re.S))
+    matches=list(re.finditer(r"(?:(?:public|protected|private)\s+)?void\s+"+re.escape(method_name)+r"\s*\\([^)]*\\)",source,re.S))
     if not matches:
         print("WARNING: render hook not found: "+file_name+"."+method_name)
         return
@@ -366,7 +366,7 @@ def inject_render_guard(file_name, method_name, setting_name):
         body=source[op+1:cl]
         marker="PlutanaSettings."+setting_name
         if marker not in body:
-            source=source[:op+1]+"\\n        if ("+marker+") return;\\n"+source[op+1:]
+            source=source[:op+1]+"\n        if ("+marker+") return;\n"+source[op+1:]
     path.write_text(source,encoding="utf-8")
 
 inject_render_guard("GameRenderer.java","hurtCameraEffect","renderNoHurtcam")
@@ -403,19 +403,19 @@ if "public static void renderRadar(MatrixStack matrices)" not in hooks:
   if(mc.fontRenderer!=null)mc.fontRenderer.drawStringWithShadow(matrices,"N",cx-2,top+3,0xFFFFFFFF);
  }
 """
-    hooks=hooks[:hooks.rfind("}")]+radar_method+"\\n"+hooks[hooks.rfind("}"):]
+    hooks=hooks[:hooks.rfind("}")]+radar_method+"\n"+hooks[hooks.rfind("}"):]
     hooks_path.write_text(hooks,encoding="utf-8")
 ingame=next(root.rglob("IngameGui.java"))
 gui=add_import(ingame.read_text(encoding="utf-8"),"com.plutana.client.PlutanaHooks")
-gui_methods=list(re.finditer(r"(?:(?:public|protected|private)\\s+)?void\\s+renderGameOverlay\\s*\\([^)]*\\)",gui,re.S))
+gui_methods=list(re.finditer(r"(?:(?:public|protected|private)\s+)?void\s+renderGameOverlay\s*\\([^)]*\\)",gui,re.S))
 if gui_methods:
     gm=gui_methods[0]
     sig=gm.group(0)
-    matrix=re.search(r"MatrixStack\\s+(\\w+)",sig)
+    matrix=re.search(r"MatrixStack\s+(\\w+)",sig)
     if matrix:
         op,cl=method_bounds(gui,gm)
         if "PlutanaHooks.renderRadar(" not in gui[op:cl]:
-            gui=gui[:cl]+"\\n        PlutanaHooks.renderRadar("+matrix.group(1)+");\\n    "+gui[cl:]
+            gui=gui[:cl]+"\n        PlutanaHooks.renderRadar("+matrix.group(1)+");\n    "+gui[cl:]
             ingame.write_text(gui,encoding="utf-8")
     else:
         print("WARNING: HUD render signature found but MatrixStack parameter was not identified.")

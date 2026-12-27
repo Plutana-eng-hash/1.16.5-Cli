@@ -61,14 +61,15 @@ jobs:
       - name: Apply Plutana changes directly to Minecraft source
         working-directory: mcp
         run: |
+          # Catch malformed Python patchers before executing any of them.
+          python -m compileall -q ../tools
           python ../tools/patch_minecraft_source.py src/main/java
           python ../tools/patch_plutana_interface.py src/main/java
           python ../tools/patch_esp_combat.py src/main/java
           python ../tools/patch_lunar_features.py src/main/java
           python ../tools/patch_esp_features.py src/main/java
           python ../tools/patch_enable_lan_multiplayer.py src/main/java
-          # Catch patcher syntax errors and missing generated implementations before Gradle.
-          python -m compileall -q ../tools
+          # Verify that the generated client contains the expected implementations.
           python ../tools/validate_patch_sources.py src/main/java
           # Verify the unlock is in the decompiled Minecraft source that gets compiled.
           python - <<'PY'

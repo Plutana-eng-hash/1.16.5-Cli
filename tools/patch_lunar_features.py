@@ -62,8 +62,6 @@ if len(init_matches) != 1:
     raise SystemExit("Screen init method: expected one simple init() method, found " + str(len(init_matches)))
 new_init = """@Override protected void init(){w=Math.max(1,Math.min(760,width-16));h=Math.max(1,Math.min(500,height-16));x=(width-w)/2;y=(height-h)/2;top=y+(h<250?108:129);bottom=y+h-(tab==1?58:24);build();if(tab==1){waypointNameInput=new TextFieldWidget(font,x+16,y+h-43,Math.max(90,w-142),20,new StringTextComponent("Waypoint name"));waypointNameInput.setMaxStringLength(32);PlutanaSettings.Waypoint selected=PlutanaSettings.selected();waypointNameInput.setText(selected==null?"":selected.name);addButton(waypointNameInput);addButton(new Button(x+w-118,y+h-44,102,22,new StringTextComponent("SAVE NAME"),b->{PlutanaSettings.Waypoint wp=PlutanaSettings.selected();if(wp!=null&&waypointNameInput!=null&&!waypointNameInput.getText().trim().isEmpty())wp.name=waypointNameInput.getText().trim();PlutanaSettings.save();build();}));}else waypointNameInput=null;}"""
 u = u[:init_matches[0].start()] + new_init + u[init_matches[0].end():]
-if old not in u: raise SystemExit("Screen init anchor missing")
-u=u.replace(old,new,1)
 u=u.replace("int contentTop=y+(h<250?78:91),contentBottom=y+h-16;","int contentTop=y+(h<250?78:91),contentBottom=y+h-(tab==1?50:16);",1)
 # add fill and alpha rows to block tab
 old='''   t("Block outline","Show the custom targeted-block outline",PlutanaSettings.blockOutlineEnabled,()->PlutanaSettings.blockOutlineEnabled=!PlutanaSettings.blockOutlineEnabled);

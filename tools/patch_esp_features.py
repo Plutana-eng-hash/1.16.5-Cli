@@ -371,9 +371,29 @@ def inject_render_guard(file_name, method_name, setting_name):
 
 inject_render_guard("GameRenderer.java","bobHurt","renderNoHurtcam")
 inject_render_guard("WorldRenderer.java","renderSnowAndRain","renderNoWeather")
+
+# AntiBlind removes only the blindness-driven fog condition; ordinary distance fog
+# remains controlled by the separate No Fog option.
+fog_anti=next(root.rglob("FogRenderer.java"))
+anti=add_import(fog_anti.read_text(encoding="utf-8"),"com.plutana.client.PlutanaSettings")
+fog_methods=list(re.finditer(r"(?:public|protected)\\s+static\\s+void\\s+setupFog\\s*\\([^)]*\\)",anti,re.S))
+if fog_methods:
+    fm=fog_methods[0]
+    op,cl=method_bounds(anti,fm)
+    body=anti[op+1:cl]
+    updated=re.sub(r"(\\w+)\\.isPotionActive\\(Effects\\.BLINDNESS\\)",
+                   r"(!PlutanaSettings.renderAntiBlind && \\1.isPotionActive(Effects.BLINDNESS))",body)
+    if updated!=body:
+        anti=anti[:op+1]+updated+anti[cl:]
+        fog_anti.write_text(anti,encoding="utf-8")
+    else:
+        print("WARNING: blindness condition not found in FogRenderer.setupFog; AntiBlind hook skipped.")
+else:
+    print("WARNING: FogRenderer.setupFog not found; AntiBlind hook skipped.")
+
 for overlay_method in ["renderPumpkin","renderPortalOverlay"]:
     inject_render_guard("IngameGui.java",overlay_method,"renderNoOverlay")
-for overlay_method in ["renderFire","renderWater"]:
+for overlay_method in ["renderScreenEffect","renderFire","renderWater"]:
     inject_render_guard("OverlayRenderer.java",overlay_method,"renderNoOverlay")
 
 # Radar: render nearby loaded entities on the actual in-game HUD.

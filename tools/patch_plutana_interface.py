@@ -53,24 +53,13 @@ p = p.replace("{{80,190,255},{180,110,255},{100,220,160},{255,170,80},{245,105,1
               "{{48,205,232},{80,155,255},{100,230,190},{180,145,255},{255,190,90},{245,247,250}}")
 settings.write_text(p, encoding="utf-8")
 
-# Add a small, persistent PLUTANA entry point to the actual vanilla title screen.
+# Keep the vanilla title screen free of a client/menu-toggle button.
+# The custom menu is opened only in-world with INSERT; it must not launch
+# over MainMenuScreen or replace the normal title-screen flow.
 title = locate("MainMenuScreen")
 t = title.read_text(encoding="utf-8")
-t = add_import(t, "net.minecraft.client.gui.widget.button.Button")
-t = add_import(t, "net.minecraft.util.text.StringTextComponent")
-t = add_import(t, "com.plutana.client.PlutanaScreen")
-
-init_pattern = r"(?:public|protected)\s+void\s+init\s*\(\s*\)"
-_, init_open, init_close = method_span(t, init_pattern, "MainMenuScreen.init()")
-body = t[init_open + 1:init_close]
-if "PLUTANA_CLIENT_ENTRY" not in body:
-    button = """
-        // PLUTANA_CLIENT_ENTRY: open the same in-game module menu from the title screen.
-        this.addButton(new Button(this.width - 112, 10, 102, 22,
-            new StringTextComponent("PLUTANA CLIENT"),
-            button -> this.minecraft.displayGuiScreen(new PlutanaScreen(this))));
-        """
-    t = t[:init_close] + button + t[init_close:]
+t = t.replace("import com.plutana.client.PlutanaScreen;\\n", "")
+title.write_text(t, encoding="utf-8")
 
 # Add a compact glass identity panel after vanilla's title-screen rendering.
 render_pattern = r"(?:public|protected)\s+void\s+render\s*\(\s*MatrixStack\s+(\w+)\s*,\s*int\s+\w+\s*,\s*int\s+\w+\s*,\s*float\s+\w+\s*\)"

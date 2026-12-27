@@ -104,7 +104,7 @@ for imp in ["net.minecraft.block.AbstractChestBlock","net.minecraft.block.Abstra
 h=once(h,"private static boolean ownsNightVision=false;",
 """private static boolean ownsNightVision=false;
  private static double originalGamma=-1.0D;
- private static net.minecraft.client.settings.AmbientOcclusionStatus originalAmbientOcclusion=null;
+ // Ambient-occlusion is controlled by the 1.16.5 options field in GameSettings; avoid touching it here.
  private static long lastBlockEspScan=-1L;
  private static final java.util.List<BlockPos> ESP_BLOCK_CACHE=new java.util.ArrayList<BlockPos>();""","runtime state")
 h=once(h,"if(PlutanaSettings.nightLighting){",
@@ -113,13 +113,11 @@ h=once(h,"public static void renderEntityEsp(MatrixStack matrices, net.minecraft
 """private static void updateNoLight(Minecraft mc){
   if(mc==null||mc.gameSettings==null)return;
   if(PlutanaSettings.noLight){
-   if(originalGamma<0.0D){originalGamma=mc.gameSettings.gamma;originalAmbientOcclusion=mc.gameSettings.ambientOcclusion;}
+   if(originalGamma<0.0D)originalGamma=mc.gameSettings.gamma;
    mc.gameSettings.gamma=16.0D;
-   mc.gameSettings.ambientOcclusion=net.minecraft.client.settings.AmbientOcclusionStatus.OFF;
   }else if(originalGamma>=0.0D){
    mc.gameSettings.gamma=originalGamma;
-   if(originalAmbientOcclusion!=null)mc.gameSettings.ambientOcclusion=originalAmbientOcclusion;
-   originalGamma=-1.0D;originalAmbientOcclusion=null;
+   originalGamma=-1.0D;
   }
  }
  private static void scanEspBlocks(Minecraft mc){
@@ -127,11 +125,11 @@ h=once(h,"public static void renderEntityEsp(MatrixStack matrices, net.minecraft
   if(lastBlockEspScan>=0L&&tick-lastBlockEspScan<10L)return;
   lastBlockEspScan=tick;ESP_BLOCK_CACHE.clear();
   if(!PlutanaSettings.espChests&&!PlutanaSettings.espSigns)return;
-  BlockPos center=mc.player.getPosition();BlockPos.Mutable pos=new BlockPos.Mutable();
+  BlockPos center=mc.player.getPosition();
   for(int x=center.getX()-12;x<=center.getX()+12;x++)
    for(int y=Math.max(0,center.getY()-8);y<=Math.min(255,center.getY()+8);y++)
     for(int z=center.getZ()-12;z<=center.getZ()+12;z++){
-     pos.set(x,y,z);net.minecraft.block.Block block=mc.world.getBlockState(pos).getBlock();
+     BlockPos pos=new BlockPos(x,y,z);net.minecraft.block.Block block=mc.world.getBlockState(pos).getBlock();
      if((PlutanaSettings.espChests&&block instanceof AbstractChestBlock)||(PlutanaSettings.espSigns&&block instanceof AbstractSignBlock))
       ESP_BLOCK_CACHE.add(pos.toImmutable());
     }

@@ -97,7 +97,7 @@ for hot_method, hot_label in [
     body=body.replace("PlutanaSettings.load();","",1)
     hooks=hooks[:op+1]+body+hooks[cl:]
 
-op,cl=method(hooks,r"public\s+static\s+void\s+renderRadar\s*\\(","renderRadar")
+op,cl=method(hooks,r"public\s+static\s+void\s+renderRadar\s*\(","renderRadar")
 body=hooks[op+1:cl]
 loop="for(Entity e:mc.world.getAllEntities()){"
 if loop in body:

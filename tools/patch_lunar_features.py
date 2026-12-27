@@ -52,8 +52,16 @@ new='''   a("＋  Add waypoint here","Create a named marker at your current posi
 if old not in u: raise SystemExit("Waypoint UI anchor not found")
 u=u.replace(old,new,1)
 # Waypoint management input and save button; reserve bottom area for these controls.
-old='''@Override protected void init(){w=Math.max(1,Math.min(620,width-16));h=Math.max(1,Math.min(410,height-16));x=(width-w)/2;y=(height-h)/2;top=y+(h<250?108:129);bottom=y+h-24;build();}'''
-new='''@Override protected void init(){w=Math.max(1,Math.min(620,width-16));h=Math.max(1,Math.min(410,height-16));x=(width-w)/2;y=(height-h)/2;top=y+(h<250?108:129);bottom=y+h-(tab==1?58:24);build();if(tab==1){waypointNameInput=new TextFieldWidget(font,x+16,y+h-43,Math.max(90,w-142),20,new StringTextComponent("Waypoint name"));waypointNameInput.setMaxStringLength(32);PlutanaSettings.Waypoint selected=PlutanaSettings.selected();waypointNameInput.setText(selected==null?"":selected.name);addButton(waypointNameInput);addButton(new Button(x+w-118,y+h-44,102,22,new StringTextComponent("SAVE NAME"),b->{PlutanaSettings.Waypoint wp=PlutanaSettings.selected();if(wp!=null&&waypointNameInput!=null&&!waypointNameInput.getText().trim().isEmpty())wp.name=waypointNameInput.getText().trim();PlutanaSettings.save();build();}));}else waypointNameInput=null;}'''
+# Match the generated menu's current 760x500 layout as well as older dimensions.
+# Keep the waypoint editor below the scrollable content instead of depending on
+# one historical, fixed-size init() string.
+import re
+init_pattern = re.compile(r"@Override\s+protected\s+void\s+init\s*\(\)\s*\{[^{}]*\}")
+init_matches = list(init_pattern.finditer(u))
+if len(init_matches) != 1:
+    raise SystemExit("Screen init method: expected one simple init() method, found " + str(len(init_matches)))
+new_init = """@Override protected void init(){w=Math.max(1,Math.min(760,width-16));h=Math.max(1,Math.min(500,height-16));x=(width-w)/2;y=(height-h)/2;top=y+(h<250?108:129);bottom=y+h-(tab==1?58:24);build();if(tab==1){waypointNameInput=new TextFieldWidget(font,x+16,y+h-43,Math.max(90,w-142),20,new StringTextComponent("Waypoint name"));waypointNameInput.setMaxStringLength(32);PlutanaSettings.Waypoint selected=PlutanaSettings.selected();waypointNameInput.setText(selected==null?"":selected.name);addButton(waypointNameInput);addButton(new Button(x+w-118,y+h-44,102,22,new StringTextComponent("SAVE NAME"),b->{PlutanaSettings.Waypoint wp=PlutanaSettings.selected();if(wp!=null&&waypointNameInput!=null&&!waypointNameInput.getText().trim().isEmpty())wp.name=waypointNameInput.getText().trim();PlutanaSettings.save();build();}));}else waypointNameInput=null;}"""
+u = u[:init_matches[0].start()] + new_init + u[init_matches[0].end():]
 if old not in u: raise SystemExit("Screen init anchor missing")
 u=u.replace(old,new,1)
 u=u.replace("int contentTop=y+(h<250?78:91),contentBottom=y+h-16;","int contentTop=y+(h<250?78:91),contentBottom=y+h-(tab==1?50:16);",1)

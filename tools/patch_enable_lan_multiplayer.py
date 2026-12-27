@@ -123,16 +123,20 @@ force_true(minecraft_path, ("allowsMultiplayer", "func_238216_r_"))
 force_true(minecraft_path, ("allowsChat", "func_238217_s_"))
 
 final_source = minecraft_path.read_text(encoding="utf-8")
-for name in ("allowsMultiplayer", "allowsChat"):
-    match = re.search(
+for label, aliases in (
+    ("multiplayer", ("allowsMultiplayer", "func_238216_r_")),
+    ("chat", ("allowsChat", "func_238217_s_")),
+):
+    matches = [m for alias in aliases for m in re.finditer(
         r"\b(?:public|protected|private)\s+boolean\s+" +
-        re.escape(name) + r"\s*\(\s*\)",
+        re.escape(alias) + r"\s*\(\s*\)",
         final_source
-    )
-    if not match:
-        raise SystemExit("Missing final multiplayer permission method: " + name)
-    op, cl = method_bounds(final_source, match, name)
+    )]
+    if len(matches) != 1:
+        raise SystemExit("Missing/ambiguous final " + label + " permission method")
+    op, cl = method_bounds(final_source, matches[0], label)
     if not re.search(r"\breturn\s+true\s*;", final_source[op:cl]):
-        raise SystemExit("Multiplayer permission method was not unlocked: " + name)
+        raise SystemExit("Permission method was not unlocked: " + label)
+
 
 print("Multiplayer button, server access, and online chat are enabled in the standalone client.")

@@ -792,7 +792,7 @@ hooks_path = pkg / "PlutanaHooks.java"
 hooks = hooks_path.read_text(encoding="utf-8")
 
 
-# Replace the resource-reload overlay with a branded Plutana loading panel.
+# Keep Minecraft's resource reload and replace only its drawing with a minimal loading bar.
 # The progress value comes from Minecraft's real resource reload task.
 loading = locate("ResourceLoadProgressGui")
 loading_source = add_import(loading.read_text(encoding="utf-8"), "com.plutana.client.PlutanaLoadingScreen")
@@ -807,7 +807,7 @@ if "PlutanaLoadingScreen.render(" not in loading_source:
     # currentProgress is the smoothed value ResourceLoadProgressGui itself updates
     # from IAsyncReloader.getActualProgress() during its original render routine.
     # Inject after the vanilla routine so this frame's value is current.
-    loading_source = loading_source[:loading_end] + "\n        PlutanaLoadingScreen.render(" + loading_stack + ", PlutanaLoadingScreen.readProgress(this));\n    " + loading_source[loading_end:]
+    loading_source = loading_source[:loading_end] + "\n        PlutanaLoadingScreen.render(" + loading_stack + ", PlutanaLoadingScreen.progressFromScreen(this));\n    " + loading_source[loading_end:]
 loading.write_text(loading_source, encoding="utf-8")
 
 (pkg / "PlutanaLoadingScreen.java").write_text(r'''package com.plutana.client;
@@ -821,7 +821,7 @@ public final class PlutanaLoadingScreen {
     private PlutanaLoadingScreen() {}
 
     /** Read Minecraft's smoothed resource reload progress without relying on mapped field names. */
-    public static float readProgress(Object screen) {
+    public static float progressFromScreen(Object screen) {
         if (screen == null) return 0.0F;
         float value = 0.0F;
         for (Class<?> type = screen.getClass(); type != null; type = type.getSuperclass()) {

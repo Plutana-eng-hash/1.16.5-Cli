@@ -238,8 +238,8 @@ h=once(h,"public static void renderEntityEsp(MatrixStack matrices, net.minecraft
   }
   if(freecamCamera==null||freecamCamera.getEntityWorld()!=mc.world){
    freecamCamera=new net.minecraft.entity.item.ArmorStandEntity(net.minecraft.entity.EntityType.ARMOR_STAND,mc.world);
-   freecamCamera.setPos(mc.player.getPosX(),mc.player.getPosY(),mc.player.getPosZ());
-   freecamCamera.setRot(mc.player.rotationYaw,mc.player.rotationPitch);
+   freecamCamera.setPosition(mc.player.getPosX(),mc.player.getPosY(),mc.player.getPosZ());
+   freecamCamera.setRotation(mc.player.rotationYaw,mc.player.rotationPitch);
    freecamCamera.setNoGravity(true);
    remoteViewTarget=null;
   }
@@ -252,7 +252,7 @@ h=once(h,"public static void renderEntityEsp(MatrixStack matrices, net.minecraft
   double yaw=Math.toRadians(freecamCamera.rotationYaw);
   double dx=(-Math.sin(yaw)*forward+Math.cos(yaw)*strafe)*speed;
   double dz=(Math.cos(yaw)*forward+Math.sin(yaw)*strafe)*speed;
-  freecamCamera.setPos(freecamCamera.getPosX()+dx,freecamCamera.getPosY()+vertical*speed,freecamCamera.getPosZ()+dz);
+  freecamCamera.setPosition(freecamCamera.getPosX()+dx,freecamCamera.getPosY()+vertical*speed,freecamCamera.getPosZ()+dz);
  }
  private static void updateRemoteView(Minecraft mc){
   if(mc==null||mc.player==null||mc.world==null)return;

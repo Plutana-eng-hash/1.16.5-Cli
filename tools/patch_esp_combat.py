@@ -90,12 +90,12 @@ settings = settings.replace(
         p.setProperty("combat.triggerBot", Boolean.toString(combatTriggerBot));"""
 )
 settings = settings.replace('Math.min(4, Integer.parseInt(p.getProperty("menu.lastTab", "0")))',
-                            'Math.min(5, Integer.parseInt(p.getProperty("menu.lastTab", "0")))')
+                            'Math.min(6, Integer.parseInt(p.getProperty("menu.lastTab", "0")))')
 settings_path.write_text(settings, encoding="utf-8")
 
 screen_path = pkg / "PlutanaScreen.java"
 screen = screen_path.read_text(encoding="utf-8")
-screen = screen.replace("Math.min(4,PlutanaSettings.lastMenuTab)", "Math.min(5,PlutanaSettings.lastMenuTab)")
+screen = screen.replace("Math.min(4,PlutanaSettings.lastMenuTab)", "Math.min(6,PlutanaSettings.lastMenuTab)")
 old_perf = """  } else if(tab==4){
    t("Low-update HUD","Refresh overlay data every five ticks",PlutanaSettings.lowUpdateRate,()->PlutanaSettings.lowUpdateRate=!PlutanaSettings.lowUpdateRate);"""
 new_combat = """  } else if(tab==4){
@@ -109,6 +109,25 @@ new_combat = """  } else if(tab==4){
     a("Smoothing: "+PlutanaSettings.combatSmooth,"Higher values make mouse movement gentler",()->{int[] v={15,25,35,50,65,75};int i=0;while(i<v.length&&v[i]!=PlutanaSettings.combatSmooth)i++;PlutanaSettings.combatSmooth=v[(i+1)%v.length];});
     a("FOV: "+PlutanaSettings.combatFov+" degrees","Cycle the allowed angle from your crosshair",()->{int[] v={15,30,45,60,70};int i=0;while(i<v.length&&v[i]!=PlutanaSettings.combatFov)i++;PlutanaSettings.combatFov=v[(i+1)%v.length];});
   } else if(tab==5){
+    t("AntiBlind","Hide blindness and darkness visual effects",PlutanaSettings.renderAntiBlind,()->PlutanaSettings.renderAntiBlind=!PlutanaSettings.renderAntiBlind);
+    t("BaseFinder","Find player-built structures and unnatural block clusters",PlutanaSettings.renderBaseFinder,()->PlutanaSettings.renderBaseFinder=!PlutanaSettings.renderBaseFinder);
+    t("CameraNoClip","Allow the third-person camera to pass through blocks",PlutanaSettings.renderCameraNoClip,()->PlutanaSettings.renderCameraNoClip=!PlutanaSettings.renderCameraNoClip);
+    t("Freecam","Detach camera movement from the player",PlutanaSettings.renderFreecam,()->PlutanaSettings.renderFreecam=!PlutanaSettings.renderFreecam);
+    t("HealthTags","Show health values above living entities",PlutanaSettings.renderHealthTags,()->PlutanaSettings.renderHealthTags=!PlutanaSettings.renderHealthTags);
+    t("NameProtect","Hide or replace your own displayed username",PlutanaSettings.renderNameProtect,()->PlutanaSettings.renderNameProtect=!PlutanaSettings.renderNameProtect);
+    t("NameTags","Enhanced entity name labels",PlutanaSettings.renderNameTags,()->PlutanaSettings.renderNameTags=!PlutanaSettings.renderNameTags);
+    t("NoHurtcam","Disable camera shake when taking damage",PlutanaSettings.renderNoHurtcam,()->PlutanaSettings.renderNoHurtcam=!PlutanaSettings.renderNoHurtcam);
+    t("NoOverlay","Hide fire, water, pumpkin and portal overlays",PlutanaSettings.renderNoOverlay,()->PlutanaSettings.renderNoOverlay=!PlutanaSettings.renderNoOverlay);
+    t("NoWeather","Hide rain and snow rendering",PlutanaSettings.renderNoWeather,()->PlutanaSettings.renderNoWeather=!PlutanaSettings.renderNoWeather);
+    t("Overlay","Enable the Wurst-style render overlay module",PlutanaSettings.renderOverlay,()->PlutanaSettings.renderOverlay=!PlutanaSettings.renderOverlay);
+    t("PlayerFinder","Mark distant players detected from world events",PlutanaSettings.renderPlayerFinder,()->PlutanaSettings.renderPlayerFinder=!PlutanaSettings.renderPlayerFinder);
+    t("Prophunt ESP","Highlight disguised/prophunt entities where identifiable",PlutanaSettings.renderProphuntEsp,()->PlutanaSettings.renderProphuntEsp=!PlutanaSettings.renderProphuntEsp);
+    t("Radar","Show nearby entities on a compact radar",PlutanaSettings.renderRadar,()->PlutanaSettings.renderRadar=!PlutanaSettings.renderRadar);
+    t("RemoteView","View the perspective of a selected remote entity",PlutanaSettings.renderRemoteView,()->PlutanaSettings.renderRemoteView=!PlutanaSettings.renderRemoteView);
+    t("Search","Find selected blocks within loaded chunks",PlutanaSettings.renderSearch,()->PlutanaSettings.renderSearch=!PlutanaSettings.renderSearch);
+    t("Trajectories","Draw projectile flight paths",PlutanaSettings.renderTrajectories,()->PlutanaSettings.renderTrajectories=!PlutanaSettings.renderTrajectories);
+    t("TrueSight","Include invisible entities in entity visuals",PlutanaSettings.renderTrueSight,()->PlutanaSettings.renderTrueSight=!PlutanaSettings.renderTrueSight);
+  } else if(tab==6){
     t("Low-update HUD","Refresh overlay data every five ticks",PlutanaSettings.lowUpdateRate,()->PlutanaSettings.lowUpdateRate=!PlutanaSettings.lowUpdateRate);"""
 if old_perf not in screen:
     raise SystemExit("Could not find existing Performance tab to insert Combat tab")
@@ -117,8 +136,8 @@ screen = screen.replace(
     'String[] names=w<430?new String[]{"HUD","MARKS","BLOCK","ENTITY","MORE"}:new String[]{"HUD","WAYPOINTS","BLOCKS","ENTITY","PERFORMANCE"};',
     'String[] names=w<560?new String[]{"HUD","MARKS","BLOCK","ESP","COMBAT","MORE"}:new String[]{"HUD","WAYPOINTS","BLOCKS","ENTITY","COMBAT","PERFORMANCE"};'
 )
-screen = screen.replace("int navW=(w-32)/5;\n  for(int i=0;i<5;i++)", "int navW=(w-32)/6;\n  for(int i=0;i<6;i++)")
-screen = screen.replace("int navW=(w-32)/5;for(int i=0;i<5;i++)", "int navW=(w-32)/6;for(int i=0;i<6;i++)")
+screen = screen.replace("int navW=(w-32)/5;\n  for(int i=0;i<5;i++)", "int navW=(w-32)/7;\n  for(int i=0;i<7;i++)")
+screen = screen.replace("int navW=(w-32)/5;for(int i=0;i<5;i++)", "int navW=(w-32)/7;for(int i=0;i<7;i++)")
 screen_path.write_text(screen, encoding="utf-8")
 
 hooks_path = pkg / "PlutanaHooks.java"

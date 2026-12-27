@@ -22,7 +22,7 @@ hooks = require(unique("PlutanaHooks"), "render/gameplay hooks")
 loading = require(unique("PlutanaLoadingScreen"), "loading screen")
 
 checks = [
-    (screen, "public class PlutanaScreen", "menu class declaration"),
+    (screen, "public final class PlutanaScreen", "menu class declaration"),
     (settings, "static void load()", "settings loader"),
     (settings, "static void save()", "settings persistence"),
     (hooks, "renderEntityEsp", "entity ESP renderer"),

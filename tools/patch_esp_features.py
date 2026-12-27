@@ -48,7 +48,6 @@ s=settings_path.read_text(encoding="utf-8")
 s=once(s,"public static boolean entityEsp = false, espPlayers = true, espMobs = true, espItems = true;",
 """public static boolean entityEsp = false, espPlayers = true, espMobs = true, espItems = true;
     public static boolean espChests = false, espSigns = false;
-    public static boolean noFog = false, noLight = false, noGuiBackground = false, caveViewer = false;
     public static boolean noFog = false, noLight = false, noGuiBackground = false, caveViewer = false;""","ESP settings")
 s=once(s,'espItems = Boolean.parseBoolean(p.getProperty("entity.items", "true"));',
 """espItems = Boolean.parseBoolean(p.getProperty("entity.items", "true"));
@@ -57,19 +56,11 @@ s=once(s,'espItems = Boolean.parseBoolean(p.getProperty("entity.items", "true"))
             noFog = Boolean.parseBoolean(p.getProperty("visuals.noFog", "false"));
             noLight = Boolean.parseBoolean(p.getProperty("visuals.noLight", "false"));
             noGuiBackground = Boolean.parseBoolean(p.getProperty("visuals.noGuiBackground", "false"));
-            caveViewer = Boolean.parseBoolean(p.getProperty("visuals.caveViewer", "false"));
-            noFog = Boolean.parseBoolean(p.getProperty("visuals.noFog", "false"));
-            noLight = Boolean.parseBoolean(p.getProperty("visuals.noLight", "false"));
-            noGuiBackground = Boolean.parseBoolean(p.getProperty("visuals.noGuiBackground", "false"));
             caveViewer = Boolean.parseBoolean(p.getProperty("visuals.caveViewer", "false"));""","ESP settings load")
 s=once(s,'p.setProperty("entity.items", Boolean.toString(espItems));',
 """p.setProperty("entity.items", Boolean.toString(espItems));
         p.setProperty("entity.chests", Boolean.toString(espChests));
         p.setProperty("entity.signs", Boolean.toString(espSigns));
-        p.setProperty("visuals.noFog", Boolean.toString(noFog));
-        p.setProperty("visuals.noLight", Boolean.toString(noLight));
-        p.setProperty("visuals.noGuiBackground", Boolean.toString(noGuiBackground));
-        p.setProperty("visuals.caveViewer", Boolean.toString(caveViewer));
         p.setProperty("visuals.noFog", Boolean.toString(noFog));
         p.setProperty("visuals.noLight", Boolean.toString(noLight));
         p.setProperty("visuals.noGuiBackground", Boolean.toString(noGuiBackground));

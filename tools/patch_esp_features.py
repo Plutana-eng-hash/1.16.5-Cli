@@ -187,6 +187,18 @@ screen_path.write_text(u,encoding="utf-8")
 
 # Actual runtime behavior: entity, dropped-item and nearby block outlines.
 h=hooks_path.read_text(encoding="utf-8")
+h=h.replace("net.minecraft.client.renderer.RenderType lines=net.minecraft.client.renderer.RenderType.getLines();",
+            "net.minecraft.client.renderer.RenderType lines=ESP_LINES;")
+if "private static final RenderType ESP_LINES=" not in h:
+    marker=" private static final java.util.List<BlockPos> ESP_BLOCK_CACHE=new java.util.ArrayList<BlockPos>();"
+    if marker not in h: raise SystemExit("ESP cache insertion point missing for always-visible lines")
+    h=h.replace(marker, """ private static final RenderType ESP_LINES=RenderType.makeType("plutana:esp_lines",DefaultVertexFormats.POSITION_COLOR,GL11.GL_LINES,256,
+  RenderType.State.getBuilder().transparency(RenderState.TRANSLUCENT_TRANSPARENCY)
+   .line(new RenderState.LineState(OptionalDouble.of(2.0D)))
+   .texture(new RenderState.TextureState())
+   .depthTest(new RenderState.DepthTestState(GL11.GL_ALWAYS)).build(false));
+""" + marker, 1)
+
 h=once(h,
 """   boolean disguised=PlutanaSettings.renderProphuntEsp&&!item&&e.isInvisible();
    if(!allowed&&!disguised)continue;
@@ -209,7 +221,9 @@ for imp in ["net.minecraft.block.AbstractChestBlock","net.minecraft.block.Abstra
             "net.minecraft.block.BarrelBlock","net.minecraft.block.ShulkerBoxBlock",
             "net.minecraft.tileentity.ChestTileEntity",
             "net.minecraft.entity.item.ItemEntity","net.minecraft.util.math.BlockPos",
-            "net.minecraft.client.renderer.FogRenderer"]:
+            "net.minecraft.client.renderer.FogRenderer","net.minecraft.client.renderer.RenderState",
+            "net.minecraft.client.renderer.RenderType","net.minecraft.client.renderer.vertex.DefaultVertexFormats",
+            "org.lwjgl.opengl.GL11","java.util.OptionalDouble"]:
     h=add_import(h,imp)
 h=once(h,"private static boolean ownsNightVision=false;",
 """private static boolean ownsNightVision=false;
@@ -233,6 +247,11 @@ h=once(h,"private static boolean ownsNightVision=false;",
    name.contains("season")||name.contains("event")||name.contains("easter")||
    name.contains("halloween")||name.contains("valentine");
  }
+ private static final RenderType ESP_LINES=RenderType.makeType("plutana:esp_lines",DefaultVertexFormats.POSITION_COLOR,GL11.GL_LINES,256,
+  RenderType.State.getBuilder().transparency(RenderState.TRANSLUCENT_TRANSPARENCY)
+   .line(new RenderState.LineState(OptionalDouble.of(2.0D)))
+   .texture(new RenderState.TextureState())
+   .depthTest(new RenderState.DepthTestState(GL11.GL_ALWAYS)).build(false));
  private static final java.util.List<BlockPos> ESP_BLOCK_CACHE=new java.util.ArrayList<BlockPos>();""","runtime state")
 h=once(h,"if(PlutanaSettings.nightLighting){",
         "if(PlutanaSettings.nightLighting||PlutanaSettings.caveViewer){","Cave Viewer")
@@ -334,6 +353,7 @@ h=once(h,"public static void renderEntityEsp(MatrixStack matrices, net.minecraft
    int x=blockScanCenter.getX()-range+xOffset;
    int z=blockScanCenter.getZ()-range+zOffset;
    BlockPos pos=new BlockPos(x,y,z);
+   if(!mc.world.isBlockLoaded(pos))continue;
    net.minecraft.block.Block block=mc.world.getBlockState(pos).getBlock();
    boolean chest=block instanceof AbstractChestBlock;
    boolean trapped=block instanceof TrappedChestBlock;

@@ -221,7 +221,54 @@ h=once(h,"private static boolean ownsNightVision=false;",
 h=once(h,"if(PlutanaSettings.nightLighting){",
         "if(PlutanaSettings.nightLighting||PlutanaSettings.caveViewer){","Cave Viewer")
 h=once(h,"public static void renderEntityEsp(MatrixStack matrices, net.minecraft.client.renderer.ActiveRenderInfo camera){",
-"""private static void updateNoLight(Minecraft mc){
+"""private static net.minecraft.entity.Entity freecamCamera=null;
+ private static net.minecraft.entity.Entity remoteViewTarget=null;
+ private static void updateFreecam(Minecraft mc){
+  if(mc==null||mc.player==null||mc.world==null)return;
+  if(!PlutanaSettings.renderFreecam){freecamCamera=null;return;}
+  if(freecamCamera==null||freecamCamera.getEntityWorld()!=mc.world){
+   freecamCamera=new net.minecraft.entity.item.ArmorStandEntity(net.minecraft.entity.EntityType.ARMOR_STAND,mc.world);
+   freecamCamera.setPos(mc.player.getPosX(),mc.player.getPosY(),mc.player.getPosZ());
+   freecamCamera.setRot(mc.player.rotationYaw,mc.player.rotationPitch);
+   freecamCamera.setNoGravity(true);
+   remoteViewTarget=null;
+  }
+  mc.setRenderViewEntity(freecamCamera);
+  if(mc.currentScreen!=null)return;
+  double forward=(mc.gameSettings.keyBindForward.isKeyDown()?1.0D:0.0D)-(mc.gameSettings.keyBindBack.isKeyDown()?1.0D:0.0D);
+  double strafe=(mc.gameSettings.keyBindRight.isKeyDown()?1.0D:0.0D)-(mc.gameSettings.keyBindLeft.isKeyDown()?1.0D:0.0D);
+  double vertical=(mc.gameSettings.keyBindJump.isKeyDown()?1.0D:0.0D)-(mc.gameSettings.keyBindSneak.isKeyDown()?1.0D:0.0D);
+  double speed=mc.gameSettings.keyBindSprint.isKeyDown()?1.0D:(mc.gameSettings.keyBindSneak.isKeyDown()?0.18D:0.48D);
+  double yaw=Math.toRadians(freecamCamera.rotationYaw);
+  double dx=(-Math.sin(yaw)*forward+Math.cos(yaw)*strafe)*speed;
+  double dz=(Math.cos(yaw)*forward+Math.sin(yaw)*strafe)*speed;
+  freecamCamera.setPos(freecamCamera.getPosX()+dx,freecamCamera.getPosY()+vertical*speed,freecamCamera.getPosZ()+dz);
+ }
+ private static void updateRemoteView(Minecraft mc){
+  if(mc==null||mc.player==null||mc.world==null)return;
+  if(PlutanaSettings.renderFreecam)return;
+  if(!PlutanaSettings.renderRemoteView){
+   if(remoteViewTarget!=null)mc.setRenderViewEntity(mc.player);
+   remoteViewTarget=null;return;
+  }
+  if(remoteViewTarget==null||!remoteViewTarget.isAlive()||remoteViewTarget.getEntityWorld()!=mc.world){
+   remoteViewTarget=null;
+   if(mc.objectMouseOver instanceof net.minecraft.util.math.EntityRayTraceResult){
+    net.minecraft.entity.Entity hit=((net.minecraft.util.math.EntityRayTraceResult)mc.objectMouseOver).getEntity();
+    if(hit!=mc.player&&hit.isAlive())remoteViewTarget=hit;
+   }
+   if(remoteViewTarget==null){
+    double nearest=256.0D;
+    for(net.minecraft.entity.Entity candidate:mc.world.getAllEntities()){
+     if(candidate==mc.player||!candidate.isAlive())continue;
+     double distance=mc.player.getDistanceSq(candidate);
+     if(distance<nearest){nearest=distance;remoteViewTarget=candidate;}
+    }
+   }
+  }
+  if(remoteViewTarget!=null)mc.setRenderViewEntity(remoteViewTarget);
+ }
+ private static void updateNoLight(Minecraft mc){
   if(mc==null||mc.gameSettings==null)return;
   if(PlutanaSettings.noLight){
    if(originalGamma<0.0D)originalGamma=mc.gameSettings.gamma;
@@ -355,7 +402,20 @@ h=once(h,
 # Make the no-light setting affect actual world rendering (full-bright and AO off).
 h=once(h,"  updateNightLighting(mc);",
         "  updateNightLighting(mc);updateNoLight(mc);","No Light tick hook")
+h=h.replace("  updateExtraCombat(mc);\n  long tick=", "  updateExtraCombat(mc);\n  updateFreecam(mc);\n  updateRemoteView(mc);\n  long tick=", 1)
 hooks_path.write_text(h,encoding="utf-8")
+
+# Keep the real player stationary while Freecam reads the same physical key states.
+input_path=next(root.rglob("MovementInputFromOptions.java"))
+input_src=add_import(input_path.read_text(encoding="utf-8"),"com.plutana.client.PlutanaSettings")
+input_method=re.search(r"public\s+void\s+tick\s*\([^)]*\)",input_src,re.S)
+if input_method:
+    op,cl=method_bounds(input_src,input_method)
+    if "PlutanaSettings.renderFreecam" not in input_src[op:cl]:
+        input_src=input_src[:cl]+"\n        if (PlutanaSettings.renderFreecam) { this.forwardImpulse=0.0F; this.leftImpulse=0.0F; this.jumping=false; this.shiftKeyDown=false; }\n    "+input_src[cl:]
+        input_path.write_text(input_src,encoding="utf-8")
+else:
+    print("WARNING: MovementInputFromOptions.tick not found; Freecam player-input lock skipped.")
 
 # Disable fog at its actual 1.16.5 fog setup point.
 fog_path=next(root.rglob("FogRenderer.java"))

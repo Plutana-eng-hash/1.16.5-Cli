@@ -212,11 +212,11 @@ h=once(h,"private static boolean ownsNightVision=false;",
    name.contains("season")||name.contains("event")||name.contains("easter")||
    name.contains("halloween")||name.contains("valentine");
  }
- private static final RenderType ESP_LINES=RenderType.makeType("plutana:esp_lines",DefaultVertexFormats.POSITION_COLOR,GL11.GL_LINES,256,
-  RenderType.State.getBuilder().transparency(RenderState.TRANSLUCENT_TRANSPARENCY)
-   .line(new RenderState.LineState(OptionalDouble.of(2.0D)))
-   .texture(new RenderState.TextureState())
-   .depthTest(new RenderState.DepthTestState(GL11.GL_ALWAYS)).build(false));
+ private static final net.minecraft.client.renderer.RenderType ESP_LINES=net.minecraft.client.renderer.RenderType.makeType("plutana:esp_lines",net.minecraft.client.renderer.vertex.DefaultVertexFormats.POSITION_COLOR,org.lwjgl.opengl.GL11.GL_LINES,256,
+  net.minecraft.client.renderer.RenderType.State.getBuilder().transparency(net.minecraft.client.renderer.RenderState.TRANSLUCENT_TRANSPARENCY)
+   .line(new net.minecraft.client.renderer.RenderState.LineState(java.util.OptionalDouble.of(2.0D)))
+   .texture(new net.minecraft.client.renderer.RenderState.TextureState())
+   .depthTest(new net.minecraft.client.renderer.RenderState.DepthTestState(org.lwjgl.opengl.GL11.GL_ALWAYS)).build(false));
  private static final java.util.List<BlockPos> ESP_BLOCK_CACHE=new java.util.ArrayList<BlockPos>();""","runtime state")
 h=once(h,"if(PlutanaSettings.nightLighting){",
         "if(PlutanaSettings.nightLighting||PlutanaSettings.caveViewer){","Cave Viewer")

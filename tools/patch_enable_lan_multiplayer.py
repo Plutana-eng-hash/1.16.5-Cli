@@ -119,13 +119,13 @@ if len(minecraft_files) != 1:
 minecraft_path = minecraft_files[0]
 # MCP-Reborn's 1.16.5 source uses SRG names for these methods, while
 # Mojang-mapped variants call them allowsMultiplayer/allowsChat.
-force_true(minecraft_path, ("allowsMultiplayer", "func_238216_r_"))
-force_true(minecraft_path, ("allowsChat", "func_238217_s_"))
+force_true(minecraft_path, ("allowsMultiplayer", "isMultiplayerEnabled", "func_238216_r_", "method_29043", "s"))
+force_true(minecraft_path, ("allowsChat", "isOnlineChatEnabled", "func_238217_s_", "method_29044", "u"))
 
 final_source = minecraft_path.read_text(encoding="utf-8")
 for label, aliases in (
-    ("multiplayer", ("allowsMultiplayer", "func_238216_r_")),
-    ("chat", ("allowsChat", "func_238217_s_")),
+    ("multiplayer", ("allowsMultiplayer", "isMultiplayerEnabled", "func_238216_r_", "method_29043", "s")),
+    ("chat", ("allowsChat", "isOnlineChatEnabled", "func_238217_s_", "method_29044", "u")),
 ):
     matches = [m for alias in aliases for m in re.finditer(
         r"\b(?:public|protected|private)\s+boolean\s+" +

@@ -1,0 +1,41 @@
+#!/usr/bin/env python3
+"""Fail-fast checks for the generated Minecraft source before Gradle compilation."""
+from pathlib import Path
+import sys
+
+ROOT = Path(sys.argv[1] if len(sys.argv) > 1 else "mcp/src/main/java")
+
+def require(path: Path, description: str) -> str:
+    if not path.is_file():
+        raise SystemExit("Missing " + description + ": " + str(path))
+    return path.read_text(encoding="utf-8")
+
+def unique(name: str) -> Path:
+    matches = list(ROOT.rglob(name + ".java"))
+    if len(matches) != 1:
+        raise SystemExit("Expected exactly one " + name + ".java; found " + str(len(matches)))
+    return matches[0]
+
+screen = require(unique("PlutanaScreen"), "in-game menu")
+settings = require(unique("PlutanaSettings"), "settings implementation")
+hooks = require(unique("PlutanaHooks"), "render/gameplay hooks")
+loading = require(unique("PlutanaLoadingScreen"), "loading screen")
+
+checks = [
+    (screen, "public class PlutanaScreen", "menu class declaration"),
+    (settings, "static void load()", "settings loader"),
+    (settings, "static void save()", "settings persistence"),
+    (hooks, "renderEntityEsp", "entity ESP renderer"),
+    (hooks, "scanEspBlocks", "block ESP scanner"),
+    (loading, 'getDeclaredField("currentProgress")', "exact Minecraft 1.16.5 loading progress field"),
+    (loading, "loading_forest.png", "existing forest loading artwork"),
+    (loading, "0xFFFFFFFF", "white loading progress fill"),
+]
+for source, needle, description in checks:
+    if needle not in source:
+        raise SystemExit("Missing generated " + description)
+
+if "getDeclaredFields()" in loading:
+    raise SystemExit("Loading screen must not guess progress by scanning arbitrary float fields")
+
+print("Patch validation passed: menu, persisted settings, ESP hooks, exact loading progress and white bar.")

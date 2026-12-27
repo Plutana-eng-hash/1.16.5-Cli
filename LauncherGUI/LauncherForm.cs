@@ -3,6 +3,7 @@ using System.Reflection;
 using System.Text.Json;
 using System.Text;
 using System.Text.RegularExpressions;
+using Microsoft.Web.WebView2.WinForms;
 
 namespace PlutanaLauncher;
 
@@ -37,6 +38,8 @@ public sealed class LauncherForm : Form
     private readonly CheckBox invertLookY = new() { Text = "Invert right stick Y", AutoSize = true, ForeColor = White, BackColor = Surface };
     private readonly Label controllerDevice = new() { AutoSize = true, ForeColor = Muted, Text = "Searching for controllers..." };
     private readonly ControllerService controllerService = new();
+    private WebView2? controller3DViewer;
+    private const string Controller3DUrl = "https://online-controller-tester.vercel.app/";
     private readonly System.Windows.Forms.Timer controllerRefresh = new() { Interval = 1500 };
     private readonly FlowLayoutPanel downloadList = new() { Dock = DockStyle.Top, Height = 174, FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoScroll = true, BackColor = Surface };
     private readonly Dictionary<string, (Panel Row, Panel Fill, Label State)> downloadRows = new(StringComparer.OrdinalIgnoreCase);
@@ -279,9 +282,61 @@ public sealed class LauncherForm : Form
         var mapTitle = MakeLabel("DEFAULT JAVA MAPPING", 8, true, Muted); mapTitle.Location = new Point(22, 16); mapping.Controls.Add(mapTitle);
         var mapText = MakeLabel("Left stick: WASD     Right stick: camera\nA: Jump     B: Sneak     X: Inventory     Y: Drop\nLT: Use item     RT: Attack     LB / RB: Previous / next hotbar slot", 9, false, White);
         mapText.Location = new Point(22, 44); mapping.Controls.Add(mapText);
-        var note = MakeLabel("XInput drives live controls. Windows legacy joystick enumeration supplements device detection.", 8.2f, false, Muted);
+        var note = MakeLabel("XInput drives live controls. Legacy joystick axes now use each device's reported minimum and maximum values.", 8.2f, false, Muted);
         note.Location = new Point(2, 698); pageHost.Controls.Add(note);
+
+        // Embedded interactive 3D controller tester. It selects the matching Xbox
+        // or DualSense model and animates sticks, triggers, and buttons from Gamepad API.
+        var viewerCard = Card(0, 724, 780, 438); pageHost.Controls.Add(viewerCard);
+        var viewerTitle = MakeLabel("LIVE 3D CONTROLLER", 8, true, Muted);
+        viewerTitle.Location = new Point(18, 16); viewerCard.Controls.Add(viewerTitle);
+        var viewerHint = MakeLabel("Press a controller button once to activate input. Drag to orbit; scroll to zoom.", 8.2f, false, Muted);
+        viewerHint.Location = new Point(18, 38); viewerCard.Controls.Add(viewerHint);
+        var openViewer = MakeButton("OPEN FULL VIEW", Surface2, White, 142, 30);
+        openViewer.Location = new Point(620, 12);
+        openViewer.Click += (_, _) => OpenController3DViewer();
+        viewerCard.Controls.Add(openViewer);
+        var viewerFallback = MakeLabel("Loading the 3D controller viewer…", 9, false, Muted);
+        viewerFallback.Location = new Point(22, 210);
+        viewerFallback.MaximumSize = new Size(700, 0);
+        viewerCard.Controls.Add(viewerFallback);
+        controller3DViewer = new WebView2
+        {
+            Location = new Point(14, 66),
+            Size = new Size(752, 354),
+            BackColor = Surface,
+            Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right
+        };
+        viewerCard.Controls.Add(controller3DViewer);
+        _ = InitializeController3DViewer(controller3DViewer, viewerFallback);
         RefreshControllerStatus();
+    }
+
+    private async Task InitializeController3DViewer(WebView2 viewer, Label fallback)
+    {
+        try
+        {
+            await viewer.EnsureCoreWebView2Async();
+            if (viewer.IsDisposed || IsDisposed) return;
+            viewer.CoreWebView2.Settings.IsStatusBarEnabled = false;
+            viewer.CoreWebView2.Settings.AreDefaultContextMenusEnabled = false;
+            viewer.Source = new Uri(Controller3DUrl);
+            fallback.Visible = false;
+        }
+        catch (Exception ex)
+        {
+            Program.Log("3D controller viewer could not initialize: " + ex);
+            if (viewer.IsDisposed || fallback.IsDisposed || IsDisposed) return;
+            viewer.Visible = false;
+            fallback.Text = "The embedded 3D view needs Microsoft Edge WebView2 Runtime and an internet connection. Use OPEN FULL VIEW to open the Xbox / PlayStation 3D tester in your browser.";
+            fallback.Visible = true;
+        }
+    }
+
+    private static void OpenController3DViewer()
+    {
+        try { Process.Start(new ProcessStartInfo(Controller3DUrl) { UseShellExecute = true }); }
+        catch (Exception ex) { MessageBox.Show("Could not open the 3D controller viewer: " + ex.Message); }
     }
     private void RefreshControllerStatus()
     {

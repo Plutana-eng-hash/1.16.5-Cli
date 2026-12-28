@@ -763,8 +763,8 @@ public sealed class LauncherForm : Form
                 var track = new Panel { Location = new Point(2, 32), Size = new Size(678, 7), BackColor = Color.FromArgb(48, 48, 48) };
                 var fill = new Panel { Location = Point.Empty, Size = new Size(0, 7), BackColor = Color.FromArgb(255, 205, 55) };
                 track.Controls.Add(fill); item.Controls.Add(name); item.Controls.Add(pathLabel); item.Controls.Add(stateLabel); item.Controls.Add(track);
-                var hoverText = "FILE: " + file + Environment.NewLine + "LOCATION: " + key + Environment.NewLine + "STATUS: queued";
-                downloadHover.SetToolTip(item, hoverText); downloadHover.SetToolTip(name, hoverText); downloadHover.SetToolTip(pathLabel, hoverText);
+                var initialHoverText = "FILE: " + file + Environment.NewLine + "LOCATION: " + key + Environment.NewLine + "STATUS: queued";
+                downloadHover.SetToolTip(item, initialHoverText); downloadHover.SetToolTip(name, initialHoverText); downloadHover.SetToolTip(pathLabel, initialHoverText);
                 row = (item, fill, stateLabel, name); downloadRows[key] = row; downloadList.Controls.Add(item);
             }
             if (state is "start" or "progress")

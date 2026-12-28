@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Install the minimal forest-background loading screen with a plain white progress bar."""
+"""Install the forest loading screen with live task progress and a compact percentage."""
 from pathlib import Path
 
 ROOT = Path("src/main/java")
@@ -17,7 +17,7 @@ import java.io.IOException;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.client.renderer.texture.NativeImage;
 
-/** Minimal loading screen: existing forest background and a white progress bar only. */
+/** Minimal loading screen: existing forest background, live progress bar, and percentage. */
 public final class PlutanaLoadingScreen {
     private static final ResourceLocation FOREST =
             new ResourceLocation("plutana_client", "textures/gui/loading_forest.png");
@@ -38,24 +38,42 @@ public final class PlutanaLoadingScreen {
         }
     }
 
-    /** Read Minecraft 1.16.5's actual smoothed reload progress field. */
+    /** Read the live IAsyncReloader task, not a stale UI-side progress copy. */
     public static float progressFromScreen(Object screen) {
         if (screen == null) return 0.0F;
-        for (Class<?> type = screen.getClass(); type != null; type = type.getSuperclass()) {
-            try {
-                java.lang.reflect.Field field = type.getDeclaredField("currentProgress");
-                if (field.getType() != Float.TYPE) return 0.0F;
-                field.setAccessible(true);
-                float progress = field.getFloat(screen);
-                if (Float.isNaN(progress) || Float.isInfinite(progress)) return 0.0F;
-                return Math.max(0.0F, Math.min(1.0F, progress));
-            } catch (NoSuchFieldException ignored) {
-                // Check the superclass.
-            } catch (Throwable inaccessible) {
-                return 0.0F;
+        try {
+            Class<?> type = screen.getClass();
+            java.lang.reflect.Field reloadField = null;
+            while (type != null && reloadField == null) {
+                try { reloadField = type.getDeclaredField("reload"); }
+                catch (NoSuchFieldException ignored) { type = type.getSuperclass(); }
             }
+            if (reloadField == null) return 0.0F;
+            reloadField.setAccessible(true);
+            Object reload = reloadField.get(screen);
+            if (reload == null) return 0.0F;
+            java.lang.reflect.Method method = reload.getClass().getMethod("getActualProgress");
+            Object value = method.invoke(reload);
+            if (!(value instanceof Float)) return 0.0F;
+            float progress = ((Float)value).floatValue();
+            if (Float.isNaN(progress) || Float.isInfinite(progress)) return 0.0F;
+            return Math.max(0.0F, Math.min(1.0F, progress));
+        } catch (Throwable unavailable) {
+            // Fallback to the smoothed progress value maintained by vanilla.
+            for (Class<?> type = screen.getClass(); type != null; type = type.getSuperclass()) {
+                try {
+                    java.lang.reflect.Field field = type.getDeclaredField("currentProgress");
+                    field.setAccessible(true);
+                    float progress = field.getFloat(screen);
+                    if (!Float.isNaN(progress) && !Float.isInfinite(progress))
+                        return Math.max(0.0F, Math.min(1.0F, progress));
+                    return 0.0F;
+                } catch (NoSuchFieldException ignored) {
+                    // Search superclass.
+                } catch (Throwable ignored) { return 0.0F; }
+            }
+            return 0.0F;
         }
-        return 0.0F;
     }
 
     public static void render(MatrixStack matrices, float progress) {
@@ -74,13 +92,18 @@ public final class PlutanaLoadingScreen {
         }
 
         // A restrained dark track and white fill make startup progress immediately legible.
-        int barWidth = Math.min(240, Math.max(120, width - 48));
-        int left = (width - barWidth) / 2;
-        int top = Math.max(8, height - 28);
-        // Keep the bar visible from the first loading frame, even while progress is 0%.
-        AbstractGui.fill(matrices, left, top, left + barWidth, top + 3, 0x66FFFFFF);
-        int filled = Math.max(2, Math.min(barWidth, Math.round(barWidth * progress)));
-        AbstractGui.fill(matrices, left, top, left + filled, top + 3, 0xFFFFFFFF);
+        int barWidth = Math.min(240, Math.max(120, width - 64));
+        int left = (width - barWidth - 30) / 2;
+        int top = Math.max(8, height - 30);
+        float safeProgress = Float.isNaN(progress) || Float.isInfinite(progress)
+                ? 0.0F : Math.max(0.0F, Math.min(1.0F, progress));
+        // Keep a visible track at 0%; use the task's live progress for the fill.
+        AbstractGui.fill(matrices, left, top, left + barWidth, top + 4, 0x88000000);
+        AbstractGui.fill(matrices, left, top, left + barWidth, top + 1, 0x55FFFFFF);
+        int filled = Math.max(0, Math.min(barWidth, Math.round(barWidth * safeProgress)));
+        if (filled > 0) AbstractGui.fill(matrices, left, top, left + filled, top + 4, 0xFFFFFFFF);
+        String percent = Math.round(safeProgress * 100.0F) + "%";
+        mc.fontRenderer.drawStringWithShadow(matrices, percent, left + barWidth + 7, top - 4, 0xFFFFFFFF);
     }
 }
 '''

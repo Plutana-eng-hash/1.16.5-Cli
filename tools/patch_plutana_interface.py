@@ -88,7 +88,7 @@ if not render_match:
 stack = render_match.group(1)
 _, render_open, render_close = method_span(t, render_pattern, "MainMenuScreen.render()")
 body = t[render_open + 1:render_close]
-if "PLUTANA_TITLE_GLASS" not in body:
+if "PLUTANA_TITLE_TEXT" not in body:
     overlay = """
         // PLUTANA_TITLE_TEXT: text-only branding; no panel, logo tile, or background overlay.
         MATRIX.push();
@@ -99,4 +99,4 @@ if "PLUTANA_TITLE_GLASS" not in body:
         """.replace("MATRIX", stack)
     t = t[:render_close] + overlay + t[render_close:]
 title.write_text(t, encoding="utf-8")
-print("Applied Plutana blue-glass module palette; vanilla title screen remains free of client menu buttons.")
+print("Applied Plutana blue-glass module palette and one text-only lowercase plutana{} title; no title background panel is drawn.")

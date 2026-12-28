@@ -25,7 +25,17 @@ public sealed class LauncherForm : Form
     private readonly PictureBox avatar = new() { Width = 92, Height = 92, SizeMode = PictureBoxSizeMode.Zoom, BackColor = Surface2 };
     private readonly ComboBox versionPicker = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 360 };
     private readonly Label versionDetails = new() { AutoSize = true, ForeColor = Muted };
-    private readonly TrackBar memory = new() { Minimum = 2, Maximum = 12, Value = 4, TickFrequency = 1, Width = 280 };
+    private readonly TrackBar memory = new() { Minimum = 1, Maximum = 32, Value = 4, TickFrequency = 1, Width = 280 };
+    private readonly ComboBox performancePreset = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 220 };
+    private readonly TrackBar renderDistance = new() { Minimum = 2, Maximum = 32, Value = 12, TickFrequency = 2, Width = 280 };
+    private readonly Label renderDistanceValue = new() { AutoSize = true, ForeColor = White };
+    private readonly TrackBar maxFps = new() { Minimum = 30, Maximum = 260, Value = 120, TickFrequency = 30, Width = 280 };
+    private readonly Label maxFpsValue = new() { AutoSize = true, ForeColor = White };
+    private readonly ComboBox graphicsMode = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 180 };
+    private readonly ComboBox particlesMode = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 180 };
+    private readonly CheckBox smoothLighting = new() { Text = "Smooth lighting", Checked = true, AutoSize = true, ForeColor = White, BackColor = Surface };
+    private readonly CheckBox enableVsync = new() { Text = "Vertical sync", Checked = true, AutoSize = true, ForeColor = White, BackColor = Surface };
+    private readonly CheckBox startFullscreen = new() { Text = "Start in fullscreen", AutoSize = true, ForeColor = White, BackColor = Surface };
     private readonly Label memoryValue = new() { AutoSize = true, ForeColor = White };
     private readonly TextBox gameDirectory = new() { Width = 360 };
     private readonly TextBox javaPath = new() { Width = 360 };
@@ -227,18 +237,39 @@ public sealed class LauncherForm : Form
         var apply = MakeButton("PREVIEW SKIN", White, Color.Black, 140, 36); apply.Location = new Point(342, 200); apply.Click += (_, _) => { skinLookup = skinName.Text.Trim(); UpdateAvatar(skinLookup); }; card.Controls.Add(apply);
         var usePlayer = MakeButton("USE MY NAME", Surface2, White, 130, 36); usePlayer.Location = new Point(492, 200); usePlayer.Click += (_, _) => { skinLookup = username.Text.Trim(); skinName.Text = skinLookup; UpdateAvatar(skinLookup); }; card.Controls.Add(usePlayer);
         var save = MakeButton("SAVE PROFILE", White, Color.Black, 150, 40); save.Location = new Point(28, 274); save.Click += (_, _) => { if (!IsValidPlayerName(username.Text)) { MessageBox.Show(this, "Use a Minecraft-compatible name (3–16 letters, numbers or underscores)."); return; } SaveSettings(); RefreshHomePlayerName(); UpdateAvatar(username.Text); SetStatus("PROFILE SAVED"); }; card.Controls.Add(save);
-        var api = MakeLabel("Avatar and skin previews provided free by MCHeads. Offline name changes work locally; applying a custom in-game skin requires skin support in the client or an authenticated skin service.", 8.2f, false, Muted);
+        var api = MakeLabel("This is currently a skin/avatar preview, not an in-game skin uploader. Java Edition offline profiles cannot publish custom skins to vanilla multiplayer; that requires Microsoft/Minecraft account authentication or a client/server skin implementation. Skin preview uses MCHeads.", 8.2f, false, Muted);
         api.MaximumSize = new Size(710, 0); api.Location = new Point(28, 330); card.Controls.Add(api);
     }
 
     private void BuildSettings()
     {
         Heading("SETTINGS", 0);
-        var card = Card(0, 68, 780, 490); pageHost.Controls.Add(card);
-        int y = 24;
-        AddFieldLabel(card, "MEMORY ALLOCATION", ref y);
-        memory.Location = new Point(22, y); memory.BackColor = Surface; memory.ValueChanged += (_, _) => memoryValue.Text = memory.Value + " GB"; card.Controls.Add(memory);
-        memoryValue.Location = new Point(320, y + 12); card.Controls.Add(memoryValue); y += 64;
+        var card = Card(0, 68, 780, 850); pageHost.Controls.Add(card);
+        int y = 20;
+        AddFieldLabel(card, "PERFORMANCE PRESET", ref y);
+        performancePreset.Items.Clear();
+        performancePreset.Items.AddRange(new object[] { "Low-end", "Balanced", "High-end", "Custom" });
+        performancePreset.Location = new Point(22, y); StyleCombo(performancePreset); card.Controls.Add(performancePreset);
+        performancePreset.SelectedIndexChanged += (_, _) => ApplyPerformancePreset(performancePreset.SelectedItem?.ToString() ?? "Custom");
+        y += 52;
+        AddFieldLabel(card, "JAVA MEMORY ALLOCATION", ref y);
+        memory.Location = new Point(22, y); memory.BackColor = Surface; memory.ValueChanged += (_, _) => { memoryValue.Text = memory.Value + " GB"; MarkCustomPreset(); }; card.Controls.Add(memory);
+        memoryValue.Location = new Point(320, y + 12); card.Controls.Add(memoryValue); y += 62;
+        AddFieldLabel(card, "RENDER DISTANCE", ref y);
+        renderDistance.Location = new Point(22, y); renderDistance.BackColor = Surface; renderDistance.ValueChanged += (_, _) => { renderDistanceValue.Text = renderDistance.Value + " chunks"; MarkCustomPreset(); }; card.Controls.Add(renderDistance);
+        renderDistanceValue.Location = new Point(320, y + 12); card.Controls.Add(renderDistanceValue); y += 62;
+        AddFieldLabel(card, "MAXIMUM FPS", ref y);
+        maxFps.Location = new Point(22, y); maxFps.BackColor = Surface; maxFps.ValueChanged += (_, _) => { maxFpsValue.Text = maxFps.Value + " FPS"; MarkCustomPreset(); }; card.Controls.Add(maxFps);
+        maxFpsValue.Location = new Point(320, y + 12); card.Controls.Add(maxFpsValue); y += 62;
+        AddFieldLabel(card, "GRAPHICS QUALITY", ref y);
+        graphicsMode.Items.Clear(); graphicsMode.Items.AddRange(new object[] { "Fast", "Fancy" });
+        graphicsMode.Location = new Point(22, y); StyleCombo(graphicsMode); graphicsMode.SelectedIndexChanged += (_, _) => MarkCustomPreset(); card.Controls.Add(graphicsMode);
+        AddFieldLabel(card, "PARTICLE QUALITY", ref y);
+        particlesMode.Items.Clear(); particlesMode.Items.AddRange(new object[] { "Minimal", "Decreased", "All" });
+        particlesMode.Location = new Point(250, y - 22); StyleCombo(particlesMode); particlesMode.SelectedIndexChanged += (_, _) => MarkCustomPreset(); card.Controls.Add(particlesMode); y += 48;
+        smoothLighting.Location = new Point(22, y); smoothLighting.CheckedChanged += (_, _) => MarkCustomPreset(); card.Controls.Add(smoothLighting);
+        enableVsync.Location = new Point(250, y); enableVsync.CheckedChanged += (_, _) => MarkCustomPreset(); card.Controls.Add(enableVsync); y += 36;
+        startFullscreen.Location = new Point(22, y); startFullscreen.CheckedChanged += (_, _) => MarkCustomPreset(); card.Controls.Add(startFullscreen); y += 52;
         AddFieldLabel(card, "GAME DIRECTORY", ref y);
         gameDirectory.Location = new Point(22, y); StyleTextBox(gameDirectory); card.Controls.Add(gameDirectory);
         var browseGame = MakeButton("BROWSE", Surface2, White, 100, 30); browseGame.Location = new Point(398, y - 2); browseGame.Click += (_, _) => BrowseFolder(gameDirectory); card.Controls.Add(browseGame); y += 56;
@@ -247,8 +278,58 @@ public sealed class LauncherForm : Form
         javaPath.Location = new Point(22, y); StyleTextBox(javaPath); card.Controls.Add(javaPath);
         var browseJava = MakeButton("JAVA.EXE", Surface2, White, 100, 30); browseJava.Location = new Point(398, y - 2); browseJava.Click += (_, _) => BrowseJava(); card.Controls.Add(browseJava); y += 54;
         var install = MakeButton("INSTALL PORTABLE JAVA 8", Surface2, White, 220, 38); install.Location = new Point(22, y); install.Click += async (_, _) => await RunCore("--install-java"); card.Controls.Add(install);
-        var save = MakeButton("SAVE SETTINGS", White, Color.Black, 160, 38); save.Location = new Point(258, y); save.Click += (_, _) => { SaveSettings(); SetStatus("SETTINGS SAVED"); }; card.Controls.Add(save);
-        memoryValue.Text = memory.Value + " GB";
+        var save = MakeButton("SAVE SETTINGS", White, Color.Black, 160, 38); save.Location = new Point(258, y); save.Click += (_, _) => { SaveSettings(); ApplyMinecraftOptions(); SetStatus("SETTINGS SAVED"); }; card.Controls.Add(save);
+        memoryValue.Text = memory.Value + " GB"; renderDistanceValue.Text = renderDistance.Value + " chunks"; maxFpsValue.Text = maxFps.Value + " FPS";
+        if (performancePreset.SelectedIndex < 0) performancePreset.SelectedItem = "Balanced";
+        if (graphicsMode.SelectedIndex < 0) graphicsMode.SelectedItem = "Fancy";
+        if (particlesMode.SelectedIndex < 0) particlesMode.SelectedItem = "All";
+    }
+
+    private void MarkCustomPreset()
+    {
+        if (performancePreset.IsHandleCreated && performancePreset.SelectedItem?.ToString() != "Custom")
+            performancePreset.SelectedItem = "Custom";
+    }
+
+    private void ApplyPerformancePreset(string preset)
+    {
+        bool low = preset == "Low-end", high = preset == "High-end";
+        if (preset == "Custom") return;
+        memory.Value = low ? 2 : high ? 8 : 4;
+        renderDistance.Value = low ? 6 : high ? 20 : 12;
+        maxFps.Value = low ? 60 : high ? 240 : 120;
+        graphicsMode.SelectedItem = low ? "Fast" : "Fancy";
+        particlesMode.SelectedItem = low ? "Minimal" : high ? "All" : "Decreased";
+        smoothLighting.Checked = !low;
+        enableVsync.Checked = !high;
+        if (preset == "Low-end") startFullscreen.Checked = false;
+    }
+
+    private void ApplyMinecraftOptions()
+    {
+        try
+        {
+            var dir = Path.Combine(AppContext.BaseDirectory, ".minecraft");
+            Directory.CreateDirectory(dir);
+            var path = Path.Combine(dir, "options.txt");
+            var values = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            if (File.Exists(path))
+                foreach (var line in File.ReadAllLines(path))
+                {
+                    int split = line.IndexOf(':');
+                    if (split > 0) values[line[..split]] = line[(split + 1)..];
+                }
+            values["renderDistance"] = renderDistance.Value.ToString();
+            values["maxFps"] = maxFps.Value.ToString();
+            values["graphics"] = graphicsMode.SelectedItem?.ToString() == "Fast" ? "0" : "1";
+            values["particles"] = particlesMode.SelectedItem?.ToString() switch { "Minimal" => "2", "Decreased" => "1", _ => "0" };
+            values["smoothLighting"] = smoothLighting.Checked ? "true" : "false";
+            values["enableVsync"] = enableVsync.Checked ? "true" : "false";
+            values["fullscreen"] = startFullscreen.Checked ? "true" : "false";
+            File.WriteAllLines(path, values.Select(x => x.Key + ":" + x.Value));
+            Program.Log("Applied Minecraft graphics options to " + path);
+        }
+        catch (Exception ex) { Program.Log("Could not apply Minecraft options: " + ex); }
     }
 
 
@@ -478,6 +559,7 @@ public sealed class LauncherForm : Form
     private async Task LaunchClient()
     {
         SaveSettings();
+        ApplyMinecraftOptions();
         var selected = SelectedVersion;
         if (selected == null)
         {
@@ -643,6 +725,14 @@ public sealed class LauncherForm : Form
             using var doc = JsonDocument.Parse(File.ReadAllText(settingsPath)); var root = doc.RootElement;
             if (root.TryGetProperty("username", out var u)) username.Text = u.GetString() ?? "Player";
             if (root.TryGetProperty("skinLookup", out var s)) skinLookup = s.GetString() ?? username.Text;
+            if (root.TryGetProperty("performancePreset", out var pp)) performancePreset.SelectedItem = pp.GetString() ?? "Balanced";
+            if (root.TryGetProperty("renderDistance", out var rd)) renderDistance.Value = Math.Clamp(rd.GetInt32(), renderDistance.Minimum, renderDistance.Maximum);
+            if (root.TryGetProperty("maxFps", out var mf)) maxFps.Value = Math.Clamp(mf.GetInt32(), maxFps.Minimum, maxFps.Maximum);
+            if (root.TryGetProperty("graphicsMode", out var gm)) graphicsMode.SelectedItem = gm.GetString() ?? "Fancy";
+            if (root.TryGetProperty("particlesMode", out var pm)) particlesMode.SelectedItem = pm.GetString() ?? "All";
+            if (root.TryGetProperty("smoothLighting", out var sl)) smoothLighting.Checked = sl.GetBoolean();
+            if (root.TryGetProperty("enableVsync", out var vs)) enableVsync.Checked = vs.GetBoolean();
+            if (root.TryGetProperty("startFullscreen", out var fs)) startFullscreen.Checked = fs.GetBoolean();
             if (root.TryGetProperty("memory", out var m)) memory.Value = Math.Clamp(m.GetInt32(), memory.Minimum, memory.Maximum);
             // Ignore old custom paths: portable mode always uses the local .minecraft folder.
             gameDirectory.Text = Path.Combine(AppContext.BaseDirectory, ".minecraft");
@@ -669,7 +759,7 @@ public sealed class LauncherForm : Form
         {
             Directory.CreateDirectory(Path.GetDirectoryName(settingsPath)!);
             gameDirectory.Text = Path.Combine(AppContext.BaseDirectory, ".minecraft");
-            var data = new { username = username.Text.Trim(), skinLookup, memory = memory.Value, gameDirectory = gameDirectory.Text, javaPath = javaPath.Text, portableJava = portableJava.Checked, controllerEnabled = controllerEnabled.Checked, controllerHotkey = controllerHotkey.SelectedItem?.ToString() ?? "F8", controllerDeadzone = controllerDeadzone.Value, controllerLook = controllerLook.Value, controllerTrigger = controllerTrigger.Value, invertLookY = invertLookY.Checked, controllerLeftCenterX = controllerService.LeftCenterX, controllerLeftCenterY = controllerService.LeftCenterY, controllerRightCenterX = controllerService.RightCenterX, controllerRightCenterY = controllerService.RightCenterY };
+            var data = new { username = username.Text.Trim(), skinLookup, memory = memory.Value, performancePreset = performancePreset.SelectedItem?.ToString() ?? "Balanced", renderDistance = renderDistance.Value, maxFps = maxFps.Value, graphicsMode = graphicsMode.SelectedItem?.ToString() ?? "Fancy", particlesMode = particlesMode.SelectedItem?.ToString() ?? "All", smoothLighting = smoothLighting.Checked, enableVsync = enableVsync.Checked, startFullscreen = startFullscreen.Checked, gameDirectory = gameDirectory.Text, javaPath = javaPath.Text, portableJava = portableJava.Checked, controllerEnabled = controllerEnabled.Checked, controllerHotkey = controllerHotkey.SelectedItem?.ToString() ?? "F8", controllerDeadzone = controllerDeadzone.Value, controllerLook = controllerLook.Value, controllerTrigger = controllerTrigger.Value, invertLookY = invertLookY.Checked, controllerLeftCenterX = controllerService.LeftCenterX, controllerLeftCenterY = controllerService.LeftCenterY, controllerRightCenterX = controllerService.RightCenterX, controllerRightCenterY = controllerService.RightCenterY };
             File.WriteAllText(settingsPath, JsonSerializer.Serialize(data, new JsonSerializerOptions { WriteIndented = true }));
         }
         catch (Exception ex) { Program.Log("Settings save failed: " + ex.Message); }

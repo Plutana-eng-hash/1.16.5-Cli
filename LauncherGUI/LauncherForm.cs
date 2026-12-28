@@ -294,7 +294,8 @@ public sealed class LauncherForm : Form
     {
         bool low = preset == "Low-end", high = preset == "High-end";
         if (preset == "Custom") return;
-        memory.Value = low ? 2 : high ? 8 : 4;
+        // Keep the heap conservative: larger allocations do not automatically improve FPS.
+        memory.Value = low ? 1 : high ? 4 : 3;
         renderDistance.Value = low ? 6 : high ? 20 : 12;
         maxFps.Value = low ? 60 : high ? 240 : 120;
         graphicsMode.SelectedItem = low ? "Fast" : "Fancy";

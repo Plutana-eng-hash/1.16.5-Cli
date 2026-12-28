@@ -20,6 +20,7 @@ screen = require(unique("PlutanaScreen"), "in-game menu")
 settings = require(unique("PlutanaSettings"), "settings implementation")
 hooks = require(unique("PlutanaHooks"), "render/gameplay hooks")
 loading = require(unique("PlutanaLoadingScreen"), "loading screen")
+loading_patch = Path("../tools/fix_loading_screen.py").read_text(encoding="utf-8")
 reload_screen = require(unique("ResourceLoadProgressGui"), "Minecraft resource reload screen")
 camera = require(unique("ActiveRenderInfo"), "third-person camera collision method")
 world_renderer = require(unique("WorldRenderer"), "world ESP render integration")
@@ -48,9 +49,10 @@ checks = [
     (hooks, "performanceProfile==2", "performance-profile scan throttling"),
     (settings, "performance.profile", "persisted performance profile"),
     (screen, "Client profile:", "performance profile selector"),
-    (loading, 'getDeclaredField("reload")', "live Minecraft resource reload task"),
-    (loading, 'getActualProgress', "live resource reload progress source"),
-    (loading, ' + "%"', "loading percentage label"),
+    (loading, 'getDeclaredField("currentProgress")', "Minecraft 1.16.5 loading progress fallback"),
+    (loading_patch, 'getDeclaredField("reload")', "live Minecraft resource reload task"),
+    (loading_patch, 'getActualProgress', "live resource reload progress source"),
+    (loading_patch, ' + "%"', "loading percentage label"),
     (loading, "loading_forest.png", "existing forest loading artwork"),
     (loading, "0xFFFFFFFF", "white loading progress fill"),
     (reload_screen, "PlutanaLoadingScreen.render(", "loading screen render hook"),

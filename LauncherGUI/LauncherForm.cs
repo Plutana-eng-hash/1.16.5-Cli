@@ -85,6 +85,9 @@ public sealed class LauncherForm : Form
         MaximizeBox = false;
         BuildShell();
         controllerHotkey.Items.AddRange(new object[] { "F6", "F7", "F8", "F9", "F10", "F11", "F12" });
+        performancePreset.Items.AddRange(new object[] { "Low-end", "Balanced", "High-end", "Custom" });
+        graphicsMode.Items.AddRange(new object[] { "Fast", "Fancy" });
+        particlesMode.Items.AddRange(new object[] { "Minimal", "Decreased", "All" });
         LoadSettings();
         if (controllerHotkey.SelectedItem == null) controllerHotkey.SelectedItem = "F8";
         LoadVersions();
@@ -247,8 +250,6 @@ public sealed class LauncherForm : Form
         var card = Card(0, 68, 780, 850); pageHost.Controls.Add(card);
         int y = 20;
         AddFieldLabel(card, "PERFORMANCE PRESET", ref y);
-        performancePreset.Items.Clear();
-        performancePreset.Items.AddRange(new object[] { "Low-end", "Balanced", "High-end", "Custom" });
         performancePreset.Location = new Point(22, y); StyleCombo(performancePreset); card.Controls.Add(performancePreset);
         performancePreset.SelectedIndexChanged += (_, _) => ApplyPerformancePreset(performancePreset.SelectedItem?.ToString() ?? "Custom");
         y += 52;
@@ -262,10 +263,8 @@ public sealed class LauncherForm : Form
         maxFps.Location = new Point(22, y); maxFps.BackColor = Surface; maxFps.ValueChanged += (_, _) => { maxFpsValue.Text = maxFps.Value + " FPS"; MarkCustomPreset(); }; card.Controls.Add(maxFps);
         maxFpsValue.Location = new Point(320, y + 12); card.Controls.Add(maxFpsValue); y += 62;
         AddFieldLabel(card, "GRAPHICS QUALITY", ref y);
-        graphicsMode.Items.Clear(); graphicsMode.Items.AddRange(new object[] { "Fast", "Fancy" });
         graphicsMode.Location = new Point(22, y); StyleCombo(graphicsMode); graphicsMode.SelectedIndexChanged += (_, _) => MarkCustomPreset(); card.Controls.Add(graphicsMode);
         AddFieldLabel(card, "PARTICLE QUALITY", ref y);
-        particlesMode.Items.Clear(); particlesMode.Items.AddRange(new object[] { "Minimal", "Decreased", "All" });
         particlesMode.Location = new Point(250, y - 22); StyleCombo(particlesMode); particlesMode.SelectedIndexChanged += (_, _) => MarkCustomPreset(); card.Controls.Add(particlesMode); y += 48;
         smoothLighting.Location = new Point(22, y); smoothLighting.CheckedChanged += (_, _) => MarkCustomPreset(); card.Controls.Add(smoothLighting);
         enableVsync.Location = new Point(250, y); enableVsync.CheckedChanged += (_, _) => MarkCustomPreset(); card.Controls.Add(enableVsync); y += 36;

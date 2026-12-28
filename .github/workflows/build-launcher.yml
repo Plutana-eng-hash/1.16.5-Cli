@@ -123,12 +123,13 @@ jobs:
           Compress-Archive -Path (Join-Path $root "*") -DestinationPath $zip -Force
           Write-Host "Package created. The launcher EXE was not started during this build."
 
-      - name: Upload complete portable client folder
+      - name: Upload portable client folder (single-archive artifact)
         uses: actions/upload-artifact@v4
         with:
           name: Plutana-Client-Windows-x64
-          path: dist/Plutana-Client-Windows-x64.zip
+          path: dist/Plutana-Client/
           if-no-files-found: error
+          include-hidden-files: true
           retention-days: 30
 
       - name: Publish portable client release

@@ -39,23 +39,14 @@ func emitFileProgress(status, name string, done, total int64) {
 }
 type downloadItem struct { url, path, hash string }
 func parallelDownloads(items []downloadItem, limit int) error {
-    if len(items) == 0 { return nil }
-    if limit < 1 { limit = 1 }
-    sem := make(chan struct{}, limit)
-    errs := make([]error, len(items))
-    var wg sync.WaitGroup
-    for i, item := range items {
-        wg.Add(1)
-        go func(i int, item downloadItem) {
-            defer wg.Done()
-            sem <- struct{}{}
-            defer func(){ <-sem }()
-            errs[i] = download(item.url, item.path, item.hash)
-        }(i, item)
-    }
-    wg.Wait()
-    for _, err := range errs { if err != nil { return err } }
-    return nil
+	if len(items) == 0 { return nil }
+	if limit < 1 { limit = 1 }; if limit > 8 { limit = 8 }
+	type job struct { index int; item downloadItem }
+	jobs := make(chan job); errs := make([]error, len(items)); var wg sync.WaitGroup
+	workers := limit; if workers > len(items) { workers = len(items) }
+	for w := 0; w < workers; w++ { wg.Add(1); go func() { defer wg.Done(); for j := range jobs { errs[j.index] = download(j.item.url, j.item.path, j.item.hash) } }() }
+	for i, item := range items { jobs <- job{i, item} }; close(jobs); wg.Wait()
+	for _, err := range errs { if err != nil { return err } }; return nil
 }
 func get(url string) (*http.Response,error) { req,_:=http.NewRequest("GET",url,nil); req.Header.Set("User-Agent","PlutanaLauncher/1.0"); return client.Do(req) }
 func renderProgress(name string, done, total int64) {
@@ -66,27 +57,27 @@ func renderProgress(name string, done, total int64) {
 	if total > 0 { fmt.Printf("\r  [%s] %3d%%  %s / %s  %s", bar, pct, humanBytes(done), humanBytes(total), name) } else { fmt.Printf("\r  [%s] %s  %s", bar, humanBytes(done), name) }
 }
 func humanBytes(n int64) string { if n < 1024*1024 { return fmt.Sprintf("%.0f KB", float64(n)/1024) }; return fmt.Sprintf("%.1f MB", float64(n)/(1024*1024)) }
-func download(url,path,hash string) (retErr error) {
-    name := filepath.ToSlash(path)
-    emitFileProgress("start", name, 0, 0)
-    defer func(){ if retErr != nil { emitFileProgress("failed", name, 0, 0) } }()
-    if url=="" { return errors.New("download URL missing") }
-    if st,e:=os.Stat(path); e==nil && st.Size()>0 {
-        if hash=="" || validHash(path,hash) { emitFileProgress("done", name, st.Size(), st.Size()); return nil }
-    }
-    if err:=os.MkdirAll(filepath.Dir(path),0755); err!=nil{return err}
-    resp,e:=get(url); if e!=nil{return fmt.Errorf("request %s: %w",url,e)}; defer resp.Body.Close()
-    if resp.StatusCode!=http.StatusOK{return fmt.Errorf("HTTP %s downloading %s",resp.Status,filepath.Base(path))}
-    tmp:=path+".part"; f,e:=os.Create(tmp); if e!=nil{return e}
-    buf:=make([]byte,256*1024); var done int64
-    lastProgress := time.Now()
-    for { n,re:=resp.Body.Read(buf); if n>0 { wn,we:=f.Write(buf[:n]); done+=int64(wn); if time.Since(lastProgress) >= 180*time.Millisecond { emitFileProgress("progress", name, done, resp.ContentLength); lastProgress = time.Now() }; if we!=nil { f.Close();os.Remove(tmp);return we }; if wn!=n { f.Close();os.Remove(tmp);return io.ErrShortWrite } }; if re==io.EOF { break }; if re!=nil { f.Close();os.Remove(tmp);return re } }
-    if e=f.Close();e!=nil{os.Remove(tmp);return e}
-    emitFileProgress("progress", name, done, resp.ContentLength)
-    if hash!=""&&!validHash(tmp,hash){os.Remove(tmp);return errors.New("SHA-1 verification failed: "+filepath.Base(path))}
-    if e=os.Rename(tmp,path);e!=nil{return e}
-    emitFileProgress("done", name, done, done)
-    return nil
+func download(url, path, hash string) (retErr error) {
+	name := filepath.ToSlash(path); emitFileProgress("start", name, 0, 0)
+	defer func(){ if retErr != nil { emitFileProgress("failed", name, 0, 0) } }()
+	if url == "" { return errors.New("download URL missing") }
+	if st, e := os.Stat(path); e == nil && st.Size() > 0 && (hash == "" || validHash(path, hash)) { emitFileProgress("done", name, st.Size(), st.Size()); return nil }
+	if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil { return err }
+	tmp := path + ".part"; var lastErr error
+	for attempt := 1; attempt <= 3; attempt++ {
+		resp, e := get(url)
+		if e != nil { lastErr = e } else if resp.StatusCode != http.StatusOK { lastErr = fmt.Errorf("HTTP %s downloading %s", resp.Status, filepath.Base(path)); resp.Body.Close() } else {
+			f, ce := os.Create(tmp); if ce != nil { resp.Body.Close(); return ce }
+			buf := make([]byte, 256*1024); var done int64; lastProgress := time.Now(); lastErr = nil
+			for { n, re := resp.Body.Read(buf); if n > 0 { wn, we := f.Write(buf[:n]); done += int64(wn); if time.Since(lastProgress) >= 350*time.Millisecond { emitFileProgress("progress", name, done, resp.ContentLength); lastProgress = time.Now() }; if we != nil { lastErr = we; break }; if wn != n { lastErr = io.ErrShortWrite; break } }; if re == io.EOF { break }; if re != nil { lastErr = re; break } }
+			resp.Body.Close(); if ce = f.Close(); lastErr == nil && ce != nil { lastErr = ce }
+			if lastErr == nil && hash != "" && !validHash(tmp, hash) { lastErr = fmt.Errorf("SHA-1 verification failed: %s (attempt %d/3)", filepath.Base(path), attempt) }
+			if lastErr == nil { emitFileProgress("progress", name, done, resp.ContentLength); if e = os.Rename(tmp, path); e != nil { return e }; emitFileProgress("done", name, done, done); return nil }
+			os.Remove(tmp)
+		}
+		if attempt < 3 { time.Sleep(time.Duration(attempt) * 350 * time.Millisecond) }
+	}
+	if lastErr == nil { lastErr = errors.New("download failed after 3 attempts") }; return lastErr
 }
 func validHash(path,want string)bool{ f,e:=os.Open(path);if e!=nil{return false};defer f.Close();h:=sha1.New();io.Copy(h,f);return strings.EqualFold(hex.EncodeToString(h.Sum(nil)),want) }
 func allowed(rules []Rule)bool{if len(rules)==0{return true};ok:=false;for _,r:=range rules{match:=r.OS.Name==""||r.OS.Name=="windows";if match&&r.Action=="allow"{ok=true};if match&&r.Action=="disallow"{ok=false}};return ok}
@@ -109,7 +100,7 @@ func ensureAssets(v Version,mc string)error{
         u:="https://resources.download.minecraft.net/"+o.Hash[:2]+"/"+o.Hash
         items=append(items, downloadItem{u,p,o.Hash})
     }
-    if e=parallelDownloads(items, 16); e!=nil { return e }
+    if e=parallelDownloads(items, 8); e!=nil { return e }
 	return nil
 }
 func setupLibraries(v Version,mc,jar string)(string,string,error){
@@ -145,7 +136,7 @@ func setupLibraries(v Version,mc,jar string)(string,string,error){
             }
         }
     }
-    if e:=parallelDownloads(items,8);e!=nil{return "","",e}
+    if e:=parallelDownloads(items,6);e!=nil{return "","",e}
     for _,p:=range nativeFiles { if e:=extractNatives(p,nativeDir);e!=nil{return "","",e} }
     return strings.Join(cp,string(os.PathListSeparator)),nativeDir,nil
 }

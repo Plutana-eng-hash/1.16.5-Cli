@@ -44,7 +44,7 @@ Extract the ZIP into `.minecraft/versions/Plutana-1.16.5/`. The directory must c
 
 ## Windows launcher
 
-The Windows launcher is a self-contained **Windows Forms EXE** built from `LauncherGUI/`. It uses a dark Plutana-style interface with Home, Settings, and Console pages, a client-file check, launch status, and a live output console.
+The Windows launcher is a self-contained **Windows Forms EXE** built from `LauncherGUI/`. It uses a dark Plutana-style interface with Home, Versions, Profile, Settings, Controller, and Console pages, a client-file check, launch status, and a live output console.
 
 Keep these three files together in one folder:
 
@@ -52,6 +52,10 @@ Keep these three files together in one folder:
 - `Plutana-1.16.5.jar`
 - `Plutana-1.16.5.json`
 
-The launcher reads the matching JSON and JAR from its own folder. It does not replace, rename, or move either client file. The embedded launch engine downloads missing Minecraft libraries/assets into the selected game directory and launches the standalone client. The Settings page supports an offline profile name, memory allocation, game directory, portable Java 8 installation/preference, and a custom Java executable path. Settings are saved in the user's AppData folder.
+The launcher reads the matching JSON and JAR from its own folder. It does not replace, rename, or move either client file. The embedded launch engine downloads missing Minecraft libraries/assets into the selected game directory and launches the standalone client. The Profile page currently supports an offline player name and remote avatar/skin preview. **It does not yet upload or apply a custom in-game skin.** Java Edition's vanilla offline profile cannot use a custom skin on multiplayer servers; proper skin support needs either Microsoft/Minecraft account authentication and a supported skin upload flow, or a client-side skin implementation. The launcher must not claim that a preview is an applied skin.
+
+The Settings page includes Low-end, Balanced, High-end, and Custom presets, plus individual controls for Java memory, render distance, FPS cap, graphics quality, particles, smooth lighting, VSync, and fullscreen. These graphics settings are written to the Minecraft 1.16.5 `options.txt` file before launch. Game directory, portable Java 8 preference, and custom Java executable path are also supported. Settings are saved in the user's AppData folder.
+
+The controller service stops polling entirely while disabled, reducing unnecessary background work. When enabled, it continues to poll controller input and releases injected controls when Minecraft loses focus or the device disconnects.
 
 Run the **Build Plutana Launcher (Windows Forms EXE)** GitHub Actions workflow to build the self-contained Windows x64 executable. The launcher workflow is independent from the Minecraft client build.

@@ -55,6 +55,9 @@ public sealed class LauncherForm : Form
     private readonly Dictionary<string, (Panel Row, Panel Fill, Label State, Label Name)> downloadRows = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, (long Done, long Total, string State, DateTime Updated)> downloadProgress = new(StringComparer.OrdinalIgnoreCase);
     private readonly List<string> activeDownloadOrder = new();
+    private readonly List<string> completedRowOrder = new();
+    private int completedDownloadCount;
+    private int failedDownloadCount;
     private readonly Label currentInstallName = MakeLabel("WAITING FOR INSTALLATION", 11, true, White);
     private readonly Label currentInstallState = MakeLabel("IDLE", 8, true, Muted);
     private readonly Label currentInstallDetails = MakeLabel("Installation tasks will appear here.", 8, false, Muted);
@@ -513,7 +516,9 @@ public sealed class LauncherForm : Form
         var subtitle = MakeLabel("Live installation progress · active downloads first · completed tasks below", 9, false, Muted);
         subtitle.Location = new Point(2, 36); pageHost.Controls.Add(subtitle);
         var frame = Card(0, 62, 780, 510); frame.Padding = new Padding(14); pageHost.Controls.Add(frame);
-        downloadList.Controls.Clear(); downloadRows.Clear(); downloadProgress.Clear(); activeDownloadOrder.Clear();
+        foreach (Control oldRow in downloadList.Controls) oldRow.Dispose();
+        downloadList.Controls.Clear(); downloadRows.Clear(); downloadProgress.Clear(); activeDownloadOrder.Clear(); completedRowOrder.Clear();
+        completedDownloadCount = 0; failedDownloadCount = 0;
         currentInstallPanel.Controls.Clear();
         currentInstallName.Location = new Point(18, 12); currentInstallState.Location = new Point(570, 14); currentInstallState.Width = 130; currentInstallState.TextAlign = ContentAlignment.TopRight;
         currentInstallDetails.Location = new Point(18, 72);
@@ -743,17 +748,38 @@ public sealed class LauncherForm : Form
                 track.Controls.Add(fill); item.Controls.Add(name); item.Controls.Add(stateLabel); item.Controls.Add(track);
                 row = (item, fill, stateLabel, name); downloadRows[key] = row; downloadList.Controls.Add(item);
             }
-            downloadProgress[key] = (done, total, state, DateTime.UtcNow);
             if (state is "start" or "progress")
             {
+                downloadProgress[key] = (done, total, state, DateTime.UtcNow);
                 activeDownloadOrder.Remove(key);
                 activeDownloadOrder.Add(key);
+                completedRowOrder.Remove(key);
                 downloadList.Controls.SetChildIndex(row.Row, 0);
             }
             else
             {
+                if (row.State.Text is not ("DONE" or "FAILED"))
+                {
+                    if (state == "done") completedDownloadCount++;
+                    if (state == "failed") failedDownloadCount++;
+                }
+                downloadProgress.Remove(key);
                 activeDownloadOrder.Remove(key);
+                completedRowOrder.Remove(key);
+                completedRowOrder.Add(key);
                 downloadList.Controls.SetChildIndex(row.Row, Math.Max(0, downloadList.Controls.Count - 1));
+                // Hundreds of tiny asset files can be installed; retain only the latest completed rows.
+                while (completedRowOrder.Count > 10)
+                {
+                    var oldKey = completedRowOrder[0];
+                    completedRowOrder.RemoveAt(0);
+                    if (downloadRows.TryGetValue(oldKey, out var oldRow))
+                    {
+                        downloadList.Controls.Remove(oldRow.Row);
+                        oldRow.Row.Dispose();
+                        downloadRows.Remove(oldKey);
+                    }
+                }
             }
             var percent = total > 0 ? (int)Math.Clamp(done * 100L / total, 0, 100) : 0;
             var color = state switch { "done" => Color.FromArgb(55, 190, 95), "failed" => Color.FromArgb(225, 65, 65), _ => Color.FromArgb(255, 205, 55) };
@@ -783,11 +809,9 @@ public sealed class LauncherForm : Form
                 {
                     currentInstallName.Text = Path.GetFileName(latest.Key.Replace('/', Path.DirectorySeparatorChar));
                     currentInstallFill.Width = latest.Value.State == "done" ? 684 : 0;
-                    var failed = downloadProgress.Count(x => x.Value.State == "failed");
-                    var complete = downloadProgress.Count(x => x.Value.State == "done");
-                    currentInstallState.ForeColor = failed > 0 ? Color.FromArgb(225, 65, 65) : Color.FromArgb(55, 190, 95);
-                    currentInstallState.Text = failed > 0 ? "ATTENTION" : "COMPLETE";
-                    currentInstallDetails.Text = $"{complete} completed · {failed} failed";
+                    currentInstallState.ForeColor = failedDownloadCount > 0 ? Color.FromArgb(225, 65, 65) : Color.FromArgb(55, 190, 95);
+                    currentInstallState.Text = failedDownloadCount > 0 ? "ATTENTION" : "COMPLETE";
+                    currentInstallDetails.Text = $"{completedDownloadCount} completed · {failedDownloadCount} failed";
                 }
             }
 

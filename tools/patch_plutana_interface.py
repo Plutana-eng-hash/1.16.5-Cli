@@ -90,12 +90,12 @@ _, render_open, render_close = method_span(t, render_pattern, "MainMenuScreen.re
 body = t[render_open + 1:render_close]
 if "PLUTANA_TITLE_GLASS" not in body:
     overlay = """
-        // PLUTANA_TITLE_GLASS: restrained title-screen branding, preserving vanilla panorama and buttons.
-        net.minecraft.client.gui.AbstractGui.fill(MATRIX, 12, 12, 174, 58, 0xA91A3045);
-        net.minecraft.client.gui.AbstractGui.fill(MATRIX, 12, 12, 174, 13, 0xFF65CBE0);
-        net.minecraft.client.gui.AbstractGui.fill(MATRIX, 13, 14, 173, 15, 0x36FFFFFF);
-        this.font.drawStringWithShadow(MATRIX, "PLUTANA", 22, 22, 0xFFF5FAFF);
-        this.font.drawStringWithShadow(MATRIX, "CLIENT  /  MINECRAFT 1.16.5", 22, 39, 0xFFC8D8E8);
+        // PLUTANA_TITLE_TEXT: text-only branding; no panel, logo tile, or background overlay.
+        MATRIX.push();
+        MATRIX.translate(18.0D, 18.0D, 0.0D);
+        MATRIX.scale(1.65F, 1.65F, 1.0F);
+        this.font.drawStringWithShadow(MATRIX, "PLUTANA{}", 0, 0, 0xFFFFFFFF);
+        MATRIX.pop();
         """.replace("MATRIX", stack)
     t = t[:render_close] + overlay + t[render_close:]
 title.write_text(t, encoding="utf-8")

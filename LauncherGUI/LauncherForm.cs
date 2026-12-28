@@ -3,6 +3,7 @@ using System.Reflection;
 using System.Text.Json;
 using System.Text;
 using System.Text.RegularExpressions;
+using System.Collections.Concurrent;
 using Microsoft.Web.WebView2.WinForms;
 
 namespace PlutanaLauncher;
@@ -52,6 +53,9 @@ public sealed class LauncherForm : Form
     private const string Controller3DUrl = "https://online-controller-tester.vercel.app/";
     private readonly System.Windows.Forms.Timer controllerRefresh = new() { Interval = 1500 };
     private readonly FlowLayoutPanel downloadList = new() { Location = new Point(14, 126), Size = new Size(720, 142), FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoScroll = true, BackColor = Surface };
+    private readonly ToolTip downloadHover = new() { AutoPopDelay = 12000, InitialDelay = 350, ReshowDelay = 100, ShowAlways = true };
+    private readonly ConcurrentQueue<string> pendingDownloadEvents = new();
+    private readonly System.Windows.Forms.Timer downloadUiTimer = new() { Interval = 120 };
     private readonly Dictionary<string, (Panel Row, Panel Fill, Label State, Label Name)> downloadRows = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, (long Done, long Total, string State, DateTime Updated)> downloadProgress = new(StringComparer.OrdinalIgnoreCase);
     private readonly List<string> activeDownloadOrder = new();
@@ -106,9 +110,11 @@ public sealed class LauncherForm : Form
         LoadVersions();
         ShowPage("Home");
         Shown += (_, _) => { Program.Log("Launcher window shown."); UpdateAvatar(username.Text); };
-        FormClosing += (_, _) => { SaveSettings(); controllerRefresh.Stop(); controllerService.Dispose(); };
+        FormClosing += (_, _) => { SaveSettings(); controllerRefresh.Stop(); downloadUiTimer.Stop(); controllerService.Dispose(); };
         controllerRefresh.Tick += (_, _) => RefreshControllerStatus();
         controllerRefresh.Start();
+        downloadUiTimer.Tick += (_, _) => DrainDownloadEvents();
+        downloadUiTimer.Start();
     }
 
     private void BuildShell()
@@ -719,12 +725,22 @@ public sealed class LauncherForm : Form
         if (InvokeRequired) { BeginInvoke(new Action(() => AppendLog(line))); return; }
         if (line.StartsWith("PLUTANA_FILE|", StringComparison.Ordinal))
         {
-            UpdateDownloadProgress(line);
+            pendingDownloadEvents.Enqueue(line);
             return;
         }
         Program.Log(line);
         log.AppendText(line + Environment.NewLine); log.SelectionStart = log.TextLength; log.ScrollToCaret();
     }
+    private void DrainDownloadEvents()
+    {
+        var processed = 0;
+        while (processed < 48 && pendingDownloadEvents.TryDequeue(out var line))
+        {
+            UpdateDownloadProgress(line);
+            processed++;
+        }
+    }
+
     private void UpdateDownloadProgress(string line)
     {
         try
@@ -740,12 +756,15 @@ public sealed class LauncherForm : Form
             long.TryParse(parts[3], out var done); long.TryParse(parts[4], out var total);
             if (!downloadRows.TryGetValue(key, out var row))
             {
-                var item = new Panel { Width = 690, Height = 42, BackColor = Surface };
-                var name = MakeLabel(file, 8.5f, true, White); name.Location = new Point(2, 0); name.Width = 535; name.Height = 18;
+                var item = new Panel { Width = 690, Height = 44, BackColor = Surface, Cursor = Cursors.Hand };
+                var name = MakeLabel(file, 8.5f, true, White); name.Location = new Point(2, 0); name.Width = 535; name.Height = 17;
+                var pathLabel = MakeLabel(key, 6.8f, false, Muted); pathLabel.Location = new Point(2, 17); pathLabel.Width = 675; pathLabel.Height = 12; pathLabel.AutoEllipsis = true;
                 var stateLabel = MakeLabel("WAITING", 7.5f, true, Muted); stateLabel.Location = new Point(545, 1); stateLabel.Width = 135; stateLabel.TextAlign = ContentAlignment.TopRight;
-                var track = new Panel { Location = new Point(2, 24), Size = new Size(678, 8), BackColor = Color.FromArgb(48, 48, 48) };
-                var fill = new Panel { Location = Point.Empty, Size = new Size(0, 8), BackColor = Color.FromArgb(255, 205, 55) };
-                track.Controls.Add(fill); item.Controls.Add(name); item.Controls.Add(stateLabel); item.Controls.Add(track);
+                var track = new Panel { Location = new Point(2, 32), Size = new Size(678, 7), BackColor = Color.FromArgb(48, 48, 48) };
+                var fill = new Panel { Location = Point.Empty, Size = new Size(0, 7), BackColor = Color.FromArgb(255, 205, 55) };
+                track.Controls.Add(fill); item.Controls.Add(name); item.Controls.Add(pathLabel); item.Controls.Add(stateLabel); item.Controls.Add(track);
+                var hoverText = "FILE: " + file + Environment.NewLine + "LOCATION: " + key + Environment.NewLine + "STATUS: queued";
+                downloadHover.SetToolTip(item, hoverText); downloadHover.SetToolTip(name, hoverText); downloadHover.SetToolTip(pathLabel, hoverText);
                 row = (item, fill, stateLabel, name); downloadRows[key] = row; downloadList.Controls.Add(item);
             }
             if (state is "start" or "progress")
@@ -769,7 +788,7 @@ public sealed class LauncherForm : Form
                 completedRowOrder.Add(key);
                 downloadList.Controls.SetChildIndex(row.Row, Math.Max(0, downloadList.Controls.Count - 1));
                 // Hundreds of tiny asset files can be installed; retain only the latest completed rows.
-                while (completedRowOrder.Count > 10)
+                while (completedRowOrder.Count > 12)
                 {
                     var oldKey = completedRowOrder[0];
                     completedRowOrder.RemoveAt(0);
@@ -786,7 +805,9 @@ public sealed class LauncherForm : Form
             row.Fill.BackColor = color;
             row.Fill.Width = state == "done" ? 678 : (int)(678 * percent / 100.0);
             row.State.ForeColor = color;
-            row.State.Text = state switch { "done" => "DONE", "failed" => "FAILED", _ => total > 0 ? $"DOWNLOADING  {percent}%" : "PREPARING" };
+            row.State.Text = state switch { "done" => "DONE", "failed" => "FAILED", _ => total > 0 ? $"DOWNLOADING  {percent}%" : "QUEUED" };
+            var hoverText = "FILE: " + file + Environment.NewLine + "LOCATION: " + key + Environment.NewLine + "STATUS: " + row.State.Text + (total > 0 ? Environment.NewLine + FormatBytes(done) + " / " + FormatBytes(total) : "");
+            downloadHover.SetToolTip(row.Row, hoverText); downloadHover.SetToolTip(row.Name, hoverText);
 
             if (activeDownloadOrder.Count > 0)
             {
@@ -798,9 +819,9 @@ public sealed class LauncherForm : Form
                 currentInstallFill.Width = active.Total > 0 ? (int)(684 * activePercent / 100.0) : 0;
                 currentInstallState.ForeColor = Color.FromArgb(255, 205, 55);
                 currentInstallState.Text = active.Total > 0 ? $"INSTALLING  {activePercent}%" : "PREPARING";
-                currentInstallDetails.Text = active.Total > 0
-                    ? $"{FormatBytes(active.Done)} of {FormatBytes(active.Total)} · {activeDownloadOrder.Count} tasks in progress"
-                    : $"{activeDownloadOrder.Count} tasks in progress";
+                var activeNames = string.Join("  ·  ", activeDownloadOrder.Take(3).Select(k => Path.GetFileName(k.Replace('/', Path.DirectorySeparatorChar))));
+                if (activeDownloadOrder.Count > 3) activeNames += $"  +{activeDownloadOrder.Count - 3} more";
+                currentInstallDetails.Text = active.Total > 0 ? $"{FormatBytes(active.Done)} / {FormatBytes(active.Total)}    ·    {activeNames}" : activeNames;
             }
             else
             {

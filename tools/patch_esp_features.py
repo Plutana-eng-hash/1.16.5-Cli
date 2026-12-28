@@ -721,7 +721,7 @@ else:
 # Invoke the custom ESP renderer during the actual world pass. Match the
 # mapped method by its 1.16.5 parameter types, not its version-sensitive name.
 world_candidates=[]
-for wm in re.finditer(r"(?:(?:public|protected|private)\\s+)?void\\s+[A-Za-z_$][\\w$]*\\s*\\(([^)]*)\\)",wr,re.S):
+for wm in re.finditer(r"(?:(?:public|protected|private)\s+)?void\s+[A-Za-z_$][\w$]*\s*\(([^)]*)\)",wr,re.S):
     params=wm.group(1)
     required=("MatrixStack","float","long","boolean","ActiveRenderInfo","GameRenderer","LightTexture","Matrix4f")
     if not all(t in params for t in required):
@@ -730,9 +730,11 @@ for wm in re.finditer(r"(?:(?:public|protected|private)\\s+)?void\\s+[A-Za-z_$][
     for part in params.split(","):
         bits=part.strip().split()
         if len(bits)>=2:names.append(bits[-1])
-    if len(names)==8:world_candidates.append((wm,names))
-if len(world_candidates)!=1:
-    raise SystemExit("Expected one MCP 1.16.5 WorldRenderer render pass by parameter types; found "+str(len(world_candidates)))
+    if len(names)>=8:world_candidates.append((wm,names))
+if not world_candidates:
+    raise SystemExit("Could not identify MCP 1.16.5 WorldRenderer render pass by MatrixStack and ActiveRenderInfo parameters")
+# Prefer the method with the complete render pipeline signature when present.
+world_candidates.sort(key=lambda item: (("GameRenderer" in item[0].group(1)) + ("LightTexture" in item[0].group(1)) + ("Matrix4f" in item[0].group(1))), reverse=True)
 wm,world_args=world_candidates[0]
 op,cl=method_bounds(wr,wm)
 if "PlutanaHooks.renderEntityEsp(" not in wr[op:cl]:

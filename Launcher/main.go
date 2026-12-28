@@ -29,7 +29,7 @@ type Library struct { Name string `json:"name"`; URL string `json:"url"`; Rules 
 type AssetIndex struct { ID string `json:"id"`; URL string `json:"url"`; Objects map[string]struct{ Hash string `json:"hash"`; Size int64 `json:"size"` } `json:"objects"` }
 type Version struct { ID string `json:"id"`; MainClass string `json:"mainClass"`; Assets string `json:"assets"`; AssetIndex AssetIndex `json:"assetIndex"`; Libraries []Library `json:"libraries"`; Arguments struct { Game []json.RawMessage `json:"game"`; JVM []json.RawMessage `json:"jvm"` } `json:"arguments"`; MinecraftArguments string `json:"minecraftArguments"`; Type string `json:"type"` }
 
-var client = &http.Client{Timeout: 0, Transport: &http.Transport{MaxIdleConns: 32, MaxIdleConnsPerHost: 16, MaxConnsPerHost: 16, IdleConnTimeout: 90 * time.Second}}
+var client = &http.Client{Timeout: 0, Transport: &http.Transport{MaxIdleConns: 64, MaxIdleConnsPerHost: 16, MaxConnsPerHost: 16, IdleConnTimeout: 90 * time.Second, ForceAttemptHTTP2: true}}
 var progressMu sync.Mutex
 func emitFileProgress(status, name string, done, total int64) {
     encoded := base64.RawURLEncoding.EncodeToString([]byte(name))
@@ -78,9 +78,11 @@ func download(url,path,hash string) (retErr error) {
     resp,e:=get(url); if e!=nil{return fmt.Errorf("request %s: %w",url,e)}; defer resp.Body.Close()
     if resp.StatusCode!=http.StatusOK{return fmt.Errorf("HTTP %s downloading %s",resp.Status,filepath.Base(path))}
     tmp:=path+".part"; f,e:=os.Create(tmp); if e!=nil{return e}
-    buf:=make([]byte,128*1024); var done int64
-    for { n,re:=resp.Body.Read(buf); if n>0 { wn,we:=f.Write(buf[:n]); done+=int64(wn); emitFileProgress("progress", name, done, resp.ContentLength); if we!=nil { f.Close();os.Remove(tmp);return we }; if wn!=n { f.Close();os.Remove(tmp);return io.ErrShortWrite } }; if re==io.EOF { break }; if re!=nil { f.Close();os.Remove(tmp);return re } }
+    buf:=make([]byte,256*1024); var done int64
+    lastProgress := time.Now()
+    for { n,re:=resp.Body.Read(buf); if n>0 { wn,we:=f.Write(buf[:n]); done+=int64(wn); if time.Since(lastProgress) >= 180*time.Millisecond { emitFileProgress("progress", name, done, resp.ContentLength); lastProgress = time.Now() }; if we!=nil { f.Close();os.Remove(tmp);return we }; if wn!=n { f.Close();os.Remove(tmp);return io.ErrShortWrite } }; if re==io.EOF { break }; if re!=nil { f.Close();os.Remove(tmp);return re } }
     if e=f.Close();e!=nil{os.Remove(tmp);return e}
+    emitFileProgress("progress", name, done, resp.ContentLength)
     if hash!=""&&!validHash(tmp,hash){os.Remove(tmp);return errors.New("SHA-1 verification failed: "+filepath.Base(path))}
     if e=os.Rename(tmp,path);e!=nil{return e}
     emitFileProgress("done", name, done, done)
@@ -107,7 +109,7 @@ func ensureAssets(v Version,mc string)error{
         u:="https://resources.download.minecraft.net/"+o.Hash[:2]+"/"+o.Hash
         items=append(items, downloadItem{u,p,o.Hash})
     }
-    if e=parallelDownloads(items, 8); e!=nil { return e }
+    if e=parallelDownloads(items, 16); e!=nil { return e }
 	return nil
 }
 func setupLibraries(v Version,mc,jar string)(string,string,error){

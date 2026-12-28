@@ -247,6 +247,7 @@ public sealed class LauncherForm : Form
 
     private void WireSettingsEvents()
     {
+        performancePreset.SelectedIndexChanged += (_, _) => ApplyPerformancePreset(performancePreset.SelectedItem?.ToString() ?? "Custom");
         memory.ValueChanged += (_, _) => { memoryValue.Text = memory.Value + " GB"; MarkCustomPreset(); };
         renderDistance.ValueChanged += (_, _) => { renderDistanceValue.Text = renderDistance.Value + " chunks"; MarkCustomPreset(); };
         maxFps.ValueChanged += (_, _) => { maxFpsValue.Text = maxFps.Value + " FPS"; MarkCustomPreset(); };
@@ -263,25 +264,23 @@ public sealed class LauncherForm : Form
         var card = Card(0, 68, 780, 850); pageHost.Controls.Add(card);
         int y = 20;
         AddFieldLabel(card, "PERFORMANCE PRESET", ref y);
-        performancePreset.Location = new Point(22, y); StyleCombo(performancePreset); card.Controls.Add(performancePreset);
-        performancePreset.SelectedIndexChanged += (_, _) => ApplyPerformancePreset(performancePreset.SelectedItem?.ToString() ?? "Custom");
-        y += 52;
+        performancePreset.Location = new Point(22, y); StyleCombo(performancePreset); card.Controls.Add(performancePreset); y += 52;
         AddFieldLabel(card, "JAVA MEMORY ALLOCATION", ref y);
-        memory.Location = new Point(22, y); memory.BackColor = Surface; memory.ValueChanged += (_, _) => { memoryValue.Text = memory.Value + " GB"; }; card.Controls.Add(memory);
+        memory.Location = new Point(22, y); memory.BackColor = Surface; card.Controls.Add(memory);
         memoryValue.Location = new Point(320, y + 12); card.Controls.Add(memoryValue); y += 62;
         AddFieldLabel(card, "RENDER DISTANCE", ref y);
-        renderDistance.Location = new Point(22, y); renderDistance.BackColor = Surface; renderDistance.ValueChanged += (_, _) => { renderDistanceValue.Text = renderDistance.Value + " chunks"; }; card.Controls.Add(renderDistance);
+        renderDistance.Location = new Point(22, y); renderDistance.BackColor = Surface; card.Controls.Add(renderDistance);
         renderDistanceValue.Location = new Point(320, y + 12); card.Controls.Add(renderDistanceValue); y += 62;
         AddFieldLabel(card, "MAXIMUM FPS", ref y);
-        maxFps.Location = new Point(22, y); maxFps.BackColor = Surface; maxFps.ValueChanged += (_, _) => { maxFpsValue.Text = maxFps.Value + " FPS"; }; card.Controls.Add(maxFps);
+        maxFps.Location = new Point(22, y); maxFps.BackColor = Surface; card.Controls.Add(maxFps);
         maxFpsValue.Location = new Point(320, y + 12); card.Controls.Add(maxFpsValue); y += 62;
         AddFieldLabel(card, "GRAPHICS QUALITY", ref y);
-        graphicsMode.Location = new Point(22, y); StyleCombo(graphicsMode); graphicsMode.SelectedIndexChanged += (_, _) => card.Controls.Add(graphicsMode);
+        graphicsMode.Location = new Point(22, y); StyleCombo(graphicsMode); card.Controls.Add(graphicsMode);
         AddFieldLabel(card, "PARTICLE QUALITY", ref y);
-        particlesMode.Location = new Point(250, y - 22); StyleCombo(particlesMode); particlesMode.SelectedIndexChanged += (_, _) => card.Controls.Add(particlesMode); y += 48;
-        smoothLighting.Location = new Point(22, y); smoothLighting.CheckedChanged += (_, _) => card.Controls.Add(smoothLighting);
-        enableVsync.Location = new Point(250, y); enableVsync.CheckedChanged += (_, _) => card.Controls.Add(enableVsync); y += 36;
-        startFullscreen.Location = new Point(22, y); startFullscreen.CheckedChanged += (_, _) => card.Controls.Add(startFullscreen); y += 52;
+        particlesMode.Location = new Point(250, y - 22); StyleCombo(particlesMode); card.Controls.Add(particlesMode); y += 48;
+        smoothLighting.Location = new Point(22, y); card.Controls.Add(smoothLighting);
+        enableVsync.Location = new Point(250, y); card.Controls.Add(enableVsync); y += 36;
+        startFullscreen.Location = new Point(22, y); card.Controls.Add(startFullscreen); y += 52;
         AddFieldLabel(card, "GAME DIRECTORY", ref y);
         gameDirectory.Location = new Point(22, y); StyleTextBox(gameDirectory); card.Controls.Add(gameDirectory);
         var browseGame = MakeButton("BROWSE", Surface2, White, 100, 30); browseGame.Location = new Point(398, y - 2); browseGame.Click += (_, _) => BrowseFolder(gameDirectory); card.Controls.Add(browseGame); y += 56;

@@ -53,6 +53,7 @@ public final class PlutanaLoadingScreen {
             Object reload = reloadField.get(screen);
             if (reload == null) return 0.0F;
             java.lang.reflect.Method method = reload.getClass().getMethod("getActualProgress");
+            method.setAccessible(true);
             Object value = method.invoke(reload);
             if (!(value instanceof Float)) return 0.0F;
             float progress = ((Float)value).floatValue();

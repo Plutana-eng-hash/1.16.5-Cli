@@ -520,7 +520,7 @@ public sealed class LauncherForm : Form
         currentInstallPanel.Controls.Add(currentInstallName); currentInstallPanel.Controls.Add(currentInstallState);
         currentInstallPanel.Controls.Add(currentInstallTrack); currentInstallPanel.Controls.Add(currentInstallDetails);
         frame.Controls.Add(log);
-        log.Location = new Point(14, 282); log.Size = new Size(720, 198); log.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
+        log.Dock = DockStyle.None; log.Location = new Point(14, 282); log.Size = new Size(720, 198); log.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
         frame.Controls.Add(downloadList);
         frame.Controls.Add(currentInstallPanel);
         var clear = MakeButton("CLEAR LOG", Surface2, White, 110, 32); clear.Location = new Point(0, 582); clear.Click += (_, _) => log.Clear(); pageHost.Controls.Add(clear);
@@ -638,10 +638,11 @@ public sealed class LauncherForm : Form
             if (!p.Start()) throw new InvalidOperationException("Could not start launcher engine.");
             Program.Log("Launcher core process started. PID: " + p.Id);
             activeProcess = p;
-            p.BeginOutputReadLine(); p.BeginErrorReadLine();
             launchButton.Enabled = false;
             SetStatus(argument == "--launch" ? "PREPARING GAME" : "INSTALLING JAVA");
             ShowPage("Console");
+            // Build the progress UI before accepting the first asynchronous output events.
+            p.BeginOutputReadLine(); p.BeginErrorReadLine();
             await Task.CompletedTask;
         }
         catch (Exception ex)

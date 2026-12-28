@@ -51,8 +51,15 @@ public sealed class LauncherForm : Form
     private WebView2? controller3DViewer;
     private const string Controller3DUrl = "https://online-controller-tester.vercel.app/";
     private readonly System.Windows.Forms.Timer controllerRefresh = new() { Interval = 1500 };
-    private readonly FlowLayoutPanel downloadList = new() { Dock = DockStyle.Top, Height = 174, FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoScroll = true, BackColor = Surface };
-    private readonly Dictionary<string, (Panel Row, Panel Fill, Label State)> downloadRows = new(StringComparer.OrdinalIgnoreCase);
+    private readonly FlowLayoutPanel downloadList = new() { Location = new Point(14, 126), Size = new Size(720, 142), FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoScroll = true, BackColor = Surface };
+    private readonly Dictionary<string, (Panel Row, Panel Fill, Label State, Label Name)> downloadRows = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, (long Done, long Total, string State, DateTime Updated)> downloadProgress = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Label currentInstallName = MakeLabel("WAITING FOR INSTALLATION", 11, true, White);
+    private readonly Label currentInstallState = MakeLabel("IDLE", 8, true, Muted);
+    private readonly Label currentInstallDetails = MakeLabel("Installation tasks will appear here.", 8, false, Muted);
+    private readonly Panel currentInstallTrack = new() { Location = new Point(18, 53), Size = new Size(684, 12), BackColor = Color.FromArgb(48, 48, 48) };
+    private readonly Panel currentInstallFill = new() { Location = Point.Empty, Size = new Size(0, 12), BackColor = Color.FromArgb(255, 205, 55) };
+    private readonly Panel currentInstallPanel = new() { Location = new Point(14, 14), Size = new Size(720, 100), BackColor = Surface };
     private readonly RichTextBox log = new() { ReadOnly = true, BackColor = Color.FromArgb(7, 7, 7), ForeColor = Color.FromArgb(220, 220, 220), BorderStyle = BorderStyle.None, Font = new Font("Consolas", 9.5f), Dock = DockStyle.Fill };
     private readonly string settingsPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Plutana", "launcher.json");
     private readonly List<VersionEntry> versions = new();
@@ -501,12 +508,22 @@ public sealed class LauncherForm : Form
 
     private void BuildConsole()
     {
-        Heading("CONSOLE", 0);
-        var frame = Card(0, 58, 780, 500); frame.Padding = new Padding(14); pageHost.Controls.Add(frame);
-        downloadList.Controls.Clear(); downloadRows.Clear();
+        Heading("INSTALLATION", 0);
+        var subtitle = MakeLabel("Live installation progress · active downloads first · completed tasks below", 9, false, Muted);
+        subtitle.Location = new Point(2, 36); pageHost.Controls.Add(subtitle);
+        var frame = Card(0, 62, 780, 510); frame.Padding = new Padding(14); pageHost.Controls.Add(frame);
+        downloadList.Controls.Clear(); downloadRows.Clear(); downloadProgress.Clear();
+        currentInstallPanel.Controls.Clear();
+        currentInstallName.Location = new Point(18, 12); currentInstallState.Location = new Point(570, 14); currentInstallState.Width = 130; currentInstallState.TextAlign = ContentAlignment.TopRight;
+        currentInstallDetails.Location = new Point(18, 72);
+        currentInstallTrack.Controls.Clear(); currentInstallFill.Size = new Size(0, 12); currentInstallTrack.Controls.Add(currentInstallFill);
+        currentInstallPanel.Controls.Add(currentInstallName); currentInstallPanel.Controls.Add(currentInstallState);
+        currentInstallPanel.Controls.Add(currentInstallTrack); currentInstallPanel.Controls.Add(currentInstallDetails);
         frame.Controls.Add(log);
+        log.Location = new Point(14, 282); log.Size = new Size(720, 198); log.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
         frame.Controls.Add(downloadList);
-        var clear = MakeButton("CLEAR", Surface2, White, 90, 32); clear.Location = new Point(0, 572); clear.Click += (_, _) => log.Clear(); pageHost.Controls.Add(clear);
+        frame.Controls.Add(currentInstallPanel);
+        var clear = MakeButton("CLEAR LOG", Surface2, White, 110, 32); clear.Location = new Point(0, 582); clear.Click += (_, _) => log.Clear(); pageHost.Controls.Add(clear);
     }
 
     private void AddFieldLabel(Panel p, string text, ref int y)
@@ -716,23 +733,64 @@ public sealed class LauncherForm : Form
             long.TryParse(parts[3], out var done); long.TryParse(parts[4], out var total);
             if (!downloadRows.TryGetValue(key, out var row))
             {
-                var item = new Panel { Width = 690, Height = 48, BackColor = Surface };
-                var name = MakeLabel(file, 8.5f, true, White); name.Location = new Point(2, 0); name.Width = 535; name.Height = 19;
-                var stateLabel = MakeLabel("WAITING", 7.5f, true, Color.FromArgb(255, 205, 55)); stateLabel.Location = new Point(545, 1); stateLabel.Width = 135; stateLabel.TextAlign = ContentAlignment.TopRight;
-                var track = new Panel { Location = new Point(2, 25), Size = new Size(678, 9), BackColor = Color.FromArgb(48, 48, 48) };
-                var fill = new Panel { Location = Point.Empty, Size = new Size(0, 9), BackColor = Color.FromArgb(255, 205, 55) };
+                var item = new Panel { Width = 690, Height = 42, BackColor = Surface };
+                var name = MakeLabel(file, 8.5f, true, White); name.Location = new Point(2, 0); name.Width = 535; name.Height = 18;
+                var stateLabel = MakeLabel("WAITING", 7.5f, true, Muted); stateLabel.Location = new Point(545, 1); stateLabel.Width = 135; stateLabel.TextAlign = ContentAlignment.TopRight;
+                var track = new Panel { Location = new Point(2, 24), Size = new Size(678, 8), BackColor = Color.FromArgb(48, 48, 48) };
+                var fill = new Panel { Location = Point.Empty, Size = new Size(0, 8), BackColor = Color.FromArgb(255, 205, 55) };
                 track.Controls.Add(fill); item.Controls.Add(name); item.Controls.Add(stateLabel); item.Controls.Add(track);
-                downloadList.Controls.Add(item);
-                row = (item, fill, stateLabel); downloadRows[key] = row;
+                row = (item, fill, stateLabel, name); downloadRows[key] = row; downloadList.Controls.Add(item);
             }
+            downloadProgress[key] = (done, total, state, DateTime.UtcNow);
             var percent = total > 0 ? (int)Math.Clamp(done * 100L / total, 0, 100) : 0;
             var color = state switch { "done" => Color.FromArgb(55, 190, 95), "failed" => Color.FromArgb(225, 65, 65), _ => Color.FromArgb(255, 205, 55) };
             row.Fill.BackColor = color;
             row.Fill.Width = state == "done" ? 678 : (int)(678 * percent / 100.0);
             row.State.ForeColor = color;
-            row.State.Text = state switch { "done" => "DONE", "failed" => "FAILED", _ => total > 0 ? $"DOWNLOADING  {percent}%" : "DOWNLOADING" };
+            row.State.Text = state switch { "done" => "DONE", "failed" => "FAILED", _ => total > 0 ? $"DOWNLOADING  {percent}%" : "PREPARING" };
+
+            var active = downloadProgress.Where(x => x.Value.State is "start" or "progress")
+                .OrderByDescending(x => x.Value.Updated).FirstOrDefault();
+            if (!string.IsNullOrEmpty(active.Key))
+            {
+                var activeFile = Path.GetFileName(active.Key.Replace('/', Path.DirectorySeparatorChar));
+                currentInstallName.Text = activeFile;
+                var activePercent = active.Value.Total > 0 ? (int)Math.Clamp(active.Value.Done * 100L / active.Value.Total, 0, 100) : 0;
+                currentInstallFill.Width = active.Value.Total > 0 ? (int)(684 * activePercent / 100.0) : 0;
+                currentInstallState.ForeColor = Color.FromArgb(255, 205, 55);
+                currentInstallState.Text = active.Value.Total > 0 ? $"INSTALLING  {activePercent}%" : "PREPARING";
+                currentInstallDetails.Text = active.Value.Total > 0
+                    ? $"{FormatBytes(active.Value.Done)} of {FormatBytes(active.Value.Total)} · {downloadProgress.Count(x => x.Value.State is "start" or "progress")} tasks in progress"
+                    : $"{downloadProgress.Count(x => x.Value.State is "start" or "progress")} tasks in progress";
+            }
+            else
+            {
+                var latest = downloadProgress.OrderByDescending(x => x.Value.Updated).FirstOrDefault();
+                if (!string.IsNullOrEmpty(latest.Key))
+                {
+                    currentInstallName.Text = Path.GetFileName(latest.Key.Replace('/', Path.DirectorySeparatorChar));
+                    currentInstallFill.Width = latest.Value.State == "done" ? 684 : 0;
+                    var failed = downloadProgress.Count(x => x.Value.State == "failed");
+                    var complete = downloadProgress.Count(x => x.Value.State == "done");
+                    currentInstallState.ForeColor = failed > 0 ? Color.FromArgb(225, 65, 65) : Color.FromArgb(55, 190, 95);
+                    currentInstallState.Text = failed > 0 ? "ATTENTION" : "COMPLETE";
+                    currentInstallDetails.Text = $"{complete} completed · {failed} failed";
+                }
+            }
+
+            // Keep every active task above completed tasks; completed rows remain visible below.
+            var ordered = downloadRows.OrderByDescending(x => x.Value.State.Text.StartsWith("DOWNLOADING") || x.Value.State.Text == "PREPARING")
+                .ThenBy(x => x.Value.Name.Text, StringComparer.OrdinalIgnoreCase).ToList();
+            for (int i = ordered.Count - 1; i >= 0; i--)
+                downloadList.Controls.SetChildIndex(ordered[i].Value.Row, 0);
         }
         catch (Exception ex) { Program.Log("Could not update download progress: " + ex.Message); }
+    }
+
+    private static string FormatBytes(long bytes)
+    {
+        if (bytes < 1024 * 1024) return $"{bytes / 1024.0:0} KB";
+        return $"{bytes / (1024.0 * 1024.0):0.0} MB";
     }
 
     private void LoadSettings()

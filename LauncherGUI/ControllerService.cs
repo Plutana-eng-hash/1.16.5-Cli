@@ -16,13 +16,13 @@ internal sealed class ControllerService : IDisposable
     public float RightCenterX { get; set; }
     public float RightCenterY { get; set; }
     private static readonly string[] XInputDlls = { "xinput1_4.dll", "xinput1_3.dll", "xinput9_1_0.dll" };
-    public bool Enabled { get => enabled; set { enabled = value; if (!enabled) ReleaseAll(); } }
+    public bool Enabled { get => enabled; set { enabled = value; if (enabled) timer.Change(0, 8); else { timer.Change(Timeout.Infinite, Timeout.Infinite); ReleaseAll(); } } }
     public float Deadzone { get; set; } = .18f;
     public float LookSensitivity { get; set; } = 1.2f;
     public float TriggerThreshold { get; set; } = .35f;
     public bool InvertLookY { get; set; }
-    public ControllerService() { timer = new System.Threading.Timer(_ => Poll(), null, 0, 8); }
-    public void Start() { }
+    public ControllerService() { timer = new System.Threading.Timer(_ => Poll(), null, Timeout.Infinite, Timeout.Infinite); }
+    public void Start() { if (Enabled) timer.Change(0, 8); }
     public static bool RegisterHotkey(IntPtr hwnd, int id, int vk) => RegisterHotKeyNative(hwnd, id, 0, vk);
     public static void UnregisterHotkey(IntPtr hwnd, int id) => UnregisterHotKeyNative(hwnd, id);
 

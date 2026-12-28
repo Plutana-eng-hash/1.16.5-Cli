@@ -23,10 +23,10 @@ import (
 )
 
 type Rule struct { Action string `json:"action"`; OS struct { Name string `json:"name"` } `json:"os"` }
-type Artifact struct { Path string `json:"path"`; URL string `json:"url"`; SHA1 string `json:"sha1"` }
+type Artifact struct { Path string `json:"path"`; URL string `json:"url"`; SHA1 string `json:"sha1"`; Size int64 `json:"size"` }
 type LibraryDownloads struct { Artifact Artifact `json:"artifact"`; Classifiers map[string]Artifact `json:"classifiers"` }
 type Library struct { Name string `json:"name"`; URL string `json:"url"`; Rules []Rule `json:"rules"`; Natives map[string]string `json:"natives"`; Downloads LibraryDownloads `json:"downloads"`; Extract struct { Exclude []string `json:"exclude"` } `json:"extract"` }
-type AssetIndex struct { ID string `json:"id"`; URL string `json:"url"`; Objects map[string]struct{ Hash string `json:"hash"`; Size int64 `json:"size"` } `json:"objects"` }
+type AssetIndex struct { ID string `json:"id"`; URL string `json:"url"`; SHA1 string `json:"sha1"`; Size int64 `json:"size"`; Objects map[string]struct{ Hash string `json:"hash"`; Size int64 `json:"size"` } `json:"objects"` }
 type Version struct { ID string `json:"id"`; MainClass string `json:"mainClass"`; Assets string `json:"assets"`; AssetIndex AssetIndex `json:"assetIndex"`; Libraries []Library `json:"libraries"`; Arguments struct { Game []json.RawMessage `json:"game"`; JVM []json.RawMessage `json:"jvm"` } `json:"arguments"`; MinecraftArguments string `json:"minecraftArguments"`; Type string `json:"type"` }
 
 var client = &http.Client{Timeout: 0, Transport: &http.Transport{MaxIdleConns: 64, MaxIdleConnsPerHost: 16, MaxConnsPerHost: 16, IdleConnTimeout: 90 * time.Second, ForceAttemptHTTP2: true}}
@@ -37,14 +37,46 @@ func emitFileProgress(status, name string, done, total int64) {
     fmt.Printf("PLUTANA_FILE|%s|%s|%d|%d\n", status, encoded, done, total)
     progressMu.Unlock()
 }
-type downloadItem struct { url, path, hash string }
+type downloadItem struct { url, path, hash string; size int64 }
+type verifiedFile struct { Hash string `json:"hash"`; Size int64 `json:"size"`; ModTime int64 `json:"modTime"` }
+type verificationCache struct { mu sync.RWMutex; files map[string]verifiedFile; path string }
+var verifiedCache = &verificationCache{files: make(map[string]verifiedFile)}
+func loadVerificationCache(mc string) {
+	verifiedCache.mu.Lock(); defer verifiedCache.mu.Unlock()
+	verifiedCache.path = filepath.Join(mc, ".plutana-verified-files.json")
+	verifiedCache.files = make(map[string]verifiedFile)
+	data, err := os.ReadFile(verifiedCache.path); if err != nil { return }
+	var entries map[string]verifiedFile
+	if json.Unmarshal(data, &entries) == nil && entries != nil { verifiedCache.files = entries }
+}
+func cachedVerified(path, hash string, expectedSize int64) bool {
+	if hash == "" { return false }
+	st, err := os.Stat(path); if err != nil || !st.Mode().IsRegular() || st.Size() == 0 { return false }
+	if expectedSize > 0 && st.Size() != expectedSize { return false }
+	verifiedCache.mu.RLock(); entry, ok := verifiedCache.files[filepath.Clean(path)]; verifiedCache.mu.RUnlock()
+	return ok && strings.EqualFold(entry.Hash, hash) && entry.Size == st.Size() && entry.ModTime == st.ModTime().UnixNano()
+}
+func rememberVerified(path, hash string) {
+	if hash == "" { return }
+	st, err := os.Stat(path); if err != nil { return }
+	verifiedCache.mu.Lock(); verifiedCache.files[filepath.Clean(path)] = verifiedFile{Hash: strings.ToLower(hash), Size: st.Size(), ModTime: st.ModTime().UnixNano()}; verifiedCache.mu.Unlock()
+}
+func saveVerificationCache() error {
+	verifiedCache.mu.RLock()
+	data, err := json.Marshal(verifiedCache.files); path := verifiedCache.path
+	verifiedCache.mu.RUnlock()
+	if err != nil || path == "" { return err }
+	tmp := path + ".tmp"
+	if err = os.WriteFile(tmp, data, 0644); err != nil { return err }
+	return os.Rename(tmp, path)
+}
 func parallelDownloads(items []downloadItem, limit int) error {
 	if len(items) == 0 { return nil }
 	if limit < 1 { limit = 1 }; if limit > 8 { limit = 8 }
 	type job struct { index int; item downloadItem }
 	jobs := make(chan job); errs := make([]error, len(items)); var wg sync.WaitGroup
 	workers := limit; if workers > len(items) { workers = len(items) }
-	for w := 0; w < workers; w++ { wg.Add(1); go func() { defer wg.Done(); for j := range jobs { errs[j.index] = download(j.item.url, j.item.path, j.item.hash) } }() }
+	for w := 0; w < workers; w++ { wg.Add(1); go func() { defer wg.Done(); for j := range jobs { errs[j.index] = downloadWithMetadata(j.item.url, j.item.path, j.item.hash, j.item.size) } }() }
 	for i, item := range items { jobs <- job{i, item} }; close(jobs); wg.Wait()
 	for _, err := range errs { if err != nil { return err } }; return nil
 }
@@ -57,11 +89,16 @@ func renderProgress(name string, done, total int64) {
 	if total > 0 { fmt.Printf("\r  [%s] %3d%%  %s / %s  %s", bar, pct, humanBytes(done), humanBytes(total), name) } else { fmt.Printf("\r  [%s] %s  %s", bar, humanBytes(done), name) }
 }
 func humanBytes(n int64) string { if n < 1024*1024 { return fmt.Sprintf("%.0f KB", float64(n)/1024) }; return fmt.Sprintf("%.1f MB", float64(n)/(1024*1024)) }
-func download(url, path, hash string) (retErr error) {
-	name := filepath.ToSlash(path); emitFileProgress("start", name, 0, 0)
+func download(url, path, hash string) error { return downloadWithMetadata(url, path, hash, 0) }
+func downloadWithMetadata(url, path, hash string, expectedSize int64) (retErr error) {
+	name := filepath.ToSlash(path)
+	if cachedVerified(path, hash, expectedSize) { return nil }
+	emitFileProgress("start", name, 0, expectedSize)
 	defer func(){ if retErr != nil { emitFileProgress("failed", name, 0, 0) } }()
 	if url == "" { return errors.New("download URL missing") }
-	if st, e := os.Stat(path); e == nil && st.Size() > 0 && (hash == "" || validHash(path, hash)) { emitFileProgress("done", name, st.Size(), st.Size()); return nil }
+	if st, e := os.Stat(path); e == nil && st.Size() > 0 {
+		if expectedSize > 0 && st.Size() != expectedSize { /* repair below */ } else if hash == "" { return nil } else if validHash(path, hash) { rememberVerified(path, hash); return nil }
+	}
 	if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil { return err }
 	tmp := path + ".part"; var lastErr error
 	for attempt := 1; attempt <= 3; attempt++ {
@@ -71,8 +108,8 @@ func download(url, path, hash string) (retErr error) {
 			buf := make([]byte, 256*1024); var done int64; lastProgress := time.Now(); lastErr = nil
 			for { n, re := resp.Body.Read(buf); if n > 0 { wn, we := f.Write(buf[:n]); done += int64(wn); if time.Since(lastProgress) >= 350*time.Millisecond { emitFileProgress("progress", name, done, resp.ContentLength); lastProgress = time.Now() }; if we != nil { lastErr = we; break }; if wn != n { lastErr = io.ErrShortWrite; break } }; if re == io.EOF { break }; if re != nil { lastErr = re; break } }
 			resp.Body.Close(); if ce = f.Close(); lastErr == nil && ce != nil { lastErr = ce }
-			if lastErr == nil && hash != "" && !validHash(tmp, hash) { lastErr = fmt.Errorf("SHA-1 verification failed: %s (attempt %d/3)", filepath.Base(path), attempt) }
-			if lastErr == nil { emitFileProgress("progress", name, done, resp.ContentLength); if e = os.Rename(tmp, path); e != nil { return e }; emitFileProgress("done", name, done, done); return nil }
+			if lastErr == nil && expectedSize > 0 && done != expectedSize { lastErr = fmt.Errorf("size verification failed for %s: got %d bytes, expected %d", filepath.Base(path), done, expectedSize) }; if lastErr == nil && hash != "" && !validHash(tmp, hash) { lastErr = fmt.Errorf("SHA-1 verification failed: %s (attempt %d/3)", filepath.Base(path), attempt) }
+			if lastErr == nil { emitFileProgress("progress", name, done, resp.ContentLength); if e = os.Rename(tmp, path); e != nil { return e }; emitFileProgress("done", name, done, done); rememberVerified(path, hash); return nil }
 			os.Remove(tmp)
 		}
 		if attempt < 3 { time.Sleep(time.Duration(attempt) * 350 * time.Millisecond) }
@@ -91,14 +128,14 @@ func ensureAssets(v Version,mc string)error{
 	if idx.URL=="" { idx.ID=v.Assets;idx.URL="https://launchermeta.mojang.com/v1/packages/"+idx.ID+"/legacy.json" }
 	if idx.ID==""{idx.ID=v.Assets};if idx.ID==""{return errors.New("Asset index is missing from version JSON")}
 	indexPath:=filepath.Join(mc,"assets","indexes",idx.ID+".json")
-	if _,e:=os.Stat(indexPath);e!=nil{if e=download(idx.URL,indexPath,"");e!=nil{return e}}
+	if !cachedVerified(indexPath, idx.SHA1, idx.Size) { if e:=downloadWithMetadata(idx.URL,indexPath,idx.SHA1,idx.Size); e!=nil{return e} }
 	data,e:=os.ReadFile(indexPath);if e!=nil{return e};var parsed AssetIndex;if e=json.Unmarshal(data,&parsed);e!=nil{return e}
     items := make([]downloadItem, 0, len(parsed.Objects))
     for _, o := range parsed.Objects {
         if len(o.Hash)<2 { continue }
         p:=filepath.Join(mc,"assets","objects",o.Hash[:2],o.Hash)
         u:="https://resources.download.minecraft.net/"+o.Hash[:2]+"/"+o.Hash
-        items=append(items, downloadItem{u,p,o.Hash})
+        items=append(items, downloadItem{url:u, path:p, hash:o.Hash, size:o.Size})
     }
     if e=parallelDownloads(items, 8); e!=nil { return e }
 	return nil
@@ -123,7 +160,7 @@ func setupLibraries(v Version,mc,jar string)(string,string,error){
         }
         if a.Path!="" {
             p:=artifactPath(a,libRoot)
-            items=append(items,downloadItem{a.URL,p,a.SHA1})
+            items=append(items,downloadItem{url:a.URL,path:p,hash:a.SHA1,size:a.Size})
             cp=append(cp,p)
         }
         if l.Natives!=nil {
@@ -131,7 +168,7 @@ func setupLibraries(v Version,mc,jar string)(string,string,error){
             na,ok:=l.Downloads.Classifiers[classifier]
             if ok {
                 p:=artifactPath(na,libRoot)
-                items=append(items,downloadItem{na.URL,p,na.SHA1})
+                items=append(items,downloadItem{url:na.URL,path:p,hash:na.SHA1,size:na.Size})
                 nativeFiles=append(nativeFiles,p)
             }
         }
@@ -168,9 +205,9 @@ func appendOptionIfMissing(args []string, option, value string) []string {
 }
 
 func launch(v Version,jar,dir string)error{
-	mc:=filepath.Join(dir,".minecraft");if custom:=os.Getenv("PLUTANA_GAME_DIR");custom!=""{mc=custom};os.MkdirAll(mc,0755);fmt.Println("\nPreparing Minecraft libraries and assets...");fmt.Println("  Live per-file progress is displayed; verified files are reused on later launches.")
+	mc:=filepath.Join(dir,".minecraft");if custom:=os.Getenv("PLUTANA_GAME_DIR");custom!=""{mc=custom};os.MkdirAll(mc,0755);loadVerificationCache(mc);fmt.Println("\nPreparing Minecraft libraries and assets...");fmt.Println("  Live per-file progress is displayed; verified files are reused on later launches.")
 	fmt.Println("\n[1/2] Checking Minecraft assets");if e:=ensureAssets(v,mc);e!=nil{return fmt.Errorf("assets setup: %w",e)}
-	cp,natives,e:=setupLibraries(v,mc,jar);if e!=nil{return e}
+	cp,natives,e:=setupLibraries(v,mc,jar);if e!=nil{return e};if e:=saveVerificationCache();e!=nil{fmt.Println("Note: could not save fast verification cache:",e)}
 	// Accept a runtime extracted directly into portable-java or in a child folder.
 	portableCandidates:=[]string{
 		filepath.Join(dir,"portable-java","bin","java.exe"),

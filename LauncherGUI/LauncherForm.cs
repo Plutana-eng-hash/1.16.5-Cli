@@ -60,6 +60,7 @@ public sealed class LauncherForm : Form
     private string corePath = "";
     private string currentPage = "Home";
     private string skinLookup = "Player";
+    private bool applyingPerformancePreset;
 
     private sealed class VersionEntry
     {
@@ -298,23 +299,28 @@ public sealed class LauncherForm : Form
 
     private void MarkCustomPreset()
     {
-        if (performancePreset.IsHandleCreated && performancePreset.SelectedItem?.ToString() != "Custom")
+        if (!applyingPerformancePreset && performancePreset.IsHandleCreated && performancePreset.SelectedItem?.ToString() != "Custom")
             performancePreset.SelectedItem = "Custom";
     }
 
     private void ApplyPerformancePreset(string preset)
     {
-        bool low = preset == "Low-end", high = preset == "High-end";
         if (preset == "Custom") return;
-        // Keep the heap conservative: larger allocations do not automatically improve FPS.
-        memory.Value = low ? 1 : high ? 4 : 3;
-        renderDistance.Value = low ? 6 : high ? 20 : 12;
-        maxFps.Value = low ? 60 : high ? 240 : 120;
-        graphicsMode.SelectedItem = low ? "Fast" : "Fancy";
-        particlesMode.SelectedItem = low ? "Minimal" : high ? "All" : "Decreased";
-        smoothLighting.Checked = !low;
-        enableVsync.Checked = !high;
-        if (preset == "Low-end") startFullscreen.Checked = false;
+        bool low = preset == "Low-end", high = preset == "High-end";
+        applyingPerformancePreset = true;
+        try
+        {
+            // Keep the heap conservative: larger allocations do not automatically improve FPS.
+            memory.Value = low ? 1 : high ? 4 : 3;
+            renderDistance.Value = low ? 6 : high ? 20 : 12;
+            maxFps.Value = low ? 60 : high ? 240 : 120;
+            graphicsMode.SelectedItem = low ? "Fast" : "Fancy";
+            particlesMode.SelectedItem = low ? "Minimal" : high ? "All" : "Decreased";
+            smoothLighting.Checked = !low;
+            enableVsync.Checked = !high;
+            if (preset == "Low-end") startFullscreen.Checked = false;
+        }
+        finally { applyingPerformancePreset = false; }
     }
 
     private void ApplyMinecraftOptions()

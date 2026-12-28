@@ -94,7 +94,7 @@ if "PLUTANA_TITLE_GLASS" not in body:
         MATRIX.push();
         MATRIX.translate(18.0D, 18.0D, 0.0D);
         MATRIX.scale(1.65F, 1.65F, 1.0F);
-        this.font.drawStringWithShadow(MATRIX, "PLUTANA{}", 0, 0, 0xFFFFFFFF);
+        this.font.drawStringWithShadow(MATRIX, "plutana{}", 0, 0, 0xFFFFFFFF);
         MATRIX.pop();
         """.replace("MATRIX", stack)
     t = t[:render_close] + overlay + t[render_close:]

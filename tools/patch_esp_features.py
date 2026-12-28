@@ -718,26 +718,29 @@ else:
         body="\n        if (PlutanaSettings.noLight) RenderSystem.disableLighting();\n        if (PlutanaSettings.caveViewer) RenderSystem.disableDepthTest();\n"+body
         body=body.rstrip()+"\n        if (PlutanaSettings.noLight) RenderSystem.enableLighting();\n        if (PlutanaSettings.caveViewer) RenderSystem.enableDepthTest();\n    "
         wr=wr[:op+1]+body+wr[cl:]
-# Invoke the custom ESP renderer during the actual world pass. Match the
-# mapped method by its 1.16.5 parameter types, not its version-sensitive name.
+# Invoke the custom ESP renderer during the world pass. Match by the
+# stable MatrixStack + ActiveRenderInfo parameter pair; MCP renames methods.
 world_candidates=[]
 for wm in re.finditer(r"(?:(?:public|protected|private)\s+)?void\s+[A-Za-z_$][\w$]*\s*\(([^)]*)\)",wr,re.S):
     params=wm.group(1)
-    required=("MatrixStack","float","long","boolean","ActiveRenderInfo","GameRenderer","LightTexture","Matrix4f")
-    if not all(t in params for t in required):
+    if "MatrixStack" not in params or "ActiveRenderInfo" not in params:
         continue
     names=[]
     for part in params.split(","):
         bits=part.strip().split()
-        if len(bits)>=2:names.append(bits[-1])
-    if len(names)>=8:world_candidates.append((wm,names))
+        if len(bits)>=2:
+            names.append((bits[-2],bits[-1]))
+    matrix_name=next((name for typ,name in names if typ.endswith("MatrixStack")),None)
+    camera_name=next((name for typ,name in names if typ.endswith("ActiveRenderInfo")),None)
+    if matrix_name and camera_name:
+        world_candidates.append((wm,matrix_name,camera_name))
 if not world_candidates:
-    raise SystemExit("Could not identify MCP 1.16.5 WorldRenderer render pass by MatrixStack and ActiveRenderInfo parameters")
-# Prefer the method with the complete render pipeline signature when present.
-world_candidates.sort(key=lambda item: (("GameRenderer" in item[0].group(1)) + ("LightTexture" in item[0].group(1)) + ("Matrix4f" in item[0].group(1))), reverse=True)
-wm,world_args=world_candidates[0]
+    raise SystemExit("Could not identify MCP 1.16.5 WorldRenderer render pass")
+# Select the main render pass (not helper methods) by the richest signature.
+world_candidates.sort(key=lambda item: len(item[0].group(1)),reverse=True)
+wm,matrix_name,camera_name=world_candidates[0]
 op,cl=method_bounds(wr,wm)
 if "PlutanaHooks.renderEntityEsp(" not in wr[op:cl]:
-    wr=wr[:cl]+"\\n        PlutanaHooks.renderEntityEsp("+world_args[0]+", "+world_args[4]+");\\n    "+wr[cl:]
+    wr=wr[:cl]+"\n        PlutanaHooks.renderEntityEsp("+matrix_name+", "+camera_name+");\n    "+wr[cl:]
 world_renderer.write_text(wr,encoding="utf-8")
 print("Installed native Player/Mob, Chest, Sign and Item ESP plus No Fog, No Light, No GUI Background; Cave Viewer hook is best-effort.")

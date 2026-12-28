@@ -735,7 +735,9 @@ for wm in re.finditer(r"(?:(?:public|protected|private)\s+)?void\s+[A-Za-z_$][\w
     if matrix_name and camera_name:
         world_candidates.append((wm,matrix_name,camera_name))
 if not world_candidates:
-    raise SystemExit("Could not identify MCP 1.16.5 WorldRenderer render pass")
+    signatures = re.findall(r"[^\n]*\bvoid\s+[A-Za-z_$][\w$]*\s*\([^)]*\)", wr)
+    relevant = [sig for sig in signatures if "MatrixStack" in sig or "ActiveRenderInfo" in sig]
+    raise SystemExit("Could not identify MCP 1.16.5 WorldRenderer render pass; relevant signatures: " + " | ".join(relevant[:30]))
 # Select the main render pass (not helper methods) by the richest signature.
 world_candidates.sort(key=lambda item: len(item[0].group(1)),reverse=True)
 wm,matrix_name,camera_name=world_candidates[0]

@@ -54,6 +54,7 @@ public sealed class LauncherForm : Form
     private readonly FlowLayoutPanel downloadList = new() { Location = new Point(14, 126), Size = new Size(720, 142), FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoScroll = true, BackColor = Surface };
     private readonly Dictionary<string, (Panel Row, Panel Fill, Label State, Label Name)> downloadRows = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, (long Done, long Total, string State, DateTime Updated)> downloadProgress = new(StringComparer.OrdinalIgnoreCase);
+    private readonly List<string> activeDownloadOrder = new();
     private readonly Label currentInstallName = MakeLabel("WAITING FOR INSTALLATION", 11, true, White);
     private readonly Label currentInstallState = MakeLabel("IDLE", 8, true, Muted);
     private readonly Label currentInstallDetails = MakeLabel("Installation tasks will appear here.", 8, false, Muted);
@@ -512,7 +513,7 @@ public sealed class LauncherForm : Form
         var subtitle = MakeLabel("Live installation progress · active downloads first · completed tasks below", 9, false, Muted);
         subtitle.Location = new Point(2, 36); pageHost.Controls.Add(subtitle);
         var frame = Card(0, 62, 780, 510); frame.Padding = new Padding(14); pageHost.Controls.Add(frame);
-        downloadList.Controls.Clear(); downloadRows.Clear(); downloadProgress.Clear();
+        downloadList.Controls.Clear(); downloadRows.Clear(); downloadProgress.Clear(); activeDownloadOrder.Clear();
         currentInstallPanel.Controls.Clear();
         currentInstallName.Location = new Point(18, 12); currentInstallState.Location = new Point(570, 14); currentInstallState.Width = 130; currentInstallState.TextAlign = ContentAlignment.TopRight;
         currentInstallDetails.Location = new Point(18, 72);
@@ -743,6 +744,17 @@ public sealed class LauncherForm : Form
                 row = (item, fill, stateLabel, name); downloadRows[key] = row; downloadList.Controls.Add(item);
             }
             downloadProgress[key] = (done, total, state, DateTime.UtcNow);
+            if (state is "start" or "progress")
+            {
+                activeDownloadOrder.Remove(key);
+                activeDownloadOrder.Add(key);
+                downloadList.Controls.SetChildIndex(row.Row, 0);
+            }
+            else
+            {
+                activeDownloadOrder.Remove(key);
+                downloadList.Controls.SetChildIndex(row.Row, Math.Max(0, downloadList.Controls.Count - 1));
+            }
             var percent = total > 0 ? (int)Math.Clamp(done * 100L / total, 0, 100) : 0;
             var color = state switch { "done" => Color.FromArgb(55, 190, 95), "failed" => Color.FromArgb(225, 65, 65), _ => Color.FromArgb(255, 205, 55) };
             row.Fill.BackColor = color;
@@ -750,19 +762,19 @@ public sealed class LauncherForm : Form
             row.State.ForeColor = color;
             row.State.Text = state switch { "done" => "DONE", "failed" => "FAILED", _ => total > 0 ? $"DOWNLOADING  {percent}%" : "PREPARING" };
 
-            var active = downloadProgress.Where(x => x.Value.State is "start" or "progress")
-                .OrderByDescending(x => x.Value.Updated).FirstOrDefault();
-            if (!string.IsNullOrEmpty(active.Key))
+            if (activeDownloadOrder.Count > 0)
             {
-                var activeFile = Path.GetFileName(active.Key.Replace('/', Path.DirectorySeparatorChar));
+                var activeKey = activeDownloadOrder[^1];
+                var active = downloadProgress[activeKey];
+                var activeFile = Path.GetFileName(activeKey.Replace('/', Path.DirectorySeparatorChar));
                 currentInstallName.Text = activeFile;
-                var activePercent = active.Value.Total > 0 ? (int)Math.Clamp(active.Value.Done * 100L / active.Value.Total, 0, 100) : 0;
-                currentInstallFill.Width = active.Value.Total > 0 ? (int)(684 * activePercent / 100.0) : 0;
+                var activePercent = active.Total > 0 ? (int)Math.Clamp(active.Done * 100L / active.Total, 0, 100) : 0;
+                currentInstallFill.Width = active.Total > 0 ? (int)(684 * activePercent / 100.0) : 0;
                 currentInstallState.ForeColor = Color.FromArgb(255, 205, 55);
-                currentInstallState.Text = active.Value.Total > 0 ? $"INSTALLING  {activePercent}%" : "PREPARING";
-                currentInstallDetails.Text = active.Value.Total > 0
-                    ? $"{FormatBytes(active.Value.Done)} of {FormatBytes(active.Value.Total)} · {downloadProgress.Count(x => x.Value.State is "start" or "progress")} tasks in progress"
-                    : $"{downloadProgress.Count(x => x.Value.State is "start" or "progress")} tasks in progress";
+                currentInstallState.Text = active.Total > 0 ? $"INSTALLING  {activePercent}%" : "PREPARING";
+                currentInstallDetails.Text = active.Total > 0
+                    ? $"{FormatBytes(active.Done)} of {FormatBytes(active.Total)} · {activeDownloadOrder.Count} tasks in progress"
+                    : $"{activeDownloadOrder.Count} tasks in progress";
             }
             else
             {
@@ -779,11 +791,7 @@ public sealed class LauncherForm : Form
                 }
             }
 
-            // Keep every active task above completed tasks; completed rows remain visible below.
-            var ordered = downloadRows.OrderByDescending(x => x.Value.State.Text.StartsWith("DOWNLOADING") || x.Value.State.Text == "PREPARING")
-                .ThenBy(x => x.Value.Name.Text, StringComparer.OrdinalIgnoreCase).ToList();
-            for (int i = ordered.Count - 1; i >= 0; i--)
-                downloadList.Controls.SetChildIndex(ordered[i].Value.Row, 0);
+            // Active rows are promoted as they update; completed rows are moved to the bottom.
         }
         catch (Exception ex) { Program.Log("Could not update download progress: " + ex.Message); }
     }

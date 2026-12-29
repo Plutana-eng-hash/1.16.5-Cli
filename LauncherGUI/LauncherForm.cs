@@ -286,7 +286,16 @@ public sealed class LauncherForm : Form
             localText = localText.Split('+')[0];
             if (!Version.TryParse(remoteText, out var remoteVersion) || !Version.TryParse(localText, out var localVersion))
                 throw new InvalidDataException("Could not compare launcher version numbers.");
-            latestReleasePage = root.TryGetProperty("html_url", out var urlNode) ? urlNode.GetString() ?? latestReleasePage : latestReleasePage;
+            var installerAsset = root.TryGetProperty("assets", out var assetsNode) && assetsNode.ValueKind == JsonValueKind.Array
+                ? assetsNode.EnumerateArray().FirstOrDefault(asset =>
+                    asset.TryGetProperty("name", out var assetName) &&
+                    string.Equals(assetName.GetString(), "Plutana-Client-Setup.exe", StringComparison.OrdinalIgnoreCase))
+                : default;
+            if (installerAsset.ValueKind != JsonValueKind.Object ||
+                !installerAsset.TryGetProperty("browser_download_url", out var downloadNode) ||
+                string.IsNullOrWhiteSpace(downloadNode.GetString()))
+                throw new InvalidDataException("The latest release does not contain the Windows setup executable.");
+            latestReleasePage = downloadNode.GetString()!;
             launcherUpdateAvailable = remoteVersion > localVersion;
             updateStatus.Text = launcherUpdateAvailable ? "UPDATE AVAILABLE  •  v" + remoteText : "UP TO DATE  •  v" + localText;
             updateStatus.ForeColor = launcherUpdateAvailable ? Color.FromArgb(190, 150, 255) : Color.FromArgb(115, 205, 145);

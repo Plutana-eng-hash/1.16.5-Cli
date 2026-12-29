@@ -232,13 +232,13 @@ s = s.replace("top=contentTop+35;", "top=contentTop+30;")
 # Apply indentation to the final rendered row strings. This regex accepts
 # both pre- and post-compaction widths/baselines so later layout tweaks cannot
 # silently disable the hierarchy styling.
-s = re.sub(r'(label\\(m,fit\\(r\\.n,[^,]+,)(?:contentL\\+\\(r\\.parent==null\\?17:\\d+\\)|contentL\\+17)(,ry\\+(?:5|7),WHITE\\);)',
-           r'\\1contentL+(r.parent==null?17:31)\\2', s)
-s = re.sub(r'(label\\(m,fit\\(r\\.d,[^,]+,)(?:contentL\\+\\(r\\.parent==null\\?17:\\d+\\)|contentL\\+17)(,ry\\+(?:18|23),MUTED\\);)',
-           r'\\1contentL+(r.parent==null?17:31)\\2', s)
+s = re.sub(r'(label\(m,fit\(r\.n,[^,]+,)(?:contentL\+\(r\.parent==null\?17:\d+\)|contentL\+17)(,ry\+(?:5|7),WHITE\);)',
+           r'\1contentL+(r.parent==null?17:31)\2', s)
+s = re.sub(r'(label\(m,fit\(r\.d,[^,]+,)(?:contentL\+\(r\.parent==null\?17:\d+\)|contentL\+17)(,ry\+(?:18|23),MUTED\);)',
+           r'\1contentL+(r.parent==null?17:31)\2', s)
 if "if(r.parent!=null){AbstractGui.fill(m,contentL+11" not in s:
     s = s.replace('label(m,fit(r.n,',
-                  'if(r.parent!=null){AbstractGui.fill(m,contentL+11,ry+2,contentL+12,ry+36,0x665B3A88);AbstractGui.fill(m,contentL+11,ry+18,contentL+23,ry+19,0x995B3A88);}\\n   label(m,fit(r.n,', 1)
+                  'if(r.parent!=null){AbstractGui.fill(m,contentL+11,ry+2,contentL+12,ry+36,0x665B3A88);AbstractGui.fill(m,contentL+11,ry+18,contentL+23,ry+19,0x995B3A88);}\n   label(m,fit(r.n,', 1)
 
 screen.write_text(s, encoding="utf-8")
 

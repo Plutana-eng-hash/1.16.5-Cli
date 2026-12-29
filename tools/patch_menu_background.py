@@ -15,7 +15,7 @@ if "plutanaDirtMenuBackground" in source:
 
 # Find the real menu render method and draw the dirt texture immediately after
 # vanilla has drawn its panorama, before Minecraft paints the title and buttons.
-pattern = r"(?:public|protected)\\s+void\\s+render\\s*\\(\\s*MatrixStack\\s+(\\w+)[^)]*\\)"
+pattern = r"(?:public|protected)\s+void\s+render\s*\(\s*MatrixStack\s+(\w+)[^)]*\)"
 match = re.search(pattern, source, re.S)
 if not match:
     raise SystemExit("Could not find MainMenuScreen.render(MatrixStack, ...)")
@@ -35,7 +35,7 @@ for i in range(start, len(source)):
 if end < 0:
     raise SystemExit("Could not find end of MainMenuScreen.render")
 body = source[start + 1:end]
-bg = re.search(r"(?:this\\s*\\.\\s*)?renderBackground\\s*\\(\\s*" + re.escape(name) + r"\\s*\\)\\s*;", body)
+bg = re.search(r"(?:this\s*\.\s*)?renderBackground\s*\(\s*" + re.escape(name) + r"\s*\)\s*;", body)
 if not bg:
     raise SystemExit("Could not find the vanilla background draw inside MainMenuScreen.render")
 insert = """

@@ -27,6 +27,8 @@ world_renderer = require(unique("WorldRenderer"), "world ESP render integration"
 entity_renderer = require(unique("EntityRenderer"), "vanilla entity name-tag renderer")
 entity = require(unique("Entity"), "vanilla entity display-name implementation")
 game_renderer = require(unique("GameRenderer"), "vanilla hurt-camera renderer")
+mouse_helper = require(unique("MouseHelper"), "vanilla mouse-look input handler")
+movement_input = require(unique("MovementInputFromOptions"), "vanilla player movement input")
 
 checks = [
     (screen, "public final class PlutanaScreen", "menu class declaration"),
@@ -53,6 +55,10 @@ checks = [
     (settings, "static void save()", "settings persistence"),
     (screen, "Show FOV circle", "FOV circle visibility toggle"),
     (hooks, "freecamCamera.prevPosX=oldX", "Freecam interpolation history update"),
+    (hooks, "freecamCamera.getEyeHeight()", "Freecam camera eye-height alignment"),
+    (mouse_helper, "PLUTANA_FREECAM_MOUSE_LOOK", "mouse-look routed to detached Freecam camera"),
+    (movement_input, "this.moveForward=0.0F", "Freecam real-player movement lock"),
+    (game_renderer, "PlutanaSettings.renderNoHurtcam", "NoHurtcam guard in actual damage-camera routine"),
     (hooks, "freecamCamera.prevRotationYaw=freecamCamera.rotationYaw", "Freecam mouse-look interpolation"),
     (screen, 't("Freecam"', "Freecam remains in the menu"),
     (screen, 'ot("Entity ESP","Chests"', "expandable chest ESP module"),

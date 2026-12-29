@@ -48,12 +48,12 @@ def method_bounds(src, match):
 
 # Persistent client settings.
 s=settings_path.read_text(encoding="utf-8")
-s=once(s,"public static boolean entityEsp = false, espPlayers = true, espMobs = true, espItems = true;",
+s=once(s,"public static boolean entityEsp = false, espPlayers = false, espMobs = false, espItems = false;",
 """public static boolean entityEsp = false, espPlayers = true, espMobs = true, espItems = true;
     public static boolean espChests = false, espSigns = false;
     public static boolean espHolidayChests = true, espTrappedChests = true, espEnderChests = true;
     public static boolean espOtherContainers = false, espChestTracers = false;
-    public static boolean espEntityTracers = false, espItemTracers = false, espPlayerTracers = true, espMobTracers = true;
+    public static boolean espEntityTracers = false, espItemTracers = false, espPlayerTracers = false, espMobTracers = false;
     public static boolean espOres = false, espSpawners = false, espPortals = false;
     public static int espBlockRange = 16;
     public static boolean noFog = false, noLight = false, noGuiBackground = false, caveViewer = false;
@@ -79,8 +79,8 @@ s=once(s,'espItems = Boolean.parseBoolean(p.getProperty("entity.items", "true"))
             espBlockRange = Math.max(8, Math.min(32, Integer.parseInt(p.getProperty("entity.blockRange", "16"))));
             espEntityTracers = Boolean.parseBoolean(p.getProperty("entity.tracers", "false"));
             espItemTracers = Boolean.parseBoolean(p.getProperty("entity.itemTracers", "false"));
-            espPlayerTracers = Boolean.parseBoolean(p.getProperty("entity.playerTracers", "true"));
-            espMobTracers = Boolean.parseBoolean(p.getProperty("entity.mobTracers", "true"));
+            espPlayerTracers = Boolean.parseBoolean(p.getProperty("entity.playerTracers", "false"));
+            espMobTracers = Boolean.parseBoolean(p.getProperty("entity.mobTracers", "false"));
             espOres = Boolean.parseBoolean(p.getProperty("entity.ores", "false"));
             espSpawners = Boolean.parseBoolean(p.getProperty("entity.spawners", "false"));
             espPortals = Boolean.parseBoolean(p.getProperty("entity.portals", "false"));
@@ -234,8 +234,8 @@ u=once(u,
    t("Dropped items","Highlight dropped item stacks on the ground",PlutanaSettings.espItems,()->PlutanaSettings.espItems=!PlutanaSettings.espItems);
    t("Only current target","Outline only the entity under your crosshair",PlutanaSettings.espOnlyTarget,()->PlutanaSettings.espOnlyTarget=!PlutanaSettings.espOnlyTarget);
    t("Target information","Show target name, health and distance",PlutanaSettings.targetInfo,()->PlutanaSettings.targetInfo=!PlutanaSettings.targetInfo);""",
-"""   t("Player ESP","Highlight nearby player entities",PlutanaSettings.espPlayers,()->{PlutanaSettings.entityEsp=true;PlutanaSettings.espPlayers=!PlutanaSettings.espPlayers;});
-   t("Mob ESP","Highlight nearby living mobs",PlutanaSettings.espMobs,()->{PlutanaSettings.entityEsp=true;PlutanaSettings.espMobs=!PlutanaSettings.espMobs;});
+"""   t("Player ESP","Highlight nearby player entities",PlutanaSettings.entityEsp&&PlutanaSettings.espPlayers,()->{if(!PlutanaSettings.entityEsp){PlutanaSettings.entityEsp=true;PlutanaSettings.espPlayers=true;}else PlutanaSettings.espPlayers=!PlutanaSettings.espPlayers;});
+   t("Mob ESP","Highlight nearby living mobs",PlutanaSettings.entityEsp&&PlutanaSettings.espMobs,()->{if(!PlutanaSettings.entityEsp){PlutanaSettings.entityEsp=true;PlutanaSettings.espMobs=true;}else PlutanaSettings.espMobs=!PlutanaSettings.espMobs;});
 
 
 
@@ -258,7 +258,7 @@ u=once(u,
    t("Portal ESP","Outline portal blocks",PlutanaSettings.espPortals,()->PlutanaSettings.espPortals=!PlutanaSettings.espPortals);
    a("Block ESP Range: "+PlutanaSettings.espBlockRange+" blocks","Cycle storage, ores, spawners and signs scan range",()->{int[] v={8,12,16,24,32};int i=0;while(i<v.length&&v[i]!=PlutanaSettings.espBlockRange)i++;PlutanaSettings.espBlockRange=v[(i+1)%v.length];});
    t("Signs","Outline standing and wall signs",PlutanaSettings.espSigns,()->PlutanaSettings.espSigns=!PlutanaSettings.espSigns);
-   t("Item ESP","Highlight dropped item entities",PlutanaSettings.espItems,()->{PlutanaSettings.entityEsp=true;PlutanaSettings.espItems=!PlutanaSettings.espItems;});
+   t("Item ESP","Highlight dropped item entities",PlutanaSettings.entityEsp&&PlutanaSettings.espItems,()->{if(!PlutanaSettings.entityEsp){PlutanaSettings.entityEsp=true;PlutanaSettings.espItems=true;}else PlutanaSettings.espItems=!PlutanaSettings.espItems;});
    ot("Player ESP","Only current target","Limit ESP to the entity under your crosshair",PlutanaSettings.espOnlyTarget,()->PlutanaSettings.espOnlyTarget=!PlutanaSettings.espOnlyTarget);
    t("Target information","Show target name, health and distance",PlutanaSettings.targetInfo,()->PlutanaSettings.targetInfo=!PlutanaSettings.targetInfo);
    t("Trajectory ESP","Predict projectile paths to block impact",PlutanaSettings.renderTrajectories,()->PlutanaSettings.renderTrajectories=!PlutanaSettings.renderTrajectories);

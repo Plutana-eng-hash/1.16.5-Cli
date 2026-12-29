@@ -168,7 +168,8 @@ checks = [
     (world_renderer, "PlutanaHooks.renderEntityEsp(", "active world-pass ESP invocation"),
 ]
 checks.extend([
-    (hooks, "ProjectileHelper.getEntityHitResult", "trajectory entity collision prediction"),
+    (hooks, "getEntitiesInAABBexcluding", "trajectory entity collision prediction"),
+    (hooks, "getBoundingBox().grow(0.3D).clip(previous,next)", "trajectory entity hitbox intersection"),
     (hooks, "if(speed>0.01D)", "trajectory requires a nonzero charged launch"),
     (hooks, "hitEntity?entityHit.getHitVec():hit.getHitVec()", "trajectory entity contact marker"),
     (hooks, "updateAutoTool(Minecraft mc)", "working Auto Tool mining implementation"),

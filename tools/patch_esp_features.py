@@ -540,7 +540,7 @@ insert="""  if(PlutanaSettings.renderTrajectories){
    float[][] pc={{1.0F,1.0F,1.0F},{1.0F,0.22F,0.22F},{0.2F,0.85F,1.0F},{0.25F,1.0F,0.35F},{0.75F,0.35F,1.0F},{1.0F,0.85F,0.2F}};
    float[] color=pc[PlutanaSettings.espPlayerColor];
    double yaw=Math.toRadians(camera.getYaw());
-   for(Entity target:mc.world.getAllEntities()){
+   for(Entity target:ESP_RENDER_CACHE){
     if(!(target instanceof net.minecraft.entity.player.PlayerEntity)||target==mc.player||!target.isAlive())continue;
     if(mc.player.getDistanceSq(target)>256.0D)continue;
     net.minecraft.util.math.AxisAlignedBB bounds=target.getBoundingBox();

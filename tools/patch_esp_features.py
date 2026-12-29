@@ -150,7 +150,7 @@ u=screen_path.read_text(encoding="utf-8")
 tab_matches = list(re.finditer(r'String\[\]\s+names\s*=\s*[^;]+;', u))
 if len(tab_matches) != 1:
     raise SystemExit("ESP tab names: expected one tab-name declaration, found " + str(len(tab_matches)))
-tab_decl = 'String[] names=w<560?new String[]{"HUD","Marks","Block","ESP","Combat","Render","More"}:new String[]{"HUD","Waypoints","Blocks","ESP","Combat","Render","Performance"};'
+tab_decl = 'String[] names=w<560?new String[]{"HUD","Marks","Block","ESP","Combat","More"}:new String[]{"HUD","Waypoints","Blocks","ESP","Combat","Performance"};'
 u = u[:tab_matches[0].start()] + tab_decl + u[tab_matches[0].end():]
 u = re.sub(r"\\n\s*(?=String\[\]\s+marks\s*=)", "\n  ", u, count=1)
 u=once(u,
@@ -159,25 +159,25 @@ u=once(u,
    t("Dropped items","Highlight dropped item stacks on the ground",PlutanaSettings.espItems,()->PlutanaSettings.espItems=!PlutanaSettings.espItems);
    t("Only current target","Outline only the entity under your crosshair",PlutanaSettings.espOnlyTarget,()->PlutanaSettings.espOnlyTarget=!PlutanaSettings.espOnlyTarget);
    t("Target information","Show target name, health and distance",PlutanaSettings.targetInfo,()->PlutanaSettings.targetInfo=!PlutanaSettings.targetInfo);""",
-"""   t("Players","Highlight nearby player entities",PlutanaSettings.espPlayers,()->PlutanaSettings.espPlayers=!PlutanaSettings.espPlayers);
-   t("Mobs","Highlight nearby living mobs",PlutanaSettings.espMobs,()->PlutanaSettings.espMobs=!PlutanaSettings.espMobs);
-   t("Chests","Master toggle for storage ESP",PlutanaSettings.espChests,()->PlutanaSettings.espChests=!PlutanaSettings.espChests);
-   t("Holiday Chests","Detect custom-named holiday, seasonal, gift and event chests",PlutanaSettings.espHolidayChests,()->PlutanaSettings.espHolidayChests=!PlutanaSettings.espHolidayChests);
-   t("Trapped Chests","Include trapped chests",PlutanaSettings.espTrappedChests,()->PlutanaSettings.espTrappedChests=!PlutanaSettings.espTrappedChests);
-   t("Ender Chests","Include ender chests",PlutanaSettings.espEnderChests,()->PlutanaSettings.espEnderChests=!PlutanaSettings.espEnderChests);
-   t("Other Containers","Include barrels and shulker boxes",PlutanaSettings.espOtherContainers,()->PlutanaSettings.espOtherContainers=!PlutanaSettings.espOtherContainers);
-   t("Chest Tracers","Draw a line from your view to detected storage",PlutanaSettings.espChestTracers,()->PlutanaSettings.espChestTracers=!PlutanaSettings.espChestTracers);
-   t("Entity Tracers","Draw lines to ESP entities",PlutanaSettings.espEntityTracers,()->PlutanaSettings.espEntityTracers=!PlutanaSettings.espEntityTracers);
-   t("Player Tracers","Draw lines to players",PlutanaSettings.espPlayerTracers,()->PlutanaSettings.espPlayerTracers=!PlutanaSettings.espPlayerTracers);
-   t("Mob Tracers","Draw lines to mobs",PlutanaSettings.espMobTracers,()->PlutanaSettings.espMobTracers=!PlutanaSettings.espMobTracers);
-   t("Item Tracers","Draw lines to dropped items",PlutanaSettings.espItemTracers,()->PlutanaSettings.espItemTracers=!PlutanaSettings.espItemTracers);
+"""   ot("Player ESP","Player ESP","Highlight nearby player entities",PlutanaSettings.espPlayers,()->{PlutanaSettings.entityEsp=true;PlutanaSettings.espPlayers=!PlutanaSettings.espPlayers;});
+   ot("Mob ESP","Mob ESP","Highlight nearby living mobs",PlutanaSettings.espMobs,()->{PlutanaSettings.entityEsp=true;PlutanaSettings.espMobs=!PlutanaSettings.espMobs;});
+   ot("Chest ESP","Chest ESP","Highlight storage blocks and containers",PlutanaSettings.espChests,()->{PlutanaSettings.entityEsp=true;PlutanaSettings.espChests=!PlutanaSettings.espChests;});
+   ot("Chest ESP","Holiday Chests","Detect named seasonal and event chests",PlutanaSettings.espHolidayChests,()->PlutanaSettings.espHolidayChests=!PlutanaSettings.espHolidayChests);
+   ot("Chest ESP","Trapped Chests","Include trapped chests",PlutanaSettings.espTrappedChests,()->PlutanaSettings.espTrappedChests=!PlutanaSettings.espTrappedChests);
+   ot("Chest ESP","Ender Chests","Include ender chests",PlutanaSettings.espEnderChests,()->PlutanaSettings.espEnderChests=!PlutanaSettings.espEnderChests);
+   ot("Chest ESP","Other Containers","Include barrels and shulker boxes",PlutanaSettings.espOtherContainers,()->PlutanaSettings.espOtherContainers=!PlutanaSettings.espOtherContainers);
+   ot("Chest ESP","Chest Tracers","Draw snap lines to detected storage",PlutanaSettings.espChestTracers,()->PlutanaSettings.espChestTracers=!PlutanaSettings.espChestTracers);
+   
+   ot("Player ESP","Player Tracers","Draw snap lines to players",PlutanaSettings.espPlayerTracers,()->PlutanaSettings.espPlayerTracers=!PlutanaSettings.espPlayerTracers);
+   ot("Mob ESP","Mob Tracers","Draw snap lines to mobs",PlutanaSettings.espMobTracers,()->PlutanaSettings.espMobTracers=!PlutanaSettings.espMobTracers);
+   ot("Item ESP","Item Tracers","Draw snap lines to dropped items",PlutanaSettings.espItemTracers,()->PlutanaSettings.espItemTracers=!PlutanaSettings.espItemTracers);
    t("Ore ESP","Outline nearby ores and ancient debris",PlutanaSettings.espOres,()->PlutanaSettings.espOres=!PlutanaSettings.espOres);
    t("Spawner ESP","Outline monster spawners",PlutanaSettings.espSpawners,()->PlutanaSettings.espSpawners=!PlutanaSettings.espSpawners);
    t("Portal ESP","Outline portal blocks",PlutanaSettings.espPortals,()->PlutanaSettings.espPortals=!PlutanaSettings.espPortals);
    a("Block ESP Range: "+PlutanaSettings.espBlockRange+" blocks","Cycle storage, ores, spawners and signs scan range",()->{int[] v={8,12,16,24,32};int i=0;while(i<v.length&&v[i]!=PlutanaSettings.espBlockRange)i++;PlutanaSettings.espBlockRange=v[(i+1)%v.length];});
    t("Signs","Outline standing and wall signs",PlutanaSettings.espSigns,()->PlutanaSettings.espSigns=!PlutanaSettings.espSigns);
-   t("Dropped items","Outline dropped item entities",PlutanaSettings.espItems,()->PlutanaSettings.espItems=!PlutanaSettings.espItems);
-   t("Only current target","Limit living-entity ESP to the entity under your crosshair",PlutanaSettings.espOnlyTarget,()->PlutanaSettings.espOnlyTarget=!PlutanaSettings.espOnlyTarget);
+   ot("Item ESP","Item ESP","Highlight dropped item entities",PlutanaSettings.espItems,()->{PlutanaSettings.entityEsp=true;PlutanaSettings.espItems=!PlutanaSettings.espItems;});
+   ot("Player ESP","Only current target","Limit ESP to the entity under your crosshair",PlutanaSettings.espOnlyTarget,()->PlutanaSettings.espOnlyTarget=!PlutanaSettings.espOnlyTarget);
    t("Target information","Show target name, health and distance",PlutanaSettings.targetInfo,()->PlutanaSettings.targetInfo=!PlutanaSettings.targetInfo);
    t("No Fog","Disable world and distance fog",PlutanaSettings.noFog,()->PlutanaSettings.noFog=!PlutanaSettings.noFog);
    t("No Light","Use full-bright gamma and disable ambient occlusion",PlutanaSettings.noLight,()->PlutanaSettings.noLight=!PlutanaSettings.noLight);
@@ -273,7 +273,7 @@ for old_text, new_text in replacements:
 
 # ESP has one expandable group only. All controls beneath Entity ESP are
 # direct children; child toggles must never spawn another dropdown level.
-u = re.sub(r'\b(ot|oa|od)\("(?:Chests|Players|Mobs|Dropped items)",', r'\1("Entity ESP",', u)
+# Keep each module as an independent expandable parent.
 
 screen_path.write_text(u,encoding="utf-8")
 

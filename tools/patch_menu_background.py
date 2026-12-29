@@ -54,7 +54,7 @@ if bg:
 else:
     # This snapshot delegates background drawing to the superclass. Draw dirt
     # immediately before super.render so menu widgets remain in front.
-    super_render = re.search(r"super\\s*\\.\\s*render\\s*\\(", body)
+    super_render = re.search(r"super\s*\.\s*render\s*\(", body)
     if not super_render:
         raise SystemExit("Could not locate panorama/background or super.render insertion point in MainMenuScreen.render")
     insert_at = super_render.start()

@@ -95,11 +95,8 @@ if "PLUTANA_TITLE_TEXT" not in body:
         MATRIX.translate(18.0D, 18.0D, 0.0D);
         MATRIX.scale(1.65F, 1.65F, 1.0F);
         this.font.drawStringWithShadow(MATRIX, "Plutana", 0, 0, 0xFFFFFFFF);
-        MATRIX.push();
-        MATRIX.translate(0.0D, 15.0D, 0.0D);
-        MATRIX.scale(0.58F, 0.58F, 1.0F);
         MATRIX.pop();
         """.replace("MATRIX", stack)
     t = t[:render_close] + overlay + t[render_close:]
 title.write_text(t, encoding="utf-8")
-print("Applied Plutana blue-glass module palette and compact text-only Plutana title with version subtitle; no title background panel is drawn.")
+print("Applied Plutana blue-glass module palette and compact text-only Plutana title without version subtitle; no title background panel is drawn.")

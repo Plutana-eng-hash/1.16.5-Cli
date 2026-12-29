@@ -90,6 +90,23 @@ jobs:
           $sdlDll = Get-ChildItem $sdlDir -Filter SDL2.dll -Recurse | Where-Object { $_.Directory.Name -eq "x64" } | Select-Object -First 1
           if (!$sdlDll) { throw "SDL2 x64 runtime DLL was not found" }
           Copy-Item $sdlDll.FullName (Join-Path $root "SDL2.dll")
+
+          # SDL's Visual C++ build depends on the MSVC runtime. Bundle the x64
+          # app-local CRT so SDL can load on clean Windows installations too.
+          $vswhere = Join-Path "${env:ProgramFiles(x86)}" "Microsoft Visual Studio\Installer\vswhere.exe"
+          if (!(Test-Path $vswhere)) { throw "Visual Studio locator not found; cannot stage SDL runtime dependencies" }
+          $vsRoot = & $vswhere -latest -products "*" -property installationPath
+          if (!$vsRoot) { throw "Visual Studio installation path not found" }
+          $crtDir = Get-ChildItem (Join-Path $vsRoot "VC\Redist\MSVC") -Directory |
+            ForEach-Object { Join-Path $_.FullName "x64\Microsoft.VC143.CRT" } |
+            Where-Object { Test-Path $_ } | Select-Object -Last 1
+          if (!$crtDir) { throw "MSVC x64 runtime directory for SDL2 was not found" }
+          foreach ($dll in @("vcruntime140.dll","vcruntime140_1.dll","msvcp140.dll")) {
+            $source = Join-Path $crtDir $dll
+            if (!(Test-Path $source)) { throw "Missing SDL dependency: $source" }
+            Copy-Item $source (Join-Path $root $dll)
+          }
+
           Invoke-WebRequest "https://raw.githubusercontent.com/mdqinc/SDL_GameControllerDB/master/gamecontrollerdb.txt" -OutFile (Join-Path $root "gamecontrollerdb.txt")
           if ((Get-Item (Join-Path $root "gamecontrollerdb.txt")).Length -lt 10000) { throw "Controller mapping database download is incomplete" }
 
@@ -148,7 +165,7 @@ jobs:
         shell: pwsh
         run: |
           $root = (Resolve-Path "dist/Plutana-Client").Path
-          $required = @("assets/launcher_background.gif","Plutana-Launcher.exe","SDL2.dll","gamecontrollerdb.txt","versions/Plutana-1.16.5/Plutana-1.16.5.jar","versions/Plutana-1.16.5/Plutana-1.16.5.json","index.html","menu-preview.svg","menu-versions.svg","menu-settings.svg","menu-hud.svg","README.txt")
+          $required = @("assets/launcher_background.gif","Plutana-Launcher.exe","SDL2.dll","vcruntime140.dll","vcruntime140_1.dll","msvcp140.dll","gamecontrollerdb.txt","versions/Plutana-1.16.5/Plutana-1.16.5.jar","versions/Plutana-1.16.5/Plutana-1.16.5.json","index.html","menu-preview.svg","menu-versions.svg","menu-settings.svg","menu-hud.svg","README.txt")
           foreach ($name in $required) { if (!(Test-Path (Join-Path $root $name))) { throw "Missing package file: $name" } }
           if ((Get-Item (Join-Path $root "SDL2.dll")).Length -lt 1000000) { throw "SDL2 runtime DLL is incomplete" }
           if ((Get-Item (Join-Path $root "gamecontrollerdb.txt")).Length -lt 10000) { throw "Gamepad mapping database is incomplete" }

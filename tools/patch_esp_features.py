@@ -310,7 +310,8 @@ methods_added = methods_anchor + '''
  private String keyLabel(int key){if(key==0)return "UNBOUND";String n=GLFW.glfwGetKeyName(key,0);return n==null?"KEY "+key:n.toUpperCase(java.util.Locale.ROOT);}
  private boolean hasChildren(Row row){for(Row q:rows)if(row.n.equals(q.parent))return true;return false;}
  private boolean rowVisible(Row row){String p=row.parent;int guard=0;while(p!=null&&guard++<rows.size()){if(!expandedRows.contains(p))return false;Row owner=null;for(Row q:rows)if(q.n.equals(p)){owner=q;break;}if(owner==null)return false;p=owner.parent;}return true;}
- private List<Row> visibleRows(){List<Row> out=new ArrayList<Row>();for(Row q:rows)if(rowVisible(q))out.add(q);return out;}
+ private void appendVisibleChildren(List<Row> out,String parent,int depth){if(depth>rows.size())return;for(Row child:rows){if(parent.equals(child.parent)){out.add(child);if(expandedRows.contains(child.n))appendVisibleChildren(out,child.n,depth+1);}}}
+ private List<Row> visibleRows(){List<Row> out=new ArrayList<Row>();for(Row q:rows){if(q.parent==null){out.add(q);if(expandedRows.contains(q.n))appendVisibleChildren(out,q.n,0);}}return out;}
 '''
 if u.count(methods_anchor) != 1:
     raise SystemExit("Expandable menu: row helper anchor mismatch")

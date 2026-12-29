@@ -104,7 +104,7 @@ internal sealed class ControllerService : IDisposable
                 return true;
             }
             catch (DllNotFoundException ex) { InitializationStatus = "SDL2 runtime could not load: " + ex.Message; Program.Log(InitializationStatus); sdlFailed = true; return false; }
-            catch (EntryPointNotFoundException ex) { InitializationStatus = "SDL2 runtime is incompatible: " + ex.Message; Program.Log(InitializationStatus); sdlFailed = true; return false; }
+            catch (EntryPointNotFoundException ex) { InitializationStatus = "SDL2 is missing required export " + ex.Message + ". Check the bundled SDL2.dll version."; Program.Log(InitializationStatus); sdlFailed = true; return false; }
             catch (Exception ex) { InitializationStatus = "Controller initialization failed: " + ex.Message; Program.Log(InitializationStatus); sdlFailed = true; return false; }
         }
     }
@@ -406,29 +406,29 @@ internal sealed class ControllerService : IDisposable
     [StructLayout(LayoutKind.Sequential)] private struct MOUSEINPUT { public int dx, dy; public uint mouseData, dwFlags, time; public IntPtr dwExtraInfo; }
     [StructLayout(LayoutKind.Sequential)] private struct KEYBDINPUT { public ushort wVk, wScan; public uint dwFlags, time; public IntPtr dwExtraInfo; }
 
-    [DllImport("SDL2.dll", CallingConvention=CallingConvention.Cdecl, CharSet=CharSet.Ansi)] private static extern int SDL_SetHint([MarshalAs(UnmanagedType.LPUTF8Str)] string name, [MarshalAs(UnmanagedType.LPUTF8Str)] string value);
-    [DllImport("SDL2.dll", CallingConvention=CallingConvention.Cdecl)] private static extern int SDL_InitSubSystem(uint flags);
-    [DllImport("SDL2.dll", CallingConvention=CallingConvention.Cdecl)] private static extern void SDL_QuitSubSystem(uint flags);
-    [DllImport("SDL2.dll", CallingConvention=CallingConvention.Cdecl)] private static extern int SDL_GameControllerEventState(int state);
-    [DllImport("SDL2.dll", CallingConvention=CallingConvention.Cdecl)] private static extern void SDL_PumpEvents();
-    [DllImport("SDL2.dll", CallingConvention=CallingConvention.Cdecl)] private static extern int SDL_NumJoysticks();
-    [DllImport("SDL2.dll", CallingConvention=CallingConvention.Cdecl)] private static extern IntPtr SDL_JoystickOpen(int joystickIndex);
-    [DllImport("SDL2.dll", CallingConvention=CallingConvention.Cdecl)] private static extern void SDL_JoystickClose(IntPtr joystick);
-    [DllImport("SDL2.dll", CallingConvention=CallingConvention.Cdecl)] private static extern int SDL_JoystickGetAttached(IntPtr joystick);
-    [DllImport("SDL2.dll", CallingConvention=CallingConvention.Cdecl)] private static extern IntPtr SDL_JoystickName(IntPtr joystick);
-    [DllImport("SDL2.dll", CallingConvention=CallingConvention.Cdecl)] private static extern IntPtr SDL_JoystickNameForIndex(int joystickIndex);
-    [DllImport("SDL2.dll", CallingConvention=CallingConvention.Cdecl)] private static extern short SDL_JoystickGetAxis(IntPtr joystick, int axis);
-    [DllImport("SDL2.dll", CallingConvention=CallingConvention.Cdecl)] private static extern byte SDL_JoystickGetButton(IntPtr joystick, int button);
-    [DllImport("SDL2.dll", CallingConvention=CallingConvention.Cdecl)] private static extern int SDL_IsGameController(int joystickIndex);
-    [DllImport("SDL2.dll", CallingConvention=CallingConvention.Cdecl)] private static extern IntPtr SDL_GameControllerOpen(int joystickIndex);
-    [DllImport("SDL2.dll", CallingConvention=CallingConvention.Cdecl)] private static extern void SDL_GameControllerClose(IntPtr gameController);
-    [DllImport("SDL2.dll", CallingConvention=CallingConvention.Cdecl)] private static extern int SDL_GameControllerGetAttached(IntPtr gameController);
-    [DllImport("SDL2.dll", CallingConvention=CallingConvention.Cdecl)] private static extern IntPtr SDL_GameControllerName(IntPtr gameController);
-    [DllImport("SDL2.dll", CallingConvention=CallingConvention.Cdecl)] private static extern IntPtr SDL_GameControllerNameForIndex(int joystickIndex);
-    [DllImport("SDL2.dll", CallingConvention=CallingConvention.Cdecl)] private static extern short SDL_GameControllerGetAxis(IntPtr gameController, int axis);
-    [DllImport("SDL2.dll", CallingConvention=CallingConvention.Cdecl)] private static extern byte SDL_GameControllerGetButton(IntPtr gameController, int button);
-    [DllImport("SDL2.dll", CallingConvention=CallingConvention.Cdecl, CharSet=CharSet.Ansi)] private static extern int SDL_GameControllerAddMappingsFromFile([MarshalAs(UnmanagedType.LPUTF8Str)] string file);
-    [DllImport("SDL2.dll", CallingConvention=CallingConvention.Cdecl)] private static extern IntPtr SDL_GetError();
+    [DllImport("SDL2.dll", CallingConvention=CallingConvention.Cdecl, ExactSpelling = true)] private static extern int SDL_SetHint([MarshalAs(UnmanagedType.LPUTF8Str)] string name, [MarshalAs(UnmanagedType.LPUTF8Str)] string value);
+    [DllImport("SDL2.dll", CallingConvention=CallingConvention.Cdecl, ExactSpelling = true)] private static extern int SDL_InitSubSystem(uint flags);
+    [DllImport("SDL2.dll", CallingConvention=CallingConvention.Cdecl, ExactSpelling = true)] private static extern void SDL_QuitSubSystem(uint flags);
+    [DllImport("SDL2.dll", CallingConvention=CallingConvention.Cdecl, ExactSpelling = true)] private static extern int SDL_GameControllerEventState(int state);
+    [DllImport("SDL2.dll", CallingConvention=CallingConvention.Cdecl, ExactSpelling = true)] private static extern void SDL_PumpEvents();
+    [DllImport("SDL2.dll", CallingConvention=CallingConvention.Cdecl, ExactSpelling = true)] private static extern int SDL_NumJoysticks();
+    [DllImport("SDL2.dll", CallingConvention=CallingConvention.Cdecl, ExactSpelling = true)] private static extern IntPtr SDL_JoystickOpen(int joystickIndex);
+    [DllImport("SDL2.dll", CallingConvention=CallingConvention.Cdecl, ExactSpelling = true)] private static extern void SDL_JoystickClose(IntPtr joystick);
+    [DllImport("SDL2.dll", CallingConvention=CallingConvention.Cdecl, ExactSpelling = true)] private static extern int SDL_JoystickGetAttached(IntPtr joystick);
+    [DllImport("SDL2.dll", CallingConvention=CallingConvention.Cdecl, ExactSpelling = true)] private static extern IntPtr SDL_JoystickName(IntPtr joystick);
+    [DllImport("SDL2.dll", CallingConvention=CallingConvention.Cdecl, ExactSpelling = true)] private static extern IntPtr SDL_JoystickNameForIndex(int joystickIndex);
+    [DllImport("SDL2.dll", CallingConvention=CallingConvention.Cdecl, ExactSpelling = true)] private static extern short SDL_JoystickGetAxis(IntPtr joystick, int axis);
+    [DllImport("SDL2.dll", CallingConvention=CallingConvention.Cdecl, ExactSpelling = true)] private static extern byte SDL_JoystickGetButton(IntPtr joystick, int button);
+    [DllImport("SDL2.dll", CallingConvention=CallingConvention.Cdecl, ExactSpelling = true)] private static extern int SDL_IsGameController(int joystickIndex);
+    [DllImport("SDL2.dll", CallingConvention=CallingConvention.Cdecl, ExactSpelling = true)] private static extern IntPtr SDL_GameControllerOpen(int joystickIndex);
+    [DllImport("SDL2.dll", CallingConvention=CallingConvention.Cdecl, ExactSpelling = true)] private static extern void SDL_GameControllerClose(IntPtr gameController);
+    [DllImport("SDL2.dll", CallingConvention=CallingConvention.Cdecl, ExactSpelling = true)] private static extern int SDL_GameControllerGetAttached(IntPtr gameController);
+    [DllImport("SDL2.dll", CallingConvention=CallingConvention.Cdecl, ExactSpelling = true)] private static extern IntPtr SDL_GameControllerName(IntPtr gameController);
+    [DllImport("SDL2.dll", CallingConvention=CallingConvention.Cdecl, ExactSpelling = true)] private static extern IntPtr SDL_GameControllerNameForIndex(int joystickIndex);
+    [DllImport("SDL2.dll", CallingConvention=CallingConvention.Cdecl, ExactSpelling = true)] private static extern short SDL_GameControllerGetAxis(IntPtr gameController, int axis);
+    [DllImport("SDL2.dll", CallingConvention=CallingConvention.Cdecl, ExactSpelling = true)] private static extern byte SDL_GameControllerGetButton(IntPtr gameController, int button);
+    [DllImport("SDL2.dll", CallingConvention=CallingConvention.Cdecl, ExactSpelling = true)] private static extern int SDL_GameControllerAddMappingsFromFile([MarshalAs(UnmanagedType.LPUTF8Str)] string file);
+    [DllImport("SDL2.dll", CallingConvention=CallingConvention.Cdecl, ExactSpelling = true)] private static extern IntPtr SDL_GetError();
     [DllImport("user32.dll")] private static extern uint SendInput(uint n, INPUT[] inputs, int size);
     [DllImport("user32.dll")] private static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetWindowText(IntPtr hwnd, System.Text.StringBuilder text, int maxCount);

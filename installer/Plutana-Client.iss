@@ -44,3 +44,16 @@ Name: "{autodesktop}\Plutana Client"; Filename: "{app}\Plutana-Launcher.exe"; Wo
 
 [Run]
 ; Intentionally no automatic launch: installation finishes without starting Minecraft.
+
+[Code]
+function IsUpgradeInstall: Boolean;
+var
+  InstalledVersion: string;
+begin
+  Result := RegQueryStringValue(
+    HKCU,
+    'Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\{8E8B6D13-9A4B-4F9B-9D0E-1F7B6A2C5165}_is1',
+    'DisplayVersion',
+    InstalledVersion
+  ) and (CompareText(InstalledVersion, '{#AppVersion}') <> 0);
+end;

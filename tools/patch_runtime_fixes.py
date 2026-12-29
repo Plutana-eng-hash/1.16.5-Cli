@@ -202,24 +202,26 @@ replacements = {
 for old, new in replacements.items(): s = s.replace(old, new)
 
 # Pixel-rounded capsule helper for compact toggle tracks and knobs.
-helper = """private void roundRect(MatrixStack m,int x1,int y1,int x2,int y2,int radius,int color){
+helper = """private int edgeAlpha(int color,double coverage){
+  int a=(color>>>24)&255;
+  int aa=Math.max(0,Math.min(255,(int)Math.round(a*Math.max(0.0D,Math.min(1.0D,coverage)))));
+  return (color&0x00FFFFFF)|(aa<<24);
+ }
+ private void roundRect(MatrixStack m,int x1,int y1,int x2,int y2,int radius,int color){
   int r=Math.max(1,Math.min(radius,Math.min((x2-x1)/2,(y2-y1)/2)));
-  for(int yy=0;yy<y2-y1;yy++){
-   double dy=yy<r?r-yy-0.5D:(yy>=y2-y1-r?yy-(y2-y1-r)+0.5D:0.0D);
-   int inset=dy==0.0D?0:(int)Math.ceil(r-Math.sqrt(Math.max(0.0D,r*r-dy*dy)));
-   AbstractGui.fill(m,x1+inset,y1+yy,x2-inset,y1+yy+1,color);
+  for(int yy=y1;yy<y2;yy++){
+   double cy=yy+0.5D;
+   double dy=cy<y1+r?r-(cy-y1):(cy>=y2-r?cy-(y2-r):0.0D);
+   double inset=dy<=0.0D?0.0D:r-Math.sqrt(Math.max(0.0D,r*r-dy*dy));
+   double left=x1+inset,right=x2-inset;
+   int first=(int)Math.floor(left),end=(int)Math.ceil(right);
+   for(int xx=first;xx<end;xx++){
+    double coverage=Math.min(right,xx+1.0D)-Math.max(left,(double)xx);
+    if(coverage>0.0D)AbstractGui.fill(m,xx,yy,xx+1,yy+1,coverage>=0.999D?color:edgeAlpha(color,coverage));
+   }
   }
-}
+ }
 private int settingAccent(String name){
- String n=name==null?"":name.toLowerCase(java.util.Locale.ROOT);
- if(n.contains("player"))return 0xFF55A7FF;
- if(n.contains("mob"))return 0xFF54C98A;
- if(n.contains("chest")||n.contains("container"))return 0xFFE5AE52;
- if(n.contains("ore")||n.contains("spawner")||n.contains("portal"))return 0xFFFF8B62;
- if(n.contains("tracer")||n.contains("item"))return 0xFF48C7D8;
- return 0xFF9B72E8;
-}
-"""
 if "private void roundRect(MatrixStack" not in s:
     anchor = "private void panel(MatrixStack m,"
     if s.count(anchor) != 1: raise SystemExit("Could not add rounded toggle helper")

@@ -1,35 +1,34 @@
 name: Build Plutana Client Package (Windows x64)
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'Launcher/**'
-      - 'LauncherGUI/**'
-      - 'index.html'
-      - 'menu-preview.svg'
-      - 'menu-versions.svg'
-      - 'menu-settings.svg'
-      - 'menu-hud.svg'
-      - '.github/workflows/build-launcher.yml'
-  pull_request:
-    paths:
-      - 'Launcher/**'
-      - 'LauncherGUI/**'
-      - 'index.html'
-      - '.github/workflows/build-launcher.yml'
+  workflow_run:
+    workflows: ["Build Standalone Plutana Minecraft 1.16.5 Client"]
+    types: [completed]
+    branches: [main, fix/full-client-audit]
   workflow_dispatch:
 
 permissions:
   contents: write
+  actions: read
 
 jobs:
   launcher:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: windows-latest
     timeout-minutes: 45
     steps:
-      - name: Check out launcher source
+      - name: Check out launcher source from client build commit
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
+
+      - name: Download matching standalone client artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: Plutana-1.16.5-Standalone-Client
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: client-artifact
 
       - name: Set up Go
         uses: actions/setup-go@v5
@@ -62,11 +61,17 @@ jobs:
         shell: pwsh
         run: |
           $root = (Resolve-Path "dist/Plutana-Client").Path
-          $release = "https://github.com/Plutana-eng-hash/1.16.5-Cli/releases/download/plutana-client-1.16.5-standalone"
+          $clientZip = "client-artifact/Plutana-1.16.5.zip"
+          if (!(Test-Path $clientZip)) { throw "Matching client artifact ZIP is missing: $clientZip" }
+          $clientFiles = Join-Path $env:RUNNER_TEMP "plutana-client-files"
+          Expand-Archive -Path $clientZip -DestinationPath $clientFiles -Force
+          $jarSource = Join-Path $clientFiles "Plutana-1.16.5.jar"
+          $jsonSource = Join-Path $clientFiles "Plutana-1.16.5.json"
+          if (!(Test-Path $jarSource) -or !(Test-Path $jsonSource)) { throw "Client artifact must contain the matching JAR and JSON" }
           $versionDir = Join-Path $root "versions/Plutana-1.16.5"
           New-Item -ItemType Directory -Force $versionDir | Out-Null
-          Invoke-WebRequest "$release/Plutana-1.16.5.jar" -OutFile (Join-Path $versionDir "Plutana-1.16.5.jar")
-          Invoke-WebRequest "$release/Plutana-1.16.5.json" -OutFile (Join-Path $versionDir "Plutana-1.16.5.json")
+          Copy-Item $jarSource (Join-Path $versionDir "Plutana-1.16.5.jar") -Force
+          Copy-Item $jsonSource (Join-Path $versionDir "Plutana-1.16.5.json") -Force
           if ((Get-Item (Join-Path $versionDir "Plutana-1.16.5.jar")).Length -lt 1000000) { throw "Client JAR download is incomplete" }
           $manifest = Get-Content (Join-Path $versionDir "Plutana-1.16.5.json") -Raw | ConvertFrom-Json
           if ($manifest.id -ne "Plutana-1.16.5") { throw "Client JSON does not match the expected Plutana version" }
@@ -133,7 +138,7 @@ jobs:
           retention-days: 30
 
       - name: Publish portable client release
-        if: github.event_name != 'pull_request'
+        if: github.event_name == 'workflow_dispatch' || (github.event_name == 'workflow_run' && github.event.workflow_run.event != 'pull_request' && github.event.workflow_run.head_branch == 'main')
         uses: softprops/action-gh-release@v2
         with:
           tag_name: plutana-launcher-windows

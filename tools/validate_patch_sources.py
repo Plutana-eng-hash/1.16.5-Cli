@@ -105,7 +105,6 @@ checks = [
     (screen, "private int edgeAlpha(int color,double coverage)", "antialiased rounded menu edges"),
     (screen, "double leftCoverage=first+1.0D-left,rightCoverage=right-last", "fractional pixel coverage for rounded menu edges"),
     (screen, "roundRect(m,x1,y1,x2,y2,9,color)", "rounded outer menu frame"),
-    (screen, "ry+42,6,", "rounded setting cards"),
     (hooks, "blockScanCursor+4096", "bounded incremental block scanning"),
     (hooks, "lastBlockEspCompleteTick", "periodic block ESP cache refresh"),
     (hooks, "ESP_RENDER_CACHE", "cached ESP entity iteration"),

@@ -73,8 +73,8 @@ public sealed class LauncherForm : Form
         Text = "Plutana Launcher";
         Program.Log("LauncherForm constructor entered.");
         StartPosition = FormStartPosition.CenterScreen;
-        MinimumSize = new Size(1180, 700);
-        Size = new Size(1380, 820);
+        MinimumSize = new Size(1180, 680);
+        Size = new Size(1380, 780);
         BackColor = Bg;
         ForeColor = White;
         Font = new Font("Segoe UI", 9.5f);

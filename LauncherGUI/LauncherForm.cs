@@ -94,18 +94,31 @@ public sealed class LauncherForm : Form
     private void BuildShell()
     {
         var root = new Panel { Dock = DockStyle.Fill, BackColor = Bg };
+        // Use a real animated PictureBox layer instead of painting behind a transparent
+        // root panel; WinForms PictureBox handles GIF frame advancement and resize.
+        var backgroundView = new PictureBox
+        {
+            Dock = DockStyle.Fill,
+            BackColor = Bg,
+            SizeMode = PictureBoxSizeMode.StretchImage,
+            TabStop = false
+        };
         var backgroundPath = Path.Combine(AppContext.BaseDirectory, "assets", "launcher_background.gif");
         try
         {
             if (File.Exists(backgroundPath))
             {
                 launcherBackground = Image.FromFile(backgroundPath);
-                launcherAnimationHandler = (_, _) => { if (!root.IsDisposed) root.Invalidate(); };
-                ImageAnimator.Animate(launcherBackground, launcherAnimationHandler);
-                root.Paint += (_, e) => { if (launcherBackground != null) { ImageAnimator.UpdateFrames(launcherBackground); e.Graphics.DrawImage(launcherBackground, root.ClientRectangle); } };
+                backgroundView.Image = launcherBackground;
+                Program.Log("Launcher animated background loaded: " + backgroundPath);
+            }
+            else
+            {
+                Program.Log("Launcher animated background missing: " + backgroundPath);
             }
         }
         catch (Exception ex) { Program.Log("Launcher background animation unavailable: " + ex.Message); }
+        root.Controls.Add(backgroundView);
         Controls.Add(root);
         var titleBar = new Panel { Dock = DockStyle.Top, Height = 38, BackColor = Color.FromArgb(14, 14, 14) };
         root.Controls.Add(titleBar);

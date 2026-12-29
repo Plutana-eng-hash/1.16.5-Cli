@@ -114,13 +114,13 @@ camera_path.write_text(c,encoding="utf-8")
 # Health tags must force the vanilla label path even when NameTags is off.
 renderer=unique("EntityRenderer")
 r=renderer.read_text(encoding="utf-8")
-sm=re.search(r"protected\\s+boolean\\s+shouldShowName\\s*\\(([^)]*)\\)",r)
+sm=re.search(r"protected\s+boolean\s+shouldShowName\s*\(([^)]*)\)",r)
 if sm:
     entity_arg=sm.group(1).strip().split()[-1]
     op,cl=span(r,sm,"EntityRenderer.shouldShowName")
     body=r[op+1:cl]
     if "PlutanaSettings.renderHealthTags" not in body:
-        r=r[:op+1]+"\\n        if ((PlutanaSettings.renderNameTags || PlutanaSettings.renderHealthTags) && "+entity_arg+" instanceof net.minecraft.entity.LivingEntity) return true;\\n"+r[op+1:]
+        r=r[:op+1]+"\n        if ((PlutanaSettings.renderNameTags || PlutanaSettings.renderHealthTags) && "+entity_arg+" instanceof net.minecraft.entity.LivingEntity) return true;\n"+r[op+1:]
 else:
     raise SystemExit("Could not locate EntityRenderer.shouldShowName for HealthTags")
 renderer.write_text(r,encoding="utf-8")
@@ -129,12 +129,11 @@ renderer.write_text(r,encoding="utf-8")
 # vanilla name tags and other in-game display-name consumers receive the alias.
 entity=unique("Entity")
 e=entity.read_text(encoding="utf-8")
-dm=re.search(r"public\\s+ITextComponent\\s+getDisplayName\\s*\\(\\s*\\)",e)
+dm=re.search(r"public\s+ITextComponent\s+getDisplayName\s*\(\s*\)",e)
 if not dm: raise SystemExit("Could not locate Entity.getDisplayName for NameProtect")
 op,cl=span(e,dm,"Entity.getDisplayName")
 if "PlutanaSettings.renderNameProtect" not in e[op:cl]:
-    e=e[:op+1]+"\\n        if (PlutanaSettings.renderNameProtect && this instanceof net.minecraft.entity.player.PlayerEntity && this == net.minecraft.client.Minecraft.getInstance().player) return new net.minecraft.util.text.StringTextComponent(\"You\");\\n"+e[op+1:]
-# Entity already receives PlutanaSettings for TrueSight from the existing patcher.
+    e=e[:op+1]+"\n        if (PlutanaSettings.renderNameProtect && this instanceof net.minecraft.entity.player.PlayerEntity && this == net.minecraft.client.Minecraft.getInstance().player) return new net.minecraft.util.text.StringTextComponent(\"You\");\n"+e[op+1:]
 entity.write_text(e,encoding="utf-8")
 
 # PlayerFinder must not treat arbitrary distant sound/effect packets as player

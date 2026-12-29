@@ -127,7 +127,7 @@ if old_loop not in screen:
     raise SystemExit("Could not locate PlutanaScreen row render loop for compact grouping")
 screen = screen.replace(old_loop, new_loop, 1)
 screen = screen.replace(
-    "for(Row r:visibleRows())if(r.type!=4&&my>=r.y&&my<=r.y+36){",
+    "for(Row r:visibleRows())if(my>=r.y&&my<=r.y+(r.type==4?28:36)){",
     "for(Row r:visibleRows())if(r.type!=4&&my>=r.y&&my<=r.y+36){")
 if "for(Row r:visibleRows())if(r.type!=4&&my>=r.y" not in screen:
     raise SystemExit("Could not make section headers non-interactive")

@@ -16,7 +16,6 @@ ArchitecturesAllowed=x64
 ArchitecturesInstallIn64BitMode=x64
 OutputDir=dist
 OutputBaseFilename=Plutana-Client-Setup
-SetupIconFile={#SourceDir}\Plutana-Launcher.exe
 UninstallDisplayIcon={app}\Plutana-Launcher.exe
 Compression=lzma2/ultra64
 SolidCompression=yes

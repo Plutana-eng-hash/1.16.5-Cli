@@ -49,7 +49,7 @@ checks = [
     (screen, 't("PlayerFinder"', "PlayerFinder toggle"),
 
     (screen, "private void roundRect(MatrixStack", "rounded capsule toggle renderer"),
-    (screen, "0xFF9565E8", "purple toggle accent"),
+    (screen, "0xFF9B5DE5", "purple toggle accent"),
 
     (screen, "Circle size:", "FOV circle size control"),
     (settings, "combatFovCircle", "persisted FOV circle toggle"),

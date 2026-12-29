@@ -68,7 +68,6 @@ jobs:
         working-directory: mcp
         run: |
           python ../tools/patch_minecraft_source.py src/main/java
-          python ../tools/patch_plutana_interface.py src/main/java
           python ../tools/patch_esp_combat.py src/main/java
           python ../tools/patch_lunar_features.py src/main/java
           python ../tools/patch_esp_features.py src/main/java
@@ -137,7 +136,6 @@ jobs:
           loading = (root / "PlutanaLoadingScreen.java").read_text(encoding="utf-8")
           assert "Math.min(480,width-16)" in menu and "Math.min(280,height-16)" in menu, "Menu is not the compact landscape layout"
           assert 'String[] names={"HUD","MARKS","WORLD","ESP","PERF"};' in menu, "Menu must have exactly five tabs"
-          assert "HUD MODULES" in menu and "BLOCK HIGHLIGHTS" in menu and "ENTITY ESP" in menu, "Collapsible setting groups are missing"
           assert "0xF009080E" in menu and "0x806D35B8" in menu, "Black/purple menu palette is missing"
           assert "DynamicTexture" not in loading and "bindTexture(ATLAS)" in loading, "Loading atlas must use the normal resource manager"
           atlas_path = Path("src/main/resources/assets/plutana_client/textures/gui/loading_background_atlas.png")

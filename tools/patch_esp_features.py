@@ -63,7 +63,10 @@ s=once(s,"public static boolean entityEsp = false, espPlayers = true, espMobs = 
     public static boolean renderProphuntEsp=false, renderRadar=false, renderRemoteView=false, renderSearch=false;
     public static boolean renderTrajectories=false, renderTrueSight=false;
     public static boolean trajectoryHitPoint=true, espPlayerSkeleton=false;
-    public static int trajectoryColor=0, espPlayerBoxMode=1, espPlayerColor=0;""","ESP settings")
+    public static int trajectoryColor=0, espPlayerBoxMode=1, espPlayerColor=0;
+    public static int hotkeyPlayerEsp=0, hotkeyMobEsp=0, hotkeyChestEsp=0, hotkeyItemEsp=0;
+    public static int hotkeyTrajectoryEsp=0, hotkeyRemoteView=0, hotkeyFreecam=0;
+    public static int hotkeyNightVision=0, hotkeyClearWeather=0;""","ESP settings")
 s=once(s,'espItems = Boolean.parseBoolean(p.getProperty("entity.items", "true"));',
 """espItems = Boolean.parseBoolean(p.getProperty("entity.items", "true"));
             espChests = Boolean.parseBoolean(p.getProperty("entity.chests", "false"));
@@ -100,6 +103,15 @@ s=once(s,'espItems = Boolean.parseBoolean(p.getProperty("entity.items", "true"))
             renderProphuntEsp=Boolean.parseBoolean(p.getProperty("render.prophuntEsp","false"));
             renderRadar=Boolean.parseBoolean(p.getProperty("render.radar","false"));
             renderRemoteView=Boolean.parseBoolean(p.getProperty("render.remoteView","false"));
+            hotkeyPlayerEsp=Integer.parseInt(p.getProperty("hotkey.playerEsp","0"));
+            hotkeyMobEsp=Integer.parseInt(p.getProperty("hotkey.mobEsp","0"));
+            hotkeyChestEsp=Integer.parseInt(p.getProperty("hotkey.chestEsp","0"));
+            hotkeyItemEsp=Integer.parseInt(p.getProperty("hotkey.itemEsp","0"));
+            hotkeyTrajectoryEsp=Integer.parseInt(p.getProperty("hotkey.trajectoryEsp","0"));
+            hotkeyRemoteView=Integer.parseInt(p.getProperty("hotkey.remoteView","0"));
+            hotkeyFreecam=Integer.parseInt(p.getProperty("hotkey.freecam","0"));
+            hotkeyNightVision=Integer.parseInt(p.getProperty("hotkey.nightVision","0"));
+            hotkeyClearWeather=Integer.parseInt(p.getProperty("hotkey.clearWeather","0"));
             renderSearch=Boolean.parseBoolean(p.getProperty("render.search","false"));
              renderTrajectories=Boolean.parseBoolean(p.getProperty("render.trajectories","false"));
             trajectoryHitPoint=Boolean.parseBoolean(p.getProperty("render.trajectoryHitPoint","true"));
@@ -143,6 +155,15 @@ s=once(s,'p.setProperty("entity.items", Boolean.toString(espItems));',
         p.setProperty("render.prophuntEsp",Boolean.toString(renderProphuntEsp));
         p.setProperty("render.radar",Boolean.toString(renderRadar));
         p.setProperty("render.remoteView",Boolean.toString(renderRemoteView));
+        p.setProperty("hotkey.playerEsp",Integer.toString(hotkeyPlayerEsp));
+        p.setProperty("hotkey.mobEsp",Integer.toString(hotkeyMobEsp));
+        p.setProperty("hotkey.chestEsp",Integer.toString(hotkeyChestEsp));
+        p.setProperty("hotkey.itemEsp",Integer.toString(hotkeyItemEsp));
+        p.setProperty("hotkey.trajectoryEsp",Integer.toString(hotkeyTrajectoryEsp));
+        p.setProperty("hotkey.remoteView",Integer.toString(hotkeyRemoteView));
+        p.setProperty("hotkey.freecam",Integer.toString(hotkeyFreecam));
+        p.setProperty("hotkey.nightVision",Integer.toString(hotkeyNightVision));
+        p.setProperty("hotkey.clearWeather",Integer.toString(hotkeyClearWeather));
         p.setProperty("render.search",Boolean.toString(renderSearch));
         p.setProperty("render.trajectories",Boolean.toString(renderTrajectories));
         p.setProperty("render.trajectoryHitPoint",Boolean.toString(trajectoryHitPoint));
@@ -153,6 +174,42 @@ s=once(s,'p.setProperty("entity.items", Boolean.toString(espItems));',
         p.setProperty("render.trueSight",Boolean.toString(renderTrueSight));""","ESP settings save")
 s=s.replace("entityEsp=false; espPlayers=true; espMobs=true; save();",
             "entityEsp=false; espPlayers=true; espMobs=true; espChests=false; espSigns=false; espItems=false; noFog=false; noLight=false; noGuiBackground=false; caveViewer=false; save();")
+api = """
+    public static int getHotkey(String id){
+        if("playerEsp".equals(id))return hotkeyPlayerEsp;
+        if("mobEsp".equals(id))return hotkeyMobEsp;
+        if("chestEsp".equals(id))return hotkeyChestEsp;
+        if("itemEsp".equals(id))return hotkeyItemEsp;
+        if("trajectoryEsp".equals(id))return hotkeyTrajectoryEsp;
+        if("remoteView".equals(id))return hotkeyRemoteView;
+        if("freecam".equals(id))return hotkeyFreecam;
+        if("nightVision".equals(id))return hotkeyNightVision;
+        if("clearWeather".equals(id))return hotkeyClearWeather;
+        return 0;
+    }
+    public static void setHotkey(String id,int key){
+        if(key>0){
+            if(!"playerEsp".equals(id)&&hotkeyPlayerEsp==key)hotkeyPlayerEsp=0;
+            if(!"mobEsp".equals(id)&&hotkeyMobEsp==key)hotkeyMobEsp=0;
+            if(!"chestEsp".equals(id)&&hotkeyChestEsp==key)hotkeyChestEsp=0;
+            if(!"itemEsp".equals(id)&&hotkeyItemEsp==key)hotkeyItemEsp=0;
+            if(!"trajectoryEsp".equals(id)&&hotkeyTrajectoryEsp==key)hotkeyTrajectoryEsp=0;
+            if(!"remoteView".equals(id)&&hotkeyRemoteView==key)hotkeyRemoteView=0;
+            if(!"freecam".equals(id)&&hotkeyFreecam==key)hotkeyFreecam=0;
+            if(!"nightVision".equals(id)&&hotkeyNightVision==key)hotkeyNightVision=0;
+            if(!"clearWeather".equals(id)&&hotkeyClearWeather==key)hotkeyClearWeather=0;
+        }
+        if("playerEsp".equals(id))hotkeyPlayerEsp=key;
+        else if("mobEsp".equals(id))hotkeyMobEsp=key;
+        else if("chestEsp".equals(id))hotkeyChestEsp=key;
+        else if("itemEsp".equals(id))hotkeyItemEsp=key;
+        else if("trajectoryEsp".equals(id))hotkeyTrajectoryEsp=key;
+        else if("remoteView".equals(id))hotkeyRemoteView=key;
+        else if("freecam".equals(id))hotkeyFreecam=key;
+        else if("nightVision".equals(id))hotkeyNightVision=key;
+        else if("clearWeather".equals(id))hotkeyClearWeather=key;
+    }
+"""
 settings_path.write_text(s,encoding="utf-8")
 
 # Visible ESP tab: all entity/block/item ESP and rendering options are in this tab.

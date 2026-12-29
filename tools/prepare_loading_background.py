@@ -27,10 +27,20 @@ if source.is_file():
         frames.append(frame.convert("RGBA"))
     print(f"Using supplied Background.gif ({count} source frames).")
 else:
-    fallback = fallback_gif if fallback_gif.is_file() else fallback_png
-    if not fallback.is_file():
-        raise SystemExit("Neither Background.gif nor a tracked loading background exists.")
-    base = Image.open(fallback).convert("RGB")
+    base = None
+    fallback_used = None
+    for fallback in (fallback_gif, fallback_png):
+        if not fallback.is_file():
+            continue
+        try:
+            with Image.open(fallback) as image:
+                base = image.convert("RGB")
+            fallback_used = fallback
+            break
+        except Exception as exc:
+            print(f"Skipping unusable fallback {fallback}: {exc}")
+    if base is None:
+        raise SystemExit("Neither Background.gif nor a readable tracked loading background exists.")
     for i in range(frame_count):
         phase = 2.0 * math.pi * i / frame_count
         scale = 1.035 + 0.025 * (0.5 + 0.5 * math.sin(phase))
@@ -44,7 +54,7 @@ else:
         purple = Image.new("RGB", frame.size, (35, 12, 58))
         frame = Image.blend(frame, purple, 0.12)
         frames.append(frame.convert("RGBA"))
-    print(f"Background.gif missing; generated a moving fallback from {fallback}.")
+    print(f"Background.gif missing; generated a moving fallback from {fallback_used}.")
 
 atlas = Image.new("RGBA", (atlas_width, atlas_height), (0, 0, 0, 255))
 for i, frame in enumerate(frames):

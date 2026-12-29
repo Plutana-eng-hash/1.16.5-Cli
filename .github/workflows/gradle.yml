@@ -67,6 +67,30 @@ jobs:
           python ../tools/patch_lunar_features.py src/main/java
           python ../tools/patch_esp_features.py src/main/java
           python ../tools/patch_enable_lan_multiplayer.py src/main/java
+          # Never publish a client whose ESP controls exist but whose world renderer is disconnected.
+          python - <<'PY'
+          from pathlib import Path
+          root = Path("src/main/java")
+          renderers = list(root.rglob("WorldRenderer.java"))
+          hooks = root / "com/plutana/client/PlutanaHooks.java"
+          assert len(renderers) == 1, f"Expected one WorldRenderer.java, found {len(renderers)}"
+          assert hooks.is_file(), "PlutanaHooks.java is missing"
+          renderer = renderers[0].read_text(encoding="utf-8")
+          source = hooks.read_text(encoding="utf-8")
+          assert "PlutanaHooks.renderEntityEsp(" in renderer, "ESP renderer was not attached to the actual Minecraft world-render pass"
+          required = {
+              "entity ESP renderer": "public static void renderEntityEsp(",
+              "3D box ESP": "PlutanaSettings.espMode==1",
+              "skeleton ESP": "double head=",
+              "trajectory ESP": "PlutanaSettings.renderTrajectories",
+              "entity tracers": "PlutanaSettings.espEntityTracers",
+              "block/chest outlines": "ESP_BLOCK_CACHE",
+              "line buffer flush": "buffers.finish(lines)",
+          }
+          for label, marker in required.items():
+              assert marker in source, f"Missing {label} implementation"
+          print("Verified live world-render hook plus box, skeleton, trajectory, tracer and block ESP implementations.")
+          PY
           # Verify the unlock is in the decompiled Minecraft source that gets compiled.
           python - <<'PY'
           from pathlib import Path

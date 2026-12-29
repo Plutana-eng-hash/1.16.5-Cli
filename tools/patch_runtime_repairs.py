@@ -141,17 +141,16 @@ if "PLUTANA_FREECAM_MOUSE_LOOK" not in mouse_src:
         print("WARNING: no player.turn call found inside MouseHelper.turnPlayer; leaving vanilla mouse-look unchanged.")
 
 # Hard-verify NoHurtcam against the actual 1.16.5 hurt-camera routine.
-# The routine is the one that consumes hurtTime/hurtDir/hurtDuration; do not
-# confuse it with ordinary view bobbing.
+# Identify the routine by its damage animation fields, not ordinary view bobbing.
 game_path=unique("GameRenderer")
 game_src=game_path.read_text(encoding="utf-8")
 if "import com.plutana.client.PlutanaSettings;" not in game_src:
-    pm=re.search(r"^package\\s+[^;]+;",game_src,re.M)
+    pm=re.search(r"^package\s+[^;]+;",game_src,re.M)
     if not pm: raise SystemExit("GameRenderer.java package declaration not found")
-    game_src=game_src[:pm.end()]+"\\n\\nimport com.plutana.client.PlutanaSettings;"+game_src[pm.end():]
-hurt_methods=list(re.finditer(r"(?:(?:private|protected|public)\\s+)?void\\s+(?:bobHurt|func_228380_a_|m_228380_a_)\\s*\\([^)]*\\)",game_src))
+    game_src=game_src[:pm.end()]+"\n\nimport com.plutana.client.PlutanaSettings;"+game_src[pm.end():]
+hurt_methods=list(re.finditer(r"(?:(?:private|protected|public)\s+)?void\s+(?:bobHurt|func_228380_a_|m_228380_a_)\s*\([^)]*\)",game_src))
 if not hurt_methods:
-    candidates=list(re.finditer(r"(?:(?:private|protected|public)\\s+)?void\\s+[A-Za-z_$][\\w$]*\\s*\\(\\s*MatrixStack\\s+[A-Za-z_$][\\w$]*\\s*,\\s*float\\s+[A-Za-z_$][\\w$]*\\s*\\)",game_src))
+    candidates=list(re.finditer(r"(?:(?:private|protected|public)\s+)?void\s+[A-Za-z_$][\w$]*\s*\(\s*MatrixStack\s+[A-Za-z_$][\w$]*\s*,\s*float\s+[A-Za-z_$][\w$]*\s*\)",game_src))
     verified=[]
     for candidate in candidates:
         op,cl=span(game_src,candidate,"candidate hurt-camera method")
@@ -159,12 +158,12 @@ if not hurt_methods:
         if "hurtTime" in body and "hurtDir" in body and "hurtDuration" in body:
             verified.append(candidate)
     if len(verified)!=1:
-        raise SystemExit("Could not uniquely identify the 1.16.5 hurt-camera method; refusing to ship a non-working NoHurtcam toggle.")
+        raise SystemExit("Could not uniquely identify the 1.16.5 hurt-camera method; refusing a build with unverified NoHurtcam.")
     hurt_methods=verified
 for hm in reversed(hurt_methods):
     op,cl=span(game_src,hm,"GameRenderer.bobHurt")
     if "PlutanaSettings.renderNoHurtcam" not in game_src[op+1:cl]:
-        game_src=game_src[:op+1]+"\\n        if (PlutanaSettings.renderNoHurtcam) return;\\n"+game_src[op+1:]
+        game_src=game_src[:op+1]+"\n        if (PlutanaSettings.renderNoHurtcam) return;\n"+game_src[op+1:]
 game_path.write_text(game_src,encoding="utf-8")
 
 # Remove the separate Camera No Clip feature entirely; Freecam remains.

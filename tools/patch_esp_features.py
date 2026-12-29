@@ -535,15 +535,15 @@ hooks_path.write_text(h,encoding="utf-8")
 # Keep the real player stationary while Freecam reads the same physical key states.
 input_path=next(root.rglob("MovementInputFromOptions.java"))
 input_src=add_import(input_path.read_text(encoding="utf-8"),"com.plutana.client.PlutanaSettings")
-input_method=re.search(r"public\\s+void\\s+tick\\s*\\([^)]*\\)",input_src,re.S)
+input_method=re.search(r"public\s+void\s+tick\s*\([^)]*\)",input_src,re.S)
 if not input_method:
-    input_method=re.search(r"public\\s+void\\s+updatePlayerMoveState\\s*\\([^)]*\\)",input_src,re.S)
+    input_method=re.search(r"public\s+void\s+updatePlayerMoveState\s*\([^)]*\)",input_src,re.S)
 if input_method:
     op,cl=method_bounds(input_src,input_method)
     if "PlutanaSettings.renderFreecam" not in input_src[op:cl]:
         # MCP-Reborn's 1.16.5 mappings expose forwardImpulse/leftImpulse,
         # jumping and shiftKeyDown (not the older moveForward/moveStrafe names).
-        input_src=input_src[:cl]+"\\n        if (PlutanaSettings.renderFreecam) { this.forwardImpulse=0.0F; this.leftImpulse=0.0F; this.jumping=false; this.shiftKeyDown=false; }\\n    "+input_src[cl:]
+        input_src=input_src[:cl]+"\n        if (PlutanaSettings.renderFreecam) { this.forwardImpulse=0.0F; this.leftImpulse=0.0F; this.jumping=false; this.shiftKeyDown=false; }\n    "+input_src[cl:]
         input_path.write_text(input_src,encoding="utf-8")
 else:
     raise SystemExit("Could not locate MovementInputFromOptions.tick(boolean); refusing a Freecam build that can move the real player.")

@@ -85,12 +85,12 @@ g = add_import(game.read_text(encoding="utf-8"), "com.plutana.client.PlutanaSett
 # MCP-Reborn may retain the SRG name even when Forge Javadocs show bobHurt.
 # Prefer known names, then identify the unique hurt-camera body by its fields.
 matches = list(re.finditer(
-    r"(?:(?:private|protected|public)\\s+)?void\\s+(?:bobHurt|func_228380_a_|m_228380_a_)\\s*\\([^)]*\\)",
+    r"(?:(?:private|protected|public)\s+)?void\s+(?:bobHurt|func_228380_a_|m_228380_a_)\s*\([^)]*\)",
     g
 ))
 if not matches:
     candidates = list(re.finditer(
-        r"(?:(?:private|protected|public)\\s+)?void\\s+[A-Za-z_$][\\w$]*\\s*\\(\\s*MatrixStack\\s+[A-Za-z_$][\\w$]*\\s*,\\s*float\\s+[A-Za-z_$][\\w$]*\\s*\\)",
+        r"(?:(?:private|protected|public)\s+)?void\s+[A-Za-z_$][\w$]*\s*\(\s*MatrixStack\s+[A-Za-z_$][\w$]*\s*,\s*float\s+[A-Za-z_$][\w$]*\s*\)",
         g
     ))
     verified = []

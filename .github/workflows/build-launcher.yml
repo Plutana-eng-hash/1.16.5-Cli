@@ -149,7 +149,7 @@ jobs:
         shell: pwsh
         run: |
           $root = (Resolve-Path "dist/Plutana-Client").Path
-          Get-ChildItem $root -File -Include *.xml,*.pdb,*.svg | Remove-Item -Force
+          Get-ChildItem $root -File | Where-Object { $_.Extension -in @(".xml",".pdb",".svg") } | Remove-Item -Force
           $extras = Get-ChildItem $root -File | Where-Object { $_.Extension -in @(".xml",".pdb",".svg") }
           if ($extras) { throw "Non-runtime build extras remain: $($extras.Name -join ', ')" }
           Write-Host "Removed unused XML docs, debug symbols, and standalone SVG gallery files."

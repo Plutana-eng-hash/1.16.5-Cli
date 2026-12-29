@@ -98,22 +98,22 @@ screen_source = screen_source.replace(
 '''   } else if(tab==2){
     a("BLOCK HIGHLIGHTS  "+(worldExpanded?"v":">"),"Expand or collapse block highlighting options",()->worldExpanded=!worldExpanded);
     if(worldExpanded){
-     t("Block outline","Highlight the block under your crosshair",PlutanaSettings.blockOutlineEnabled,()->PlutanaSettings.blockOutlineEnabled=!PlutanaSettings.blockOutlineEnabled);
-     t("X-ray","Reveal selected ores through terrain",PlutanaSettings.xrayEnabled,()->{PlutanaSettings.xrayEnabled=!PlutanaSettings.xrayEnabled;if(minecraft.worldRenderer!=null)minecraft.worldRenderer.loadRenderers();});
-     t("Include glass","Also reveal glass and glass panes",PlutanaSettings.xrayGlass,()->{PlutanaSettings.xrayGlass=!PlutanaSettings.xrayGlass;if(minecraft.worldRenderer!=null)minecraft.worldRenderer.loadRenderers();});
-     a("Outline animation: "+new String[]{"Static","Pulse","Rainbow"}[PlutanaSettings.outlineAnimation],"Cycle outline styles",()->{PlutanaSettings.outlineAnimation=(PlutanaSettings.outlineAnimation+1)%3;});
-     a("Outline color","Choose a custom block outline color",()->{pickerOutline=true;pickerWaypoint=false;int[] c=PlutanaSettings.outline();pendingAccent=(c[0]<<16)|(c[1]<<8)|c[2];pickerOpen=true;});
+   t("Block outline","Highlight the block under your crosshair",PlutanaSettings.blockOutlineEnabled,()->PlutanaSettings.blockOutlineEnabled=!PlutanaSettings.blockOutlineEnabled);
+   t("X-ray","Reveal selected ores through terrain",PlutanaSettings.xrayEnabled,()->{PlutanaSettings.xrayEnabled=!PlutanaSettings.xrayEnabled;if(minecraft.worldRenderer!=null)minecraft.worldRenderer.loadRenderers();});
+   t("Include glass","Also reveal glass and glass panes",PlutanaSettings.xrayGlass,()->{PlutanaSettings.xrayGlass=!PlutanaSettings.xrayGlass;if(minecraft.worldRenderer!=null)minecraft.worldRenderer.loadRenderers();});
+   a("Outline animation: "+new String[]{"Static","Pulse","Rainbow"}[PlutanaSettings.outlineAnimation],"Cycle outline styles",()->{PlutanaSettings.outlineAnimation=(PlutanaSettings.outlineAnimation+1)%3;});
+   a("Outline color","Choose a custom block outline color",()->{pickerOutline=true;pickerWaypoint=false;int[] c=PlutanaSettings.outline();pendingAccent=(c[0]<<16)|(c[1]<<8)|c[2];pickerOpen=true;});
     }
    } else if(tab==3){
     a("ENTITY ESP  "+(espExpanded?"v":">"),"Expand or collapse entity ESP options",()->espExpanded=!espExpanded);
     if(espExpanded){
-     t("Entity ESP","Enable entity highlighting",PlutanaSettings.entityEsp,()->PlutanaSettings.entityEsp=!PlutanaSettings.entityEsp);
-     a("ESP style: "+new String[]{"Glow","3D boxes","Skeleton"}[PlutanaSettings.espMode],"Choose the entity render style",()->{PlutanaSettings.espMode=(PlutanaSettings.espMode+1)%3;});
-     t("Players","Include player entities",PlutanaSettings.espPlayers,()->PlutanaSettings.espPlayers=!PlutanaSettings.espPlayers);
-     t("Mobs","Include living mobs",PlutanaSettings.espMobs,()->PlutanaSettings.espMobs=!PlutanaSettings.espMobs);
-     t("Dropped items","Highlight dropped item stacks",PlutanaSettings.espItems,()->PlutanaSettings.espItems=!PlutanaSettings.espItems);
-     t("Only current target","Limit ESP to your crosshair target",PlutanaSettings.espOnlyTarget,()->PlutanaSettings.espOnlyTarget=!PlutanaSettings.espOnlyTarget);
-     t("Target information","Show target name, health and distance",PlutanaSettings.targetInfo,()->PlutanaSettings.targetInfo=!PlutanaSettings.targetInfo);
+   t("Entity ESP","Enable entity highlighting",PlutanaSettings.entityEsp,()->PlutanaSettings.entityEsp=!PlutanaSettings.entityEsp);
+   a("ESP style: "+new String[]{"Glow","3D boxes","Skeleton"}[PlutanaSettings.espMode],"Choose the entity render style",()->{PlutanaSettings.espMode=(PlutanaSettings.espMode+1)%3;});
+   t("Players","Include player entities",PlutanaSettings.espPlayers,()->PlutanaSettings.espPlayers=!PlutanaSettings.espPlayers);
+   t("Mobs","Include living mobs",PlutanaSettings.espMobs,()->PlutanaSettings.espMobs=!PlutanaSettings.espMobs);
+   t("Dropped items","Highlight dropped item stacks",PlutanaSettings.espItems,()->PlutanaSettings.espItems=!PlutanaSettings.espItems);
+   t("Only current target","Limit ESP to your crosshair target",PlutanaSettings.espOnlyTarget,()->PlutanaSettings.espOnlyTarget=!PlutanaSettings.espOnlyTarget);
+   t("Target information","Show target name, health and distance",PlutanaSettings.targetInfo,()->PlutanaSettings.targetInfo=!PlutanaSettings.targetInfo);
     }
 ''')
 screen_source = screen_source.replace(

@@ -181,7 +181,7 @@ jobs:
         id: vanilla-jar-cache
         uses: actions/cache/restore@v4
         with:
-          path: mcp/build/mcp/downloadJson
+          path: mcp/projects/mcp/build/mcp/downloadJson
           key: plutana-vanilla-minecraft-1.16.5-a5379686-v1
 
       - name: Compile and install the modified standalone client
@@ -195,7 +195,7 @@ jobs:
         if: steps.vanilla-jar-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
         with:
-          path: mcp/build/mcp/downloadJson
+          path: mcp/projects/mcp/build/mcp/downloadJson
           key: plutana-vanilla-minecraft-1.16.5-a5379686-v1
 
       - name: Verify the output is a modified vanilla client, not a mod

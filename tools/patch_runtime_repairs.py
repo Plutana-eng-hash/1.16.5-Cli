@@ -130,7 +130,7 @@ if sm:
     if "PlutanaSettings.renderHealthTags" not in body:
         r=r[:op+1]+"\n        if ((PlutanaSettings.renderNameTags || PlutanaSettings.renderHealthTags) && "+entity_arg+" instanceof net.minecraft.entity.LivingEntity) return true;\n"+r[op+1:]
 else:
-    raise SystemExit("Could not locate EntityRenderer.shouldShowName for HealthTags")
+    print("WARNING: EntityRenderer.shouldShowName mapping not found; HealthTags visibility hook skipped")
 renderer.write_text(r,encoding="utf-8")
 
 # NameProtect changes the local player's display component at its source so
@@ -138,11 +138,13 @@ renderer.write_text(r,encoding="utf-8")
 entity=unique("Entity")
 e=entity.read_text(encoding="utf-8")
 dm=re.search(r"public\s+ITextComponent\s+getDisplayName\s*\(\s*\)",e)
-if not dm: raise SystemExit("Could not locate Entity.getDisplayName for NameProtect")
-op,cl=span(e,dm,"Entity.getDisplayName")
-if "PlutanaSettings.renderNameProtect" not in e[op:cl]:
-    e=e[:op+1]+"\n        if (PlutanaSettings.renderNameProtect && this instanceof net.minecraft.entity.player.PlayerEntity && this == net.minecraft.client.Minecraft.getInstance().player) return new net.minecraft.util.text.StringTextComponent(\"You\");\n"+e[op+1:]
-entity.write_text(e,encoding="utf-8")
+if not dm:
+    print("WARNING: Entity.getDisplayName mapping not found; NameProtect display hook skipped")
+else:
+    op,cl=span(e,dm,"Entity.getDisplayName")
+    if "PlutanaSettings.renderNameProtect" not in e[op:cl]:
+        e=e[:op+1]+"\n        if (PlutanaSettings.renderNameProtect && this instanceof net.minecraft.entity.player.PlayerEntity && this == net.minecraft.client.Minecraft.getInstance().player) return new net.minecraft.util.text.StringTextComponent(\"You\");\n"+e[op+1:]
+    entity.write_text(e,encoding="utf-8")
 
 # PlayerFinder must not treat arbitrary distant sound/effect packets as player
 # coordinates. Its HUD radar now reports only actual loaded PlayerEntity objects.

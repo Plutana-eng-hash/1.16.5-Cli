@@ -139,7 +139,7 @@ if "import com.plutana.client.PlutanaHooks;" not in minecraft_src:
     pm=re.search(r"^package\\s+[^;]+;",minecraft_src,re.M)
     if not pm: raise SystemExit("Minecraft package declaration not found")
     minecraft_src=minecraft_src[:pm.end()]+"\\n\\nimport com.plutana.client.PlutanaHooks;"+minecraft_src[pm.end():]
-ticks=list(re.finditer(r"(?:public|protected|private)\\s+void\\s+tick\\s*\\(\\s*\\)",minecraft_src))
+ticks=list(re.finditer(r"(?:(?:public|protected|private)\\s+)?(?:final\\s+)?void\\s+tick\\s*\\(\\s*\\)",minecraft_src))
 if len(ticks)!=1: raise SystemExit("Expected one Minecraft.tick() method; found "+str(len(ticks)))
 to,tc=span(minecraft_src,ticks[0],"Minecraft.tick")
 if "PlutanaHooks.tickFreecam(this);" not in minecraft_src[to+1:tc]:

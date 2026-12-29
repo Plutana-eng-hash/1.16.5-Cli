@@ -40,6 +40,11 @@ checks = [
     (hooks, "freecamCamera.prevPosX=freecamCamera.getPosX()", "Freecam interpolation history update"),
     (hooks, "freecamCamera.rotationYaw=mc.player.rotationYaw", "Freecam mouse-look synchronization"),
     (screen, 't("Freecam"', "Freecam remains in the menu"),
+    (screen, 't("Entity ESP"', "entity ESP master switch"),
+    (screen, 'new String[]{"Glow","Boxes","Bones"}', "box and skeleton ESP modes"),
+    (screen, 't("Chests"', "chest ESP toggle"),
+    (screen, 't("PlayerFinder"', "PlayerFinder toggle"),
+
     (screen, "private void roundRect(MatrixStack", "rounded capsule toggle renderer"),
     (screen, "0xFF9565E8", "purple toggle accent"),
 

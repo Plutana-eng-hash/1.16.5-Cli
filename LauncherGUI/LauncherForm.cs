@@ -15,12 +15,13 @@ public sealed class LauncherForm : Form
     private static readonly Color White = Color.White;
     private static readonly Color Muted = Color.FromArgb(166, 155, 184);
 
-    private readonly Panel nav = new() { Dock = DockStyle.Left, Width = 156, BackColor = Color.FromArgb(9, 8, 13) };
+    private readonly Panel nav = new() { Dock = DockStyle.Left, Width = 176, BackColor = Color.FromArgb(9, 8, 13) };
     private readonly Panel pageHost = new() { Dock = DockStyle.Fill, BackColor = Color.Transparent, Padding = new Padding(22, 18, 22, 18), AutoScroll = true };
     private readonly Label status = new() { AutoSize = true, ForeColor = Muted, Text = "READY" };
     private readonly Button launchButton = new() { Text = "PLAY  >", Width = 190, Height = 46 };
     private readonly TextBox username = new() { Text = "Player", Width = 260 };
     private readonly TextBox skinName = new() { Width = 250 };
+    private string activeSkinPath = "";
     private readonly PictureBox avatar = new() { Width = 92, Height = 92, SizeMode = PictureBoxSizeMode.Zoom, BackColor = Surface2 };
     private readonly ComboBox versionPicker = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 360 };
     private readonly Label versionDetails = new() { AutoSize = true, ForeColor = Muted };
@@ -155,10 +156,12 @@ public sealed class LauncherForm : Form
         var brand = new Label { Text = "PLUTANA", Font = new Font("Segoe UI", 17, FontStyle.Bold), ForeColor = White, AutoSize = true, Location = new Point(16, 24) };
         nav.Controls.Add(brand);
         AddNav("HOME", "Home", 82);
-        AddNav("GAME", "Versions", 130);
-        AddNav("SETTINGS", "Settings", 178);
-        AddNav("INPUT", "Controller", 226);
-        AddNav("LOG", "Console", 274);
+        AddNav("VERSIONS", "Versions", 126);
+        AddNav("PROFILE", "Profile", 170);
+        AddNav("SKINS", "Skins", 214);
+        AddNav("SETTINGS", "Settings", 258);
+        AddNav("CONTROLLER", "Controller", 302);
+        AddNav("CONSOLE", "Console", 346);
 
         StyleButton(launchButton, White, Color.Black);
         launchButton.Font = new Font("Segoe UI", 10, FontStyle.Bold);
@@ -177,7 +180,7 @@ public sealed class LauncherForm : Form
 
     private void AddNav(string text, string page, int y)
     {
-        var b = new Button { Text = text, Tag = page, Location = new Point(10, y), Size = new Size(136, 36), TextAlign = ContentAlignment.MiddleLeft, FlatStyle = FlatStyle.Flat, BackColor = nav.BackColor, ForeColor = Muted, Font = new Font("Segoe UI", 8.5f, FontStyle.Bold), Cursor = Cursors.Hand, Padding = new Padding(10, 0, 0, 0) };
+        var b = new Button { Text = text, Tag = page, Location = new Point(10, y), Size = new Size(156, 36), TextAlign = ContentAlignment.MiddleLeft, FlatStyle = FlatStyle.Flat, BackColor = nav.BackColor, ForeColor = Muted, Font = new Font("Segoe UI", 8.5f, FontStyle.Bold), Cursor = Cursors.Hand, Padding = new Padding(10, 0, 0, 0) };
         b.FlatAppearance.BorderSize = 0;
         b.FlatAppearance.MouseOverBackColor = Surface2;
         b.Click += (_, _) => ShowPage(page);
@@ -191,6 +194,7 @@ public sealed class LauncherForm : Form
         if (page == "Home") BuildHome();
         else if (page == "Versions") BuildVersions();
         else if (page == "Profile") BuildProfile();
+        else if (page == "Skins") BuildSkins();
         else if (page == "Settings") BuildSettings();
         else if (page == "Controller") BuildController();
         else BuildConsole();
@@ -272,6 +276,145 @@ public sealed class LauncherForm : Form
         var save = MakeButton("SAVE PROFILE", White, Color.Black, 150, 40); save.Location = new Point(28, 274); save.Click += (_, _) => { if (!IsValidPlayerName(username.Text)) { MessageBox.Show(this, "Use a Minecraft-compatible name (3–16 letters, numbers or underscores)."); return; } SaveSettings(); RefreshHomePlayerName(); UpdateAvatar(username.Text); SetStatus("PROFILE SAVED"); }; card.Controls.Add(save);
         var api = MakeLabel("Avatar and skin previews provided free by MCHeads. Offline name changes work locally; applying a custom in-game skin requires skin support in the client or an authenticated skin service.", 8.2f, false, Muted);
         api.MaximumSize = new Size(710, 0); api.Location = new Point(28, 330); card.Controls.Add(api);
+    }
+
+    private void BuildSkins()
+    {
+        Heading("SKIN LIBRARY", 0);
+        var desc = MakeLabel("Import and manage local Minecraft skin PNGs for your offline launcher profile.", 9.5f, false, Muted);
+        desc.Location = new Point(2, 38);
+        pageHost.Controls.Add(desc);
+
+        var card = Card(0, 82, 780, 430);
+        pageHost.Controls.Add(card);
+
+        var previewTitle = MakeLabel("TEXTURE PREVIEW", 8, true, Muted);
+        previewTitle.Location = new Point(24, 22);
+        card.Controls.Add(previewTitle);
+
+        var preview = new PictureBox
+        {
+            Location = new Point(24, 52),
+            Size = new Size(220, 220),
+            BackColor = Surface2,
+            BorderStyle = BorderStyle.FixedSingle,
+            SizeMode = PictureBoxSizeMode.Zoom
+        };
+        card.Controls.Add(preview);
+
+        var selectedLabel = MakeLabel("SAVED SKINS", 8, true, Muted);
+        selectedLabel.Location = new Point(282, 22);
+        card.Controls.Add(selectedLabel);
+
+        var picker = new ComboBox
+        {
+            Location = new Point(282, 52),
+            Size = new Size(440, 34),
+            DropDownStyle = ComboBoxStyle.DropDownList
+        };
+        StyleCombo(picker);
+        card.Controls.Add(picker);
+
+        var hint = MakeLabel("PNG only • 64×64 modern or 64×32 legacy • 2 MB maximum", 8.2f, false, Muted);
+        hint.Location = new Point(282, 94);
+        card.Controls.Add(hint);
+
+        var import = MakeButton("IMPORT PNG", White, Color.Black, 140, 38);
+        import.Location = new Point(282, 138);
+        import.Click += (_, _) =>
+        {
+            using var dialog = new OpenFileDialog { Filter = "Minecraft skin PNG|*.png", Title = "Import Minecraft skin" };
+            if (dialog.ShowDialog(this) != DialogResult.OK) return;
+            try
+            {
+                activeSkinPath = SkinLibrary.Import(dialog.FileName);
+                SaveSettings();
+                RefreshSkinPicker(picker, preview);
+                SetStatus("SKIN IMPORTED");
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(this, ex.Message, "Skin import failed", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
+        };
+        card.Controls.Add(import);
+
+        var set = MakeButton("SET PROFILE PREVIEW", Surface2, White, 190, 38);
+        set.Location = new Point(434, 138);
+        set.Click += (_, _) =>
+        {
+            if (picker.SelectedItem is not string path || !File.Exists(path)) return;
+            activeSkinPath = path;
+            SaveSettings();
+            UpdateAvatar(username.Text);
+            SetStatus("PROFILE SKIN SAVED");
+        };
+        card.Controls.Add(set);
+
+        var remove = MakeButton("REMOVE", Surface2, White, 110, 38);
+        remove.Location = new Point(634, 138);
+        remove.Click += (_, _) =>
+        {
+            if (picker.SelectedItem is not string path) return;
+            try
+            {
+                SkinLibrary.Delete(path);
+                if (string.Equals(activeSkinPath, path, StringComparison.OrdinalIgnoreCase))
+                    activeSkinPath = "";
+                SaveSettings();
+                RefreshSkinPicker(picker, preview);
+                UpdateAvatar(username.Text);
+                SetStatus("SKIN REMOVED");
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(this, ex.Message, "Could not remove skin", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
+        };
+        card.Controls.Add(remove);
+
+        var note = MakeLabel("Important: this is a local skin library and launcher preview. Offline accounts do not own an authenticated Minecraft skin profile, so selecting a PNG here does not upload it to Mojang or make it visible to other players. That requires an authenticated skin service or client-side skin support.", 8.2f, false, Muted);
+        note.MaximumSize = new Size(710, 0);
+        note.Location = new Point(282, 210);
+        card.Controls.Add(note);
+
+        picker.SelectedIndexChanged += (_, _) =>
+        {
+            if (picker.SelectedItem is string path) ShowSkinTexture(path, preview);
+        };
+        RefreshSkinPicker(picker, preview);
+    }
+
+    private void RefreshSkinPicker(ComboBox picker, PictureBox preview)
+    {
+        var skins = SkinLibrary.List();
+        picker.BeginUpdate();
+        picker.Items.Clear();
+        foreach (var path in skins) picker.Items.Add(path);
+        var selected = Array.FindIndex(skins.ToArray(), path =>
+            string.Equals(path, activeSkinPath, StringComparison.OrdinalIgnoreCase));
+        if (selected < 0 && skins.Count > 0) selected = 0;
+        if (selected >= 0) picker.SelectedIndex = selected;
+        picker.EndUpdate();
+        if (selected < 0)
+        {
+            preview.Image?.Dispose();
+            preview.Image = null;
+        }
+    }
+
+    private static void ShowSkinTexture(string path, PictureBox preview)
+    {
+        if (!File.Exists(path)) return;
+        try
+        {
+            using var source = Image.FromFile(path);
+            var copy = new Bitmap(source);
+            var old = preview.Image;
+            preview.Image = copy;
+            old?.Dispose();
+        }
+        catch (Exception ex) { Program.Log("Skin texture preview failed: " + ex.Message); }
     }
 
     private void BuildSettings()
@@ -537,6 +680,23 @@ public sealed class LauncherForm : Form
 
     private void UpdateAvatar(string player)
     {
+        if (!string.IsNullOrWhiteSpace(activeSkinPath) && File.Exists(activeSkinPath))
+        {
+            try
+            {
+                using var source = Image.FromFile(activeSkinPath);
+                var face = new Bitmap(8, 8);
+                using (var graphics = Graphics.FromImage(face))
+                    graphics.DrawImage(source, new Rectangle(0, 0, 8, 8), new Rectangle(8, 8, 8, 8), GraphicsUnit.Pixel);
+                var enlarged = new Bitmap(face, new Size(120, 120));
+                face.Dispose();
+                var old = avatar.Image;
+                avatar.Image = enlarged;
+                old?.Dispose();
+                return;
+            }
+            catch (Exception ex) { Program.Log("Custom skin avatar preview failed: " + ex.Message); }
+        }
         var safe = Regex.Replace(player.Trim(), "[^A-Za-z0-9_]", "");
         if (safe.Length == 0) safe = "MHF_Steve";
         try { avatar.LoadAsync("https://mc-heads.net/avatar/" + Uri.EscapeDataString(safe) + "/120"); }
@@ -630,6 +790,7 @@ public sealed class LauncherForm : Form
             using var doc = JsonDocument.Parse(File.ReadAllText(settingsPath)); var root = doc.RootElement;
             if (root.TryGetProperty("username", out var u)) username.Text = u.GetString() ?? "Player";
             if (root.TryGetProperty("skinLookup", out var s)) skinLookup = s.GetString() ?? username.Text;
+            if (root.TryGetProperty("activeSkinPath", out var asp)) activeSkinPath = asp.GetString() ?? "";
             if (root.TryGetProperty("memory", out var m)) memory.Value = Math.Clamp(m.GetInt32(), memory.Minimum, memory.Maximum);
             // Ignore old custom paths: portable mode always uses the local .minecraft folder.
             gameDirectory.Text = Path.Combine(AppContext.BaseDirectory, ".minecraft");
@@ -656,7 +817,7 @@ public sealed class LauncherForm : Form
         {
             Directory.CreateDirectory(Path.GetDirectoryName(settingsPath)!);
             gameDirectory.Text = Path.Combine(AppContext.BaseDirectory, ".minecraft");
-            var data = new { username = username.Text.Trim(), skinLookup, memory = memory.Value, gameDirectory = gameDirectory.Text, javaPath = javaPath.Text, portableJava = portableJava.Checked, controllerEnabled = controllerEnabled.Checked, controllerDeadzone = controllerDeadzone.Value, controllerLook = controllerLook.Value, controllerTrigger = controllerTrigger.Value, invertLookY = invertLookY.Checked, controllerBindings = controllerService.Bindings };
+            var data = new { username = username.Text.Trim(), skinLookup, activeSkinPath, memory = memory.Value, gameDirectory = gameDirectory.Text, javaPath = javaPath.Text, portableJava = portableJava.Checked, controllerEnabled = controllerEnabled.Checked, controllerDeadzone = controllerDeadzone.Value, controllerLook = controllerLook.Value, controllerTrigger = controllerTrigger.Value, invertLookY = invertLookY.Checked, controllerBindings = controllerService.Bindings };
             File.WriteAllText(settingsPath, JsonSerializer.Serialize(data, new JsonSerializerOptions { WriteIndented = true }));
         }
         catch (Exception ex) { Program.Log("Settings save failed: " + ex.Message); }

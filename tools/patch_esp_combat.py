@@ -156,15 +156,7 @@ render_body = screen[render_start:render_end]
 render_body = render_body[render_body.find('{')+1:]
 render_body = render_body.rsplit('}', 1)[0].rstrip()
 screen = screen[:render_start] + screen[render_end:]
-# The removed Render page occupied index 5. Performance was index 6; move
-# it to index 5 so every visible tab resolves to exactly one content page.
-if screen.count('  } else if(tab==6){') != 1:
-    raise SystemExit("Expected exactly one former Performance page at tab 6")
-screen = screen.replace('  } else if(tab==6){', '  } else if(tab==5){', 1)
-screen = screen.replace(
-    'String[] subtitles={"Interface and overlays","Saved world markers","Block visuals and X-ray","Entity highlighting","Combat assistance","Visual effects","Client performance"};',
-    'String[] subtitles={"Interface and overlays","Saved world markers","Block visuals and X-ray","Entity highlighting","Combat assistance","Client performance"};'
-)
+
 esp_end = screen.find('  } else if(tab==4){')
 screen = screen[:esp_end] + '\n    section("Visuals and camera","World effects, camera tools and entity labels");' + render_body + '\n' + screen[esp_end:]
 screen = screen.replace(

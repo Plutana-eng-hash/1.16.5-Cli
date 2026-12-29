@@ -318,7 +318,7 @@ u = u.replace(methods_anchor, methods_added)
 u = u.replace('rows.size()*49-(bottom-top-12)', 'visibleRows().stream().mapToInt(q -> q.type==4?28:42).sum()-(bottom-top-12)')
 u = u.replace('for(Row r:rows){r.y=ry;', 'for(Row r:visibleRows()){r.y=ry;')
 u = u.replace('for(Row r:rows)if(my>=r.y&&my<=r.y+42){', 'for(Row r:visibleRows())if(my>=r.y&&my<=r.y+42){')
-click_old = 'if(r.type==5){listeningHotkey=r.hotkey;return true;}if(r.type==3){sliderMode=rows.indexOf(r);updateMenuSlider(r,mx,contentR);return true;}if(r.type==2){'
+click_old = 'if(r.type==3){sliderMode=rows.indexOf(r);updateMenuSlider(r,mx,contentR);return true;}if(r.type==2){'
 click_new = 'if(r.type==5){listeningHotkey=r.hotkey;return true;}if(hasChildren(r)&&mx>=contentR-91&&mx<=contentR-64){if(!expandedRows.add(r.n))expandedRows.remove(r.n);max=Math.max(0,visibleRows().stream().mapToInt(q -> q.type==4?28:42).sum()-(bottom-top-12));scroll=Math.min(scroll,max);tabScroll[tab]=scroll;return true;}if(r.type==3){sliderMode=rows.indexOf(r);updateMenuSlider(r,mx,contentR);return true;}if(r.type==2){'
 if u.count(click_old) != 1:
     raise SystemExit("Expandable menu: click handler anchor mismatch")

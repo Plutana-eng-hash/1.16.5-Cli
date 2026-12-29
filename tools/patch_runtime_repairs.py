@@ -123,11 +123,12 @@ if "import com.plutana.client.PlutanaHooks;" not in minecraft_src:
     pm=re.search(r"^package\s+[^;]+;",minecraft_src,re.M)
     if not pm: raise SystemExit("Minecraft package declaration not found")
     minecraft_src=minecraft_src[:pm.end()]+"\n\nimport com.plutana.client.PlutanaHooks;"+minecraft_src[pm.end():]
-ticks=list(re.finditer(r"(?:public|protected|private)\s+void\s+tick\s*\(\s*\)",minecraft_src))
-if len(ticks)!=1: raise SystemExit("Expected one Minecraft.runTick(boolean) method; found "+str(len(ticks)))
-to,tc=span(minecraft_src,ticks[0],"Minecraft.runTick(boolean)")
-if "PlutanaHooks.tickFreecam(this);" not in minecraft_src[to+1:tc]:
-    minecraft_src=minecraft_src[:to+1]+"\n        PlutanaHooks.tickFreecam(this);"+minecraft_src[to+1:]
+turn_calls=list(re.finditer(r"(?:this\s*\.\s*)?[A-Za-z_$][\w$]*\s*\.\s*turnPlayer\s*\(\s*\)\s*;",minecraft_src))
+if len(turn_calls)!=1:
+    raise SystemExit("Expected one Minecraft MouseHelper.turnPlayer() input call; found "+str(len(turn_calls)))
+turn_end=turn_calls[0].end()
+if "PlutanaHooks.tickFreecam(this);" not in minecraft_src:
+    minecraft_src=minecraft_src[:turn_end]+"\n        PlutanaHooks.tickFreecam(this);"+minecraft_src[turn_end:]
 minecraft_path.write_text(minecraft_src,encoding="utf-8")
 
 

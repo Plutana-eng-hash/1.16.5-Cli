@@ -24,6 +24,7 @@ loading_patch = Path("../tools/fix_loading_screen.py").read_text(encoding="utf-8
 reload_screen = require(unique("ResourceLoadProgressGui"), "Minecraft resource reload screen")
 camera = require(unique("ActiveRenderInfo"), "third-person camera collision method")
 world_renderer = require(unique("WorldRenderer"), "world ESP render integration")
+world = require(unique("World"), "client weather strength implementation")
 entity_renderer = require(unique("EntityRenderer"), "vanilla entity name-tag renderer")
 entity = require(unique("Entity"), "vanilla entity display-name implementation")
 game_renderer = require(unique("GameRenderer"), "vanilla hurt-camera renderer")
@@ -36,6 +37,17 @@ checks = [
     (screen, "New layout: compact left navigation rail", "complete menu layout redesign"),
     (screen, "private void dropdown(", "dropdown control implementation"),
     (screen, "private void ot(String parent", "nested module toggle helper"),
+    (screen, "private void ok(String parent", "assignable module hotkey controls"),
+    (screen, "listeningHotkey!=null", "hotkey capture state"),
+    (screen, 'ok("Remote View","Toggle key"', "Remote View hotkey option"),
+    (screen, 'ok("Freecam","Toggle key"', "Freecam hotkey option"),
+    (screen, 'ok("Clear Weather","Toggle key"', "Clear Weather hotkey option"),
+    (screen, 'ok("Player ESP","Toggle key"', "Player ESP hotkey option"),
+    (settings, "getHotkey(String id)", "persistent hotkey registry"),
+    (hooks, "updateToggleHotkeys(Minecraft mc)", "runtime hotkey dispatcher"),
+    (minecraft_client, "PlutanaHooks.tickFreecam(this);", "input-tick hotkey dispatcher"),
+    (world, "PlutanaSettings.renderNoWeather", "client-side rain and thunder strength override"),
+    (world_renderer, "PlutanaSettings.renderNoWeather", "weather particle render suppression"),
     (screen, "private void od(String parent", "nested dropdown helper"),
     (screen, "private List<Row> visibleRows()", "expanded-row visibility model"),
     (screen, "expandedRows.contains(r.n)", "visible expand/collapse state"),
@@ -215,4 +227,16 @@ for source, token, description in (
     if token not in source:
         raise SystemExit("Missing " + description)
 
+if 't("Search"' in screen:
+    raise SystemExit("Search toggle must not appear in the ESP menu")
+if 't("No Light"' in screen:
+    raise SystemExit("No Light toggle must be removed")
+if 't("Cave Viewer"' in screen:
+    raise SystemExit("Cave Viewer label must be replaced with Night Vision")
+if 't("Night Vision"' not in screen:
+    raise SystemExit("Night Vision toggle is missing")
+if 't("Clear Weather"' not in screen:
+    raise SystemExit("Clear Weather toggle is missing")
+if "contentR-8&&my>=top" not in screen or "Math.max(22,track*track/(track+max))" not in screen:
+    raise SystemExit("Draggable menu scrollbar hitbox/geometry fix is missing")
 print("Patch validation passed: Freecam ownership/interpolation, independent chest ESP, no Camera No Clip toggle, icon-free multi-accent menu with a single-level ESP options group, persisted settings, and loading screen. Optional MCP name/weather/hurt-camera mappings are reported separately when unavailable.")

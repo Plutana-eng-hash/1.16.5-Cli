@@ -34,7 +34,10 @@ def span(src, match, label):
         i+=1
     raise SystemExit("Unclosed "+label)
 
-def bounds(src, match, label):\n    return span(src, match, label)\n\n# Freecam owns an independent camera entity. Keep its interpolation history in
+def bounds(src, match, label):
+    return span(src, match, label)
+
+# Freecam owns an independent camera entity. Keep its interpolation history in
 # sync before each move, preserve mouse-look, and only swap render-view entities
 # when the state actually changes. This prevents stale interpolation coordinates
 # from causing rapid camera snaps.

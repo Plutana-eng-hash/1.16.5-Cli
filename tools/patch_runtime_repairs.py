@@ -1,0 +1,139 @@
+#!/usr/bin/env python3
+"""Repair runtime hooks and apply the requested compact black/purple menu."""
+from pathlib import Path
+import re, sys
+
+root=Path(sys.argv[1] if len(sys.argv)>1 else "mcp/src/main/java")
+
+def unique(name):
+    found=list(root.rglob(name+".java"))
+    if len(found)!=1: raise SystemExit("Expected one "+name+".java; found "+str(len(found)))
+    return found[0]
+
+def span(src, match, label):
+    op=src.find("{",match.end())
+    if op<0: raise SystemExit("Missing body for "+label)
+    depth=0; quote=None; esc=False; line=False; block=False; i=op
+    while i<len(src):
+        c=src[i]; n=src[i+1] if i+1<len(src) else ""
+        if line:
+            if c=="\n": line=False
+        elif block:
+            if c=="*" and n=="/": block=False; i+=1
+        elif quote:
+            if esc: esc=False
+            elif c=="\\": esc=True
+            elif c==quote: quote=None
+        elif c=="/" and n=="/": line=True; i+=1
+        elif c=="/" and n=="*": block=True; i+=1
+        elif c in ("'",'"'): quote=c
+        elif c=="{": depth+=1
+        elif c=="}":
+            depth-=1
+            if depth==0:return op,i
+        i+=1
+    raise SystemExit("Unclosed "+label)
+
+# Freecam owns an independent camera entity. Keep its interpolation history in
+# sync before each move, preserve mouse-look, and only swap render-view entities
+# when the state actually changes. This prevents stale interpolation coordinates
+# from causing rapid camera snaps.
+hooks_path=unique("PlutanaHooks")
+h=hooks_path.read_text(encoding="utf-8")
+m=re.search(r"private\\s+static\\s+void\\s+updateFreecam\\s*\\(\\s*Minecraft\\s+\\w+\\s*\\)",h)
+if not m: raise SystemExit("Could not find updateFreecam(Minecraft)")
+op,cl=span(h,m,"updateFreecam")
+arg=re.search(r"\\(\\s*Minecraft\\s+(\\w+)",m.group(0)).group(1)
+replacement="""private static void updateFreecam(Minecraft mc){
+  if(mc==null)return;
+  if(mc.player==null||mc.world==null){
+   freecamCamera=null;
+   return;
+  }
+  if(!PlutanaSettings.renderFreecam){
+   if(freecamCamera!=null){
+    if(mc.getRenderViewEntity()==freecamCamera)mc.setRenderViewEntity(mc.player);
+    freecamCamera=null;
+   }
+   return;
+  }
+  if(freecamCamera==null||freecamCamera.getEntityWorld()!=mc.world){
+   if(freecamCamera!=null&&mc.getRenderViewEntity()==freecamCamera)mc.setRenderViewEntity(mc.player);
+   freecamCamera=new net.minecraft.entity.item.ArmorStandEntity(net.minecraft.entity.EntityType.ARMOR_STAND,mc.world);
+   freecamCamera.setPosition(mc.player.getPosX(),mc.player.getPosY()+mc.player.getEyeHeight(),mc.player.getPosZ());
+   freecamCamera.rotationYaw=mc.player.rotationYaw;
+   freecamCamera.rotationPitch=mc.player.rotationPitch;
+   freecamCamera.prevRotationYaw=freecamCamera.rotationYaw;
+   freecamCamera.prevRotationPitch=freecamCamera.rotationPitch;
+   freecamCamera.setNoGravity(true);
+   remoteViewTarget=null;
+  }
+  if(mc.getRenderViewEntity()!=freecamCamera)mc.setRenderViewEntity(freecamCamera);
+  if(mc.currentScreen!=null)return;
+
+  // MouseHelper updates the active render-view entity's yaw/pitch. Do not
+  // overwrite that rotation with the player rotation every tick.
+  double oldX=freecamCamera.getPosX(),oldY=freecamCamera.getPosY(),oldZ=freecamCamera.getPosZ();
+  freecamCamera.prevPosX=oldX;freecamCamera.prevPosY=oldY;freecamCamera.prevPosZ=oldZ;
+  freecamCamera.lastTickPosX=oldX;freecamCamera.lastTickPosY=oldY;freecamCamera.lastTickPosZ=oldZ;
+  freecamCamera.prevRotationYaw=freecamCamera.rotationYaw;
+  freecamCamera.prevRotationPitch=freecamCamera.rotationPitch;
+
+  double forward=(mc.gameSettings.keyBindForward.isKeyDown()?1.0D:0.0D)-(mc.gameSettings.keyBindBack.isKeyDown()?1.0D:0.0D);
+  double strafe=(mc.gameSettings.keyBindRight.isKeyDown()?1.0D:0.0D)-(mc.gameSettings.keyBindLeft.isKeyDown()?1.0D:0.0D);
+  double vertical=(mc.gameSettings.keyBindJump.isKeyDown()?1.0D:0.0D)-(mc.gameSettings.keyBindSneak.isKeyDown()?1.0D:0.0D);
+  double speed=mc.gameSettings.keyBindSprint.isKeyDown()?0.85D:(mc.gameSettings.keyBindSneak.isKeyDown()?0.12D:0.32D);
+  double yaw=Math.toRadians(freecamCamera.rotationYaw);
+  double dx=(-Math.sin(yaw)*forward+Math.cos(yaw)*strafe)*speed;
+  double dz=(Math.cos(yaw)*forward+Math.sin(yaw)*strafe)*speed;
+  freecamCamera.setPosition(oldX+dx,oldY+vertical*speed,oldZ+dz);
+}"""
+h=h[:m.start()]+replacement+h[cl+1:]
+# Ensure there is no stale camera entity when Freecam is toggled off by a screen
+# transition; normal tick cleanup above restores the real player camera.
+hooks_path.write_text(h,encoding="utf-8")
+
+# Remove the separate Camera No Clip feature entirely; Freecam remains.
+settings_path=unique("PlutanaSettings")
+s=settings_path.read_text(encoding="utf-8")
+s=s.replace("renderCameraNoClip=false,","")
+s=re.sub(r"^\\s*renderCameraNoClip=Boolean\\.parseBoolean\\(p\\.getProperty\\(\"render\\.cameraNoClip\",\"false\"\\)\\);\\s*\\n","",s,flags=re.M)
+s=re.sub(r"^\\s*p\\.setProperty\\(\"render\\.cameraNoClip\",Boolean\\.toString\\(renderCameraNoClip\\)\\);\\s*\\n","",s,flags=re.M)
+settings_path.write_text(s,encoding="utf-8")
+
+screen_path=unique("PlutanaScreen")
+u=screen_path.read_text(encoding="utf-8")
+u=re.sub(r"^\\s*t\\(\"CameraNoClip\"[^\\n]*\\n","",u,flags=re.M)
+screen_path.write_text(u,encoding="utf-8")
+
+camera_path=unique("ActiveRenderInfo")
+c=camera_path.read_text(encoding="utf-8")
+c=re.sub(r"^\\s*if\\s*\\(PlutanaSettings\\.renderCameraNoClip\\)\\s*return\\s+[^;]+;\\s*\\n","",c,flags=re.M)
+camera_path.write_text(c,encoding="utf-8")
+
+# PlayerFinder must not treat arbitrary distant sound/effect packets as player
+# coordinates. Its HUD radar now reports only actual loaded PlayerEntity objects.
+network=unique("ClientPlayNetHandler")
+n=network.read_text(encoding="utf-8")
+n=re.sub(r"^\\s*PlutanaHooks\\.recordPlayerFinder\\([^;]+;\\s*\\n","",n,flags=re.M)
+n=re.sub(r"^\\s*\\{\\s*net\\.minecraft\\.util\\.math\\.BlockPos\\s+\\w+=\\w+\\.getPos\\(\\);\\s*PlutanaHooks\\.recordPlayerFinder\\([^;]+;\\s*\\}\\s*\\n","",n,flags=re.M)
+network.write_text(n,encoding="utf-8")
+
+# Enforce the exact requested visual palette and remove tab glyphs.
+screen_src=screen_path.read_text(encoding="utf-8")
+screen_src=screen_src.replace("PANEL=0xC91A2635,ROW=0x75364A60","PANEL=0xF00A0A0F,ROW=0xFF17151F")
+screen_src=screen_src.replace("GLASS_EDGE=0x55D9F0FF,GLASS_DARK=0xA90B1420","GLASS_EDGE=0x557B52B8,GLASS_DARK=0xE009090D")
+screen_src=screen_src.replace('String[] marks={"■","●","◆","●","★","◉","▣"};','String[] marks={"","","","","","",""};')
+screen_src=screen_src.replace('label(m,marks[i],bx+10,ny+10,selected?WHITE:MUTED);label(m,names[i],bx+31,ny+10,selected?WHITE:0xFFB8C8D8);',
+                              'label(m,names[i],bx+10,ny+10,selected?WHITE:0xFFB8B8C2);')
+screen_src=screen_src.replace("0xB13B718E","0xB52B1740")
+screen_src=screen_src.replace("0xFF9565E8","0xFF9B5DE5")
+screen_src=screen_src.replace("0xF008111D","0xF008080C")
+screen_src=screen_src.replace("0xD90C1724","0xE00D0B12")
+screen_src=screen_src.replace("0xB915293C","0xB5100D18")
+screen_src=screen_src.replace("w=Math.max(1,Math.min(760,width-16));h=Math.max(1,Math.min(500,height-16));",
+                              "w=Math.max(1,Math.min(720,width-24));h=Math.max(1,Math.min(460,height-24));")
+screen_src=screen_src.replace("railW=126","railW=116")
+screen_path.write_text(screen_src,encoding="utf-8")
+
+print("Applied Freecam interpolation/ownership repair, removed Camera No Clip, removed false PlayerFinder packet guesses, and applied compact black/purple text-only navigation.")

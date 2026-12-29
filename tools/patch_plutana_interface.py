@@ -152,8 +152,6 @@ screen.write_text(screen_source, encoding="utf-8")
 # Keep the vanilla title screen clean: no extra PLUTANA CLIENT button or banner.
 title = locate("MainMenuScreen")
 t = title.read_text(encoding="utf-8")
-t = t.replace("import net.minecraft.client.gui.widget.button.Button;\n", "")
-t = t.replace("import net.minecraft.util.text.StringTextComponent;\n", "")
 t = t.replace("import com.plutana.client.PlutanaScreen;\n", "")
 t = re.sub(r"\s*// PLUTANA_CLIENT_ENTRY:.*?\}\)\);", "", t, flags=re.S)
 t = re.sub(r"\s*// PLUTANA_TITLE_GLASS:.*?0xFFC8D8E8\);", "", t, flags=re.S)

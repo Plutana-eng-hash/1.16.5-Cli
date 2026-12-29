@@ -145,14 +145,26 @@ jobs:
           if (!$java) { throw "Portable Java 8 extraction did not contain bin/java.exe" }
           Write-Host "Portable Java found: $($java.FullName)"
 
-      - name: Remove non-runtime build extras
+      - name: Remove website content and non-runtime build extras
         shell: pwsh
         run: |
           $root = (Resolve-Path "dist/Plutana-Client").Path
-          Get-ChildItem $root -File | Where-Object { $_.Extension -in @(".xml",".pdb",".svg") } | Remove-Item -Force
-          $extras = Get-ChildItem $root -File | Where-Object { $_.Extension -in @(".xml",".pdb",".svg") }
-          if ($extras) { throw "Non-runtime build extras remain: $($extras.Name -join ', ')" }
-          Write-Host "Removed unused XML docs, debug symbols, and standalone SVG gallery files."
+          $webDirs = @("wwwroot","website","web","site","public")
+          foreach ($name in $webDirs) {
+            $path = Join-Path $root $name
+            if (Test-Path $path) { Remove-Item $path -Recurse -Force }
+          }
+          Get-ChildItem $root -Recurse -File | Where-Object {
+            $_.Extension.ToLowerInvariant() -in @(".html",".htm",".css",".js",".mjs",".map",".webmanifest",".xml",".pdb",".svg",".zip")
+          } | Remove-Item -Force
+          $webFiles = Get-ChildItem $root -Recurse -File | Where-Object {
+            $_.Extension.ToLowerInvariant() -in @(".html",".htm",".css",".js",".mjs",".map",".webmanifest",".xml",".pdb",".svg",".zip")
+          }
+          if ($webFiles) { throw "Website/build extras remain: $($webFiles.FullName -join ', ')" }
+          foreach ($name in $webDirs) {
+            if (Test-Path (Join-Path $root $name)) { throw "Website directory remains in EXE package: $name" }
+          }
+          Write-Host "Removed website files, nested archives, XML docs, debug symbols, and standalone SVG files."
 
       - name: Verify package without running the EXE
         shell: pwsh
@@ -164,9 +176,74 @@ jobs:
           if ($manifest.id -ne "Plutana-1.16.5") { throw "Version folder JSON ID does not match its JAR" }
           $java = Get-ChildItem (Join-Path $root "portable-java") -Filter java.exe -Recurse | Select-Object -First 1
           if (!$java) { throw "Portable Java runtime is missing" }
-          $zip = "dist/Plutana-Client-Windows-x64.zip"
-          Compress-Archive -Path (Join-Path $root "*") -DestinationPath $zip -Force
-          Write-Host "Package created. The launcher EXE was not started during this build."
+          $zip = (Join-Path (Resolve-Path "dist").Path "Plutana-Client-Windows-x64.zip")
+          if (Test-Path $zip) { Remove-Item $zip -Force }
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          [System.IO.Compression.ZipFile]::CreateFromDirectory($root, $zip, [System.IO.Compression.CompressionLevel]::Optimal, $false)
+          $archive = [System.IO.Compression.ZipFile]::OpenRead($zip)
+          try {
+            $entries = @($archive.Entries | ForEach-Object { $_.FullName })
+            if ($entries | Where-Object { $_ -match '(^|/)[^/]+\.zip
+
+      - name: Upload one Windows package ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: Plutana-Client-Windows-x64
+          path: dist/Plutana-Client-Windows-x64.zip
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publish portable client release
+        if: github.event_name != 'pull_request'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: plutana-launcher-windows
+          name: Plutana Client (Windows x64)
+          body: |
+            Complete portable Plutana Client 1.16.5 package using the newest successful main-branch standalone client build.
+            Extract the ZIP, then manually run Plutana-Launcher.exe.
+            The build never auto-starts the launcher or Minecraft.
+            Includes the newest successful client JAR and JSON, portable Java 8, and local .minecraft folder. Unused SVG previews, XML documentation, and debug symbols are excluded.
+            Keep the folder contents together.
+          files: dist/Plutana-Client-Windows-x64.zip
+          overwrite_files: true
+          make_latest: false
+ }) { throw "Nested ZIP archive detected in final package" }
+            if ($entries | Where-Object { $_ -match '\.(html?|css|m?js|map|webmanifest)
+
+      - name: Upload portable client folder (single-archive artifact)
+        uses: actions/upload-artifact@v4
+        with:
+          name: Plutana-Client-Windows-x64
+          path: dist/Plutana-Client/
+          if-no-files-found: error
+          include-hidden-files: true
+          retention-days: 30
+
+      - name: Publish portable client release
+        if: github.event_name != 'pull_request'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: plutana-launcher-windows
+          name: Plutana Client (Windows x64)
+          body: |
+            Complete portable Plutana Client 1.16.5 package using the newest successful main-branch standalone client build.
+            Extract the ZIP, then manually run Plutana-Launcher.exe.
+            The build never auto-starts the launcher or Minecraft.
+            Includes the newest successful client JAR and JSON, portable Java 8, and local .minecraft folder. Unused SVG previews, XML documentation, and debug symbols are excluded.
+            Keep the folder contents together.
+          files: dist/Plutana-Client-Windows-x64.zip
+          overwrite_files: true
+          make_latest: false
+ }) { throw "Website file detected in final package" }
+            foreach ($name in $required) {
+              if ($entries -notcontains $name.Replace("\\","/")) { throw "Final ZIP is missing $name" }
+            }
+            if ($entries -notcontains "portable-java/") {
+              if (!($entries | Where-Object { $_ -like "portable-java/*/bin/java.exe" })) { throw "Portable Java runtime is missing from final ZIP" }
+            }
+          } finally { $archive.Dispose() }
+          Write-Host "Created one flat Windows package ZIP. No website files or nested ZIPs. The launcher EXE was not started during this build."
 
       - name: Upload portable client folder (single-archive artifact)
         uses: actions/upload-artifact@v4

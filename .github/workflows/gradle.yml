@@ -139,6 +139,14 @@ jobs:
           python ../tools/patch_enable_lan_multiplayer.py src/main/java
           # Verify that the generated client contains the expected implementations.
           python ../tools/validate_patch_sources.py src/main/java
+          python - <<'PY'
+          from pathlib import Path
+          p=Path("src/main/java/com/plutana/client/PlutanaScreen.java")
+          lines=p.read_text(encoding="utf-8").splitlines()
+          print("PLUTANA SCREEN BUILD METHOD DIAGNOSTIC")
+          for i,line in enumerate(lines,1):
+              if 145 <= i <= 190: print(f"{i}: {line}")
+          PY
           # Verify the unlock is in the decompiled Minecraft source that gets compiled.
           python - <<'PY'
           from pathlib import Path

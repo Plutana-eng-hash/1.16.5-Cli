@@ -118,7 +118,7 @@ public final class PlutanaSettings {
     public static int customAccentColor = 0;
     public static boolean entityEsp = false, espPlayers = true, espMobs = true, espItems = true;
     public static boolean xrayEnabled = false, xrayGlass = false;
-    public static int espMode = 0; // 0 glow, 1 boxes, 2 skeleton overlay
+    public static int espMode = 1; // Default to the implemented 3D-box ESP mode
     public static boolean watermark = false, keystrokes = false, cpsCounter = false;
     public static boolean sessionTimer = false, armorDisplay = false, targetInfo = false;
     public static boolean waypointHud = false, waypointSet = false, lowUpdateRate = false;
@@ -520,7 +520,7 @@ public final class PlutanaHooks {
  private static final int WHITE=0xFFF1F3F7;
  private static void updateEsp(Minecraft mc){
   if(!PlutanaSettings.entityEsp){for(Map.Entry<Entity,Boolean> e:ESP_ORIGINAL.entrySet()){try{e.getKey().setGlowing(e.getValue());}catch(Throwable ignored){}}ESP_ORIGINAL.clear();return;}
-  for(Entity e:mc.world.getAllEntities()){if((!(e instanceof LivingEntity)&&!(e instanceof net.minecraft.entity.item.ItemEntity))||e==mc.player)continue;boolean item=e instanceof net.minecraft.entity.item.ItemEntity;boolean allowed=item?PlutanaSettings.espItems:(e instanceof PlayerEntity?PlutanaSettings.espPlayers:PlutanaSettings.espMobs);if(PlutanaSettings.espOnlyTarget && (!(mc.objectMouseOver instanceof EntityRayTraceResult) || ((EntityRayTraceResult)mc.objectMouseOver).getEntity()!=e)){Boolean old=ESP_ORIGINAL.remove(e);if(old!=null)e.setGlowing(old);continue;}if(!allowed){Boolean old=ESP_ORIGINAL.remove(e);if(old!=null)e.setGlowing(old);continue;}if(!ESP_ORIGINAL.containsKey(e))ESP_ORIGINAL.put(e,e.isGlowing());if(PlutanaSettings.espMode==0)e.setGlowing(true);else e.setGlowing(ESP_ORIGINAL.get(e));}
+  for(Entity e:mc.world.getAllEntities()){if((!(e instanceof LivingEntity)&&!(e instanceof net.minecraft.entity.item.ItemEntity))||e==mc.player)continue;boolean item=e instanceof net.minecraft.entity.item.ItemEntity;boolean allowed=item?PlutanaSettings.espItems:(PlutanaSettings.entityEsp&&PlutanaSettings.espMode!=0&&(e instanceof PlayerEntity?PlutanaSettings.espPlayers:PlutanaSettings.espMobs));if(PlutanaSettings.espOnlyTarget && (!(mc.objectMouseOver instanceof EntityRayTraceResult) || ((EntityRayTraceResult)mc.objectMouseOver).getEntity()!=e)){Boolean old=ESP_ORIGINAL.remove(e);if(old!=null)e.setGlowing(old);continue;}if(!allowed){Boolean old=ESP_ORIGINAL.remove(e);if(old!=null)e.setGlowing(old);continue;}if(!ESP_ORIGINAL.containsKey(e))ESP_ORIGINAL.put(e,e.isGlowing());if(PlutanaSettings.espMode==0)e.setGlowing(true);else e.setGlowing(ESP_ORIGINAL.get(e));}
  }
  private static void pollClicks(Minecraft mc){
   long win=mc.getMainWindow().getHandle();boolean l=GLFW.glfwGetMouseButton(win,GLFW.GLFW_MOUSE_BUTTON_LEFT)==GLFW.GLFW_PRESS;boolean r=GLFW.glfwGetMouseButton(win,GLFW.GLFW_MOUSE_BUTTON_RIGHT)==GLFW.GLFW_PRESS;long now=System.currentTimeMillis();
@@ -611,6 +611,14 @@ public final class PlutanaHooks {
     espLine(matrices,vb,cx,chest,cz,cx,hip,cz,red,green,blue);
     espLine(matrices,vb,cx,hip,cz,cx-half*0.55D,feet,cz,red,green,blue);
     espLine(matrices,vb,cx,hip,cz,cx+half*0.55D,feet,cz,red,green,blue);
+   }
+   boolean tracer=item?PlutanaSettings.espItemTracers:
+    (PlutanaSettings.espEntityTracers||
+     (e instanceof PlayerEntity&&PlutanaSettings.espPlayerTracers)||
+     (e instanceof LivingEntity&&!(e instanceof PlayerEntity)&&PlutanaSettings.espMobTracers));
+   if(tracer){
+    double tx=(bb.minX+bb.maxX)*0.5D,ty=(bb.minY+bb.maxY)*0.5D,tz=(bb.minZ+bb.maxZ)*0.5D;
+    espLine(matrices,vb,0.0D,0.0D,0.0D,tx,ty,tz,red,green,blue);
    }
   }
   buffers.finish(lines);

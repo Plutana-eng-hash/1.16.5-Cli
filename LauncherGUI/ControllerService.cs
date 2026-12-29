@@ -8,7 +8,7 @@ namespace PlutanaLauncher;
 // is loaded before enumeration so raw PlayStation axes never masquerade as mouse axes.
 internal sealed class ControllerService : IDisposable
 {
-    private readonly System.Threading.Timer timer;
+    private readonly System.Windows.Forms.Timer timer = new() { Interval = 8 };
     private readonly object gate = new();
     private IntPtr controller;
     private int activeIndex = -1;
@@ -41,7 +41,8 @@ internal sealed class ControllerService : IDisposable
     public ControllerService()
     {
         EnsureSdl();
-        timer = new System.Threading.Timer(_ => Poll(), null, 0, 8);
+        timer.Tick += (_, _) => Poll();
+        timer.Start();
     }
 
     private static bool EnsureSdl()
@@ -52,6 +53,8 @@ internal sealed class ControllerService : IDisposable
             if (sdlFailed) return false;
             try
             {
+                SDL_SetHint("SDL_JOYSTICK_HIDAPI_PS4", "1");
+                SDL_SetHint("SDL_JOYSTICK_HIDAPI_PS5", "1");
                 if (SDL_InitSubSystem(SDL_INIT_JOYSTICK | SDL_INIT_GAMECONTROLLER | SDL_INIT_EVENTS) != 0)
                     throw new InvalidOperationException(Marshal.PtrToStringUTF8(SDL_GetError()) ?? "SDL initialization failed.");
                 string mappings = Path.Combine(AppContext.BaseDirectory, "gamecontrollerdb.txt");
@@ -218,6 +221,7 @@ internal sealed class ControllerService : IDisposable
     public void Dispose()
     {
         Enabled = false;
+        timer.Stop();
         timer.Dispose();
         lock (gate) CloseController();
         if (sdlReady) SDL_QuitSubSystem(SDL_INIT_JOYSTICK | SDL_INIT_GAMECONTROLLER | SDL_INIT_EVENTS);
@@ -228,6 +232,7 @@ internal sealed class ControllerService : IDisposable
     [StructLayout(LayoutKind.Sequential)] private struct MOUSEINPUT { public int dx, dy; public uint mouseData, dwFlags, time; public IntPtr dwExtraInfo; }
     [StructLayout(LayoutKind.Sequential)] private struct KEYBDINPUT { public ushort wVk, wScan; public uint dwFlags, time; public IntPtr dwExtraInfo; }
 
+    [DllImport("SDL2.dll", CallingConvention=CallingConvention.Cdecl, CharSet=CharSet.Ansi)] private static extern int SDL_SetHint([MarshalAs(UnmanagedType.LPUTF8Str)] string name, [MarshalAs(UnmanagedType.LPUTF8Str)] string value);
     [DllImport("SDL2.dll", CallingConvention=CallingConvention.Cdecl)] private static extern int SDL_InitSubSystem(uint flags);
     [DllImport("SDL2.dll", CallingConvention=CallingConvention.Cdecl)] private static extern void SDL_QuitSubSystem(uint flags);
     [DllImport("SDL2.dll", CallingConvention=CallingConvention.Cdecl)] private static extern int SDL_GameControllerEventState(int state);

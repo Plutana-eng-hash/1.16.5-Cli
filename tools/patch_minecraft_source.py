@@ -757,7 +757,7 @@ for candidate in re.finditer(method_pattern, r, re.S):
     except SystemExit:
         continue
     _, body_open, body_close = span
-    candidates.append((body_open, body_close))
+    candidates.append((body_open, body_close, signature))
 if len(candidates) != 1:
     diagnostics = []
     for m in re.finditer(r"(?m)^\s*(?:(?:public|protected|private)\s+)?(?:static\s+)?[\w<>.?\[\]]+\s+\w+\s*\([^;{}]*\)", r):
@@ -765,9 +765,8 @@ if len(candidates) != 1:
         if any(t in sig for t in ("BlockPos", "Entity", "BlockState", "MatrixStack")):
             diagnostics.append(sig.replace("\n", " ")[:500])
     raise SystemExit("Expected one WorldRenderer block-outline method by Entity/BlockPos/BlockState signature, found " + str(len(candidates)) + ". Candidate signatures: " + " || ".join(diagnostics[:80]))
-op, cl = candidates[0]
+op, cl, signature = candidates[0]
 body = r[op + 1:cl]
-signature = next((m.group(0) for m in re.finditer(method_pattern, r, re.S) if method_span(r, re.escape(m.group(0)), "WorldRenderer block-outline method")[0] == op), "")
 entity_match = re.search(r"\bEntity\s+(\w+)", signature)
 pos_match = re.search(r"\bBlockPos\s+(\w+)", signature)
 if not entity_match or not pos_match:

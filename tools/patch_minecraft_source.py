@@ -613,9 +613,8 @@ public final class PlutanaHooks {
     espLine(matrices,vb,cx,hip,cz,cx+half*0.55D,feet,cz,red,green,blue);
    }
    boolean tracer=item?PlutanaSettings.espItemTracers:
-    (PlutanaSettings.espEntityTracers||
-     (e instanceof PlayerEntity&&PlutanaSettings.espPlayerTracers)||
-     (e instanceof LivingEntity&&!(e instanceof PlayerEntity)&&PlutanaSettings.espMobTracers));
+    (PlutanaSettings.espEntityTracers&&
+     (e instanceof PlayerEntity?PlutanaSettings.espPlayerTracers:PlutanaSettings.espMobTracers));
    if(tracer){
     double tx=(bb.minX+bb.maxX)*0.5D,ty=(bb.minY+bb.maxY)*0.5D,tz=(bb.minZ+bb.maxZ)*0.5D;
     espLine(matrices,vb,0.0D,0.0D,0.0D,tx,ty,tz,red,green,blue);

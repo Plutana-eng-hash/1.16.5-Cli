@@ -92,6 +92,17 @@ public sealed class LauncherForm : Form
     private void BuildShell()
     {
         var root = new Panel { Dock = DockStyle.Fill, BackColor = Bg };
+        var backgroundPath = Path.Combine(AppContext.BaseDirectory, "assets", "launcher_background.gif");
+        try
+        {
+            if (File.Exists(backgroundPath))
+            {
+                launcherBackground = Image.FromFile(backgroundPath);
+                ImageAnimator.Animate(launcherBackground, (_, _) => { if (!root.IsDisposed) root.Invalidate(); });
+                root.Paint += (_, e) => { if (launcherBackground != null) { ImageAnimator.UpdateFrames(launcherBackground); e.Graphics.DrawImage(launcherBackground, root.ClientRectangle); } };
+            }
+        }
+        catch (Exception ex) { Program.Log("Launcher background animation unavailable: " + ex.Message); }
         Controls.Add(root);
         var titleBar = new Panel { Dock = DockStyle.Top, Height = 38, BackColor = Color.FromArgb(14, 14, 14) };
         root.Controls.Add(titleBar);
@@ -115,11 +126,10 @@ public sealed class LauncherForm : Form
         var brand = new Label { Text = "PLUTANA", Font = new Font("Segoe UI", 17, FontStyle.Bold), ForeColor = White, AutoSize = true, Location = new Point(16, 24) };
         nav.Controls.Add(brand);
         AddNav("HOME", "Home", 82);
-        AddNav("VERSIONS", "Versions", 130);
-        AddNav("PROFILE", "Profile", 178);
-        AddNav("SETTINGS", "Settings", 226);
-        AddNav("CONTROLLER", "Controller", 274);
-        AddNav("CONSOLE", "Console", 322);
+        AddNav("GAME", "Versions", 130);
+        AddNav("SETTINGS", "Settings", 178);
+        AddNav("INPUT", "Controller", 226);
+        AddNav("LOG", "Console", 274);
 
         StyleButton(launchButton, White, Color.Black);
         launchButton.Font = new Font("Segoe UI", 10, FontStyle.Bold);

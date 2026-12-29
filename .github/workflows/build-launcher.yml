@@ -19,17 +19,23 @@ on:
       - 'index.html'
       - '.github/workflows/build-launcher.yml'
   workflow_dispatch:
+  workflow_run:
+    workflows: ["Build Standalone Plutana Minecraft 1.16.5 Client"]
+    types: [completed]
 
 permissions:
   contents: write
 
 jobs:
   launcher:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: windows-latest
     timeout-minutes: 45
     steps:
       - name: Check out launcher source
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
 
       - name: Set up Go
         uses: actions/setup-go@v5

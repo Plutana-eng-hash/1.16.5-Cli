@@ -40,8 +40,8 @@ checks = [
     (settings, "static void load()", "settings loader"),
     (settings, "static void save()", "settings persistence"),
     (screen, "Show FOV circle", "FOV circle visibility toggle"),
-    (hooks, "freecamCamera.prevPosX=freecamCamera.getPosX()", "Freecam interpolation history update"),
-    (hooks, "freecamCamera.rotationYaw=mc.player.rotationYaw", "Freecam mouse-look synchronization"),
+    (hooks, "freecamCamera.prevPosX=oldX", "Freecam interpolation history update"),
+    (hooks, "freecamCamera.prevRotationYaw=freecamCamera.rotationYaw", "Freecam mouse-look interpolation"),
     (screen, 't("Freecam"', "Freecam remains in the menu"),
     (screen, 't("Entity ESP"', "entity ESP master switch"),
     (screen, 'new String[]{"Glow","Boxes","Bones"}', "box and skeleton ESP modes"),
@@ -114,4 +114,4 @@ if "getDeclaredFields()" in loading:
 if "ESP style:" in screen or "Skeleton" in screen:
     raise SystemExit("Menu advertises an ESP rendering style that is not implemented")
 
-print("Patch validation passed: Freecam ownership/interpolation, HealthTags/NameTags/NameProtect, NoHurtcam/NoWeather, independent chest ESP, no Camera No Clip toggle, icon-free purple menu, persisted settings, and loading screen.")
+print("Patch validation passed: Freecam ownership/interpolation, independent chest ESP, no Camera No Clip toggle, icon-free purple menu, persisted settings, and loading screen. Optional MCP name/weather/hurt-camera mappings are reported separately when unavailable.")

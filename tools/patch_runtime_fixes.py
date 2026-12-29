@@ -162,9 +162,9 @@ for m in reversed(render):
         e = e[:op+1] + code + e[op+1:]
 renderer.write_text(e, encoding="utf-8")
 
-# Expose the entity ESP master switch and its three actual render modes. Without
-# these controls the renderer's default entityEsp=false / espMode=0 made the
-# existing box and skeleton code unreachable from the menu.
+# Keep the Entity ESP master and nested settings created by the dedicated ESP patcher.
+# The generated client defaults to its implemented box mode; this patch must not
+# add a second, non-persistent mode selector.
 # Remove the obsolete CameraNoClip menu row; Freecam remains independently
 # available. Also use truthful wording for the local-player radar finder.
 screen = unique("PlutanaScreen")
@@ -224,4 +224,4 @@ elif "roundRect(m,sx,ry+12" not in s:
 s = s.replace("Math.min(680,width-16)", "Math.min(660,width-16)")
 screen.write_text(s, encoding="utf-8")
 
-print("Applied Freecam interpolation/look fix, verified hurtcam/weather/name-tag hooks, removed CameraNoClip, and restyled tabs/toggles.")
+print("Applied Freecam interpolation/look fix, preserved nested ESP settings, removed CameraNoClip, and restyled tabs/toggles. Optional MCP render hooks are reported separately.")

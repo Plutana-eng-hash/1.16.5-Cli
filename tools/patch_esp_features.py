@@ -338,8 +338,6 @@ h=once(h,"public static void renderEntityEsp(MatrixStack matrices, net.minecraft
    boolean holiday=chest&&isHolidayChest(mc,pos);
    boolean storage=((chest&&((trapped&&PlutanaSettings.espTrappedChests)||(!trapped&&PlutanaSettings.espChests&&(!holiday||PlutanaSettings.espHolidayChests))))||
      (ender&&PlutanaSettings.espEnderChests)||(other&&PlutanaSettings.espOtherContainers));
-   net.minecraft.util.ResourceLocation blockId=net.minecraft.util.registry.Registry.BLOCK.getKey(block);
-   String blockName=blockId==null?"":blockId.getPath();
    boolean ore=PlutanaSettings.espOres&&(blockName.endsWith("_ore")||blockName.equals("ancient_debris"));
    boolean spawner=PlutanaSettings.espSpawners&&blockName.equals("spawner");
    boolean portal=PlutanaSettings.espPortals&&(blockName.equals("nether_portal")||blockName.equals("end_portal")||blockName.equals("end_gateway"));
@@ -418,8 +416,6 @@ h=once(h,
    boolean holiday=chest&&PlutanaSettings.espHolidayChests&&isHolidayChest(mc,pos);
    boolean ender=state.getBlock() instanceof EnderChestBlock;
    boolean container=state.getBlock() instanceof BarrelBlock||state.getBlock() instanceof ShulkerBoxBlock;
-   net.minecraft.util.ResourceLocation blockId=net.minecraft.util.registry.Registry.BLOCK.getKey(state.getBlock());
-   String blockName=blockId==null?"":blockId.getPath();
    boolean ore=PlutanaSettings.espOres&&(blockName.endsWith("_ore")||blockName.equals("ancient_debris"));
    boolean spawner=PlutanaSettings.espSpawners&&blockName.equals("spawner");
    boolean portal=PlutanaSettings.espPortals&&(blockName.equals("nether_portal")||blockName.equals("end_portal")||blockName.equals("end_gateway"));

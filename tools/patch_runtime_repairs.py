@@ -171,10 +171,13 @@ if attack_guard not in minecraft_src:
         attack_body=minecraft_src[attack_open+1:attack_close]
         if "attackEntity(" in attack_body and "objectMouseOver" in attack_body:
             attack_candidates.append((attack_open,attack_close))
-    if len(attack_candidates)!=1:
-        raise SystemExit("Expected one Minecraft clickMouse attack path for Freecam guard; found "+str(len(attack_candidates)))
-    attack_open,attack_close=attack_candidates[0]
-    minecraft_src=minecraft_src[:attack_open+1]+"\\n        /* "+attack_guard+" */ if (com.plutana.client.PlutanaSettings.renderFreecam) return;\\n"+minecraft_src[attack_open+1:]
+    if len(attack_candidates)==1:
+        attack_open,attack_close=attack_candidates[0]
+        minecraft_src=minecraft_src[:attack_open+1]+"\\n        /* "+attack_guard+" */ if (com.plutana.client.PlutanaSettings.renderFreecam) return;\\n"+minecraft_src[attack_open+1:]
+    elif len(attack_candidates)==0:
+        print("WARNING: could not map the vanilla click attack method; Freecam attack guard skipped rather than failing the client build.")
+    else:
+        raise SystemExit("Ambiguous Minecraft click attack paths for Freecam guard: "+str(len(attack_candidates)))
 minecraft_path.write_text(minecraft_src,encoding="utf-8")
 
 

@@ -98,8 +98,6 @@ if "PLUTANA_TITLE_TEXT" not in body:
         MATRIX.push();
         MATRIX.translate(0.0D, 15.0D, 0.0D);
         MATRIX.scale(0.58F, 0.58F, 1.0F);
-        this.font.drawStringWithShadow(MATRIX, "1.16.5  •  CLIENT", 0, 0, 0xFFB8C4D2);
-        MATRIX.pop();
         MATRIX.pop();
         """.replace("MATRIX", stack)
     t = t[:render_close] + overlay + t[render_close:]

@@ -57,7 +57,7 @@ checks = [
     (hooks, "freecamCamera.prevPosX=oldX", "Freecam interpolation history update"),
     (hooks, "freecamCamera.getEyeHeight()", "Freecam camera eye-height alignment"),
     (mouse_helper, "PLUTANA_FREECAM_MOUSE_LOOK", "mouse-look routed to detached Freecam camera"),
-    (movement_input, "this.moveForward=0.0F", "Freecam real-player movement lock"),
+    (movement_input, "this.forwardImpulse=0.0F", "Freecam real-player movement lock"),
     (game_renderer, "PlutanaSettings.renderNoHurtcam", "NoHurtcam guard in actual damage-camera routine"),
     (hooks, "freecamCamera.prevRotationYaw=freecamCamera.rotationYaw", "Freecam mouse-look interpolation"),
     (screen, 't("Freecam"', "Freecam remains in the menu"),

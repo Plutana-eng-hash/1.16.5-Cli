@@ -115,17 +115,47 @@ game.write_text(g, encoding="utf-8")
 
 world = unique("WorldRenderer")
 w = add_import(world.read_text(encoding="utf-8"), "com.plutana.client.PlutanaSettings")
-weather = list(re.finditer(r"(?:private|protected|public)\s+void\s+renderSnowAndRain\s*\([^)]*\)", w))
-if not weather:
-    # MCP-Reborn can leave this method under its SRG name. Avoid aborting the
-    # whole client build until the exact 1.16.5 weather mapping is identified.
-    print("WARNING: WorldRenderer weather method mapping not found; NoWeather hook skipped")
+weather_candidates = []
+for candidate in re.finditer(r"(?:(?:private|protected|public)\s+)?void\s+[A-Za-z_$][\w$]*\s*\(([^)]*)\)", w):
+    params = candidate.group(1)
+    if "LightTexture" in params and "float" in params and params.count("double") == 3:
+        weather_candidates.append(candidate)
+if not weather_candidates:
+    weather_candidates = list(re.finditer(
+        r"(?:(?:private|protected|public)\s+)?void\s+renderSnowAndRain\s*\([^)]*\)", w
+    ))
+if not weather_candidates:
+    print("WARNING: WorldRenderer weather render signature not found; Clear Weather renderer guard skipped")
 else:
-    for m in reversed(weather):
+    for m in reversed(weather_candidates):
         op, cl = bounds(w, m, "WorldRenderer.renderSnowAndRain")
         if "PlutanaSettings.renderNoWeather" not in w[op:cl]:
             w = w[:op+1] + "\n        if (PlutanaSettings.renderNoWeather) return;\n" + w[op+1:]
+
+# Stop rain splash/sound work too; this is the client-side visual clear, not a server command.
+tick_rain = list(re.finditer(
+    r"(?:(?:private|protected|public)\s+)?void\s+tickRain\s*\(\s*ActiveRenderInfo\s+\w+\s*\)", w
+))
+for m in reversed(tick_rain):
+    op, cl = bounds(w, m, "WorldRenderer.tickRain")
+    if "PlutanaSettings.renderNoWeather" not in w[op:cl]:
+        w = w[:op+1] + "\n        if (PlutanaSettings.renderNoWeather) return;\n" + w[op+1:]
 world.write_text(w, encoding="utf-8")
+
+# Make every client read of rain/thunder strength resolve to clear while enabled.
+world_state = unique("World")
+ws = add_import(world_state.read_text(encoding="utf-8"), "com.plutana.client.PlutanaSettings")
+for method_name in ("getRainLevel", "getThunderLevel"):
+    matches = list(re.finditer(
+        r"(?:public|protected)\s+float\s+" + re.escape(method_name) + r"\s*\(\s*float\s+\w+\s*\)", ws
+    ))
+    if not matches:
+        print("WARNING: World." + method_name + " mapping not found; Clear Weather strength override skipped")
+    for m in reversed(matches):
+        op, cl = bounds(ws, m, "World." + method_name)
+        if "PlutanaSettings.renderNoWeather" not in ws[op:cl]:
+            ws = ws[:op+1] + "\n        if (PlutanaSettings.renderNoWeather) return 0.0F;\n" + ws[op+1:]
+world_state.write_text(ws, encoding="utf-8")
 
 # Name-tag hooks are in EntityRenderer in 1.16.5: shouldShowName controls
 # visibility; renderNameTag receives the actual ITextComponent to draw.

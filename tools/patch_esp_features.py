@@ -591,32 +591,38 @@ insert="""  if(PlutanaSettings.renderTrajectories){
     item instanceof net.minecraft.item.TridentItem||item instanceof net.minecraft.item.SnowballItem||
     item instanceof net.minecraft.item.EggItem||item instanceof net.minecraft.item.EnderPearlItem||
     item instanceof net.minecraft.item.PotionItem||item instanceof net.minecraft.item.FishingRodItem;
-   if(projectile&&(!(item instanceof net.minecraft.item.BowItem)||mc.player.isHandActive())&&(!(item instanceof net.minecraft.item.CrossbowItem)||net.minecraft.item.CrossbowItem.isCharged(held)||mc.player.isHandActive())){
+   boolean activelyUsing=mc.player.isHandActive()&&mc.player.getActiveItemStack().getItem()==item;
+   boolean readyToLaunch=(item instanceof net.minecraft.item.CrossbowItem)?net.minecraft.item.CrossbowItem.isCharged(held):activelyUsing;
+   if(projectile&&readyToLaunch){
     boolean bow=item instanceof net.minecraft.item.BowItem;
     boolean crossbow=item instanceof net.minecraft.item.CrossbowItem;
     int usedTicks=mc.player.isHandActive()&&mc.player.getActiveItemStack().getItem()==item?
-     Math.max(0,held.getUseDuration()-mc.player.getItemInUseCount()):0;
+     Math.max(0,mc.player.getActiveItemStack().getUseDuration()-mc.player.getItemInUseCount()):0;
     double draw=1.0D;
     if(bow){double t=Math.min(1.0D,usedTicks/20.0D);draw=Math.max(0.0D,Math.min(1.0D,(t*t+2.0D*t)/3.0D));if(usedTicks<=0)draw=0.0D;}
     if(crossbow){double t=Math.min(1.0D,usedTicks/25.0D);draw=net.minecraft.item.CrossbowItem.isCharged(held)?1.0D:t;if(draw<=0.0D)draw=0.001D;}
-    double speed=bow?3.0D*draw:(crossbow?3.15D*draw:
-     (item instanceof net.minecraft.item.TridentItem?2.5D:(item instanceof net.minecraft.item.PotionItem?0.5D:1.5D)));
-    double gravity=(item instanceof net.minecraft.item.SnowballItem||item instanceof net.minecraft.item.EggItem||
-     item instanceof net.minecraft.item.EnderPearlItem)?0.03D:(item instanceof net.minecraft.item.PotionItem?0.05D:0.05D);
+    double speed=bow?3.0D*draw:(crossbow?3.15D:
+     (item instanceof net.minecraft.item.TridentItem?2.5D:(item instanceof net.minecraft.item.FishingRodItem?0.6D:(item instanceof net.minecraft.item.PotionItem?0.5D:1.5D))));
+    double gravity=(item instanceof net.minecraft.item.SnowballItem||item instanceof net.minecraft.item.EggItem||item instanceof net.minecraft.item.EnderPearlItem||item instanceof net.minecraft.item.FishingRodItem)?0.03D:0.05D;
     net.minecraft.util.math.vector.Vector3d look=mc.player.getLookVec().normalize();
     net.minecraft.util.math.vector.Vector3d worldPos=mc.player.getPositionVec().add(0.0D,mc.player.getEyeHeight()-0.12D,0.0D).add(look.scale(0.16D));
-    net.minecraft.util.math.vector.Vector3d velocity=look.scale(speed);
+    net.minecraft.util.math.vector.Vector3d shooterMotion=mc.player.getMotion();
+    net.minecraft.util.math.vector.Vector3d velocity=look.scale(speed).add(shooterMotion.x,mc.player.isOnGround()?0.0D:shooterMotion.y,shooterMotion.z);
     float[][] colors={{0.72F,0.42F,0.96F},{0.94F,0.94F,0.98F},{0.55F,0.30F,0.78F},{0.82F,0.72F,0.94F},{0.68F,0.52F,0.86F},{0.98F,0.96F,1.0F}};
     float[] tc=colors[Math.min(5,Math.max(0,PlutanaSettings.trajectoryColor))];
     net.minecraft.util.math.vector.Vector3d previous=worldPos;
-    for(int step=0;step<200;step++){
-     net.minecraft.util.math.vector.Vector3d next=previous.add(velocity.scale(0.15D));
+    for(int step=0;step<400;step++){
+     double dt=0.1D;
+     net.minecraft.util.math.vector.Vector3d next=previous.add(velocity.scale(dt));
      net.minecraft.util.math.BlockRayTraceResult hit=mc.world.rayTraceBlocks(new net.minecraft.util.math.RayTraceContext(previous,next,
       net.minecraft.util.math.RayTraceContext.BlockMode.COLLIDER,net.minecraft.util.math.RayTraceContext.FluidMode.NONE,mc.player));
-     net.minecraft.util.math.vector.Vector3d end=hit.getType()==net.minecraft.util.math.RayTraceResult.Type.BLOCK?hit.getHitVec():next;
+     net.minecraft.entity.EntityRayTraceResult entityHit=net.minecraft.entity.projectile.ProjectileHelper.getEntityHitResult(mc.player,previous,next,
+      new net.minecraft.util.math.AxisAlignedBB(previous,next).grow(0.35D),e->e!=mc.player&&e.canBeCollidedWith()&&!e.isSpectator(),previous.squareDistanceTo(next));
+     boolean hitEntity=entityHit!=null&&(hit.getType()!=net.minecraft.util.math.RayTraceResult.Type.BLOCK||previous.squareDistanceTo(entityHit.getHitVec())<previous.squareDistanceTo(hit.getHitVec()));
+     net.minecraft.util.math.vector.Vector3d end=hitEntity?entityHit.getHitVec():(hit.getType()==net.minecraft.util.math.RayTraceResult.Type.BLOCK?hit.getHitVec():next);
      espLine(matrices,vb,previous.x-view.x,previous.y-view.y,previous.z-view.z,
       end.x-view.x,end.y-view.y,end.z-view.z,tc[0],tc[1],tc[2]);
-     if(hit.getType()==net.minecraft.util.math.RayTraceResult.Type.BLOCK){
+     if(hitEntity||hit.getType()==net.minecraft.util.math.RayTraceResult.Type.BLOCK){
       if(PlutanaSettings.trajectoryHitPoint){
        net.minecraft.util.math.vector.Vector3d point=hit.getHitVec();
        double radius=0.09D;
@@ -628,7 +634,7 @@ insert="""  if(PlutanaSettings.renderTrajectories){
       break;
      }
      previous=next;
-     velocity=velocity.scale(0.99D).add(0.0D,-gravity*0.15D,0.0D);
+     velocity=velocity.scale(Math.pow(0.99D,dt)).add(0.0D,-gravity*dt,0.0D);
      if(previous.distanceTo(worldPos)>96.0D)break;
     }
    }

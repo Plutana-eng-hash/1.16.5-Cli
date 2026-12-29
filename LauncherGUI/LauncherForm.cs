@@ -145,13 +145,21 @@ public sealed class LauncherForm : Form
 
         root.Controls.Add(pageHost);
         root.Controls.Add(nav);
+        // Explicitly establish the visual/input z-order. The animated PictureBox
+        // must remain behind the launcher controls, never cover the clickable UI.
+        backgroundView.SendToBack();
+        pageHost.BringToFront();
+        nav.BringToFront();
+        titleBar.BringToFront();
+
         var brand = new Label { Text = "PLUTANA", Font = new Font("Segoe UI", 17, FontStyle.Bold), ForeColor = White, AutoSize = true, Location = new Point(16, 24) };
         nav.Controls.Add(brand);
         AddNav("HOME", "Home", 82);
-        AddNav("GAME", "Versions", 130);
-        AddNav("SETTINGS", "Settings", 178);
-        AddNav("INPUT", "Controller", 226);
-        AddNav("LOG", "Console", 274);
+        AddNav("VERSIONS", "Versions", 126);
+        AddNav("PROFILE", "Profile", 170);
+        AddNav("SETTINGS", "Settings", 214);
+        AddNav("CONTROLLER", "Controller", 258);
+        AddNav("CONSOLE", "Console", 302);
 
         StyleButton(launchButton, White, Color.Black);
         launchButton.Font = new Font("Segoe UI", 10, FontStyle.Bold);

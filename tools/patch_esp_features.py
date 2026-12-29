@@ -423,7 +423,7 @@ h=once(h,"public static void renderEntityEsp(MatrixStack matrices, net.minecraft
    boolean ender=block instanceof EnderChestBlock;
    boolean other=block instanceof BarrelBlock||block instanceof ShulkerBoxBlock;
    boolean holiday=chest&&isHolidayChest(mc,pos);
-   boolean storage=((chest&&((trapped&&PlutanaSettings.espTrappedChests)||(!trapped&&PlutanaSettings.espChests&&(!holiday||PlutanaSettings.espHolidayChests))))||
+   boolean storage=PlutanaSettings.espChests&&((chest&&(!trapped||PlutanaSettings.espTrappedChests)&&(!holiday||PlutanaSettings.espHolidayChests))||
      (ender&&PlutanaSettings.espEnderChests)||(other&&PlutanaSettings.espOtherContainers));
    boolean ore=PlutanaSettings.espOres&&(blockName.endsWith("_ore")||blockName.equals("ancient_debris"));
    boolean spawner=PlutanaSettings.espSpawners&&blockName.equals("spawner");

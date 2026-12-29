@@ -61,14 +61,52 @@ jobs:
         with:
           python-version: '3.x'
 
-      - name: Decompile the real Minecraft 1.16.5 client source
+      # Cache only the pristine upstream source, never the patched output.
+      - name: Restore cached Minecraft 1.16.5 decompilation
+        id: minecraft-source-cache
+        uses: actions/cache@v4
+        with:
+          path: mcp-base-cache
+          key: plutana-mcp-1.16.5-hexeption-1.16-source-v1
+
+      - name: Cache Gradle downloads and build state
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+            mcp/.gradle
+          key: plutana-gradle-${{ runner.os }}-java8-${{ hashFiles('mcp/**/*.gradle*', 'mcp/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: |
+            plutana-gradle-${{ runner.os }}-java8-
+
+      - name: Decompile or restore the real Minecraft 1.16.5 client source
         working-directory: mcp
+        env:
+          SOURCE_CACHE_HIT: ${{ steps.minecraft-source-cache.outputs.cache-hit }}
         run: |
           chmod +x ./gradlew
-          ./gradlew --no-daemon --stacktrace setup
-          test -f src/main/java/net/minecraft/client/Minecraft.java
-          test -f src/main/java/net/minecraft/client/gui/screen/IngameMenuScreen.java
-
+          if [ "$SOURCE_CACHE_HIT" = "true" ]; then
+            echo "Restoring cached pristine Minecraft 1.16.5 source; skipping decompilation."
+            test -s ../mcp-base-cache/src/main/java/net/minecraft/client/Minecraft.java
+            rm -rf src/main/java src/main/resources
+            mkdir -p src/main
+            cp -a ../mcp-base-cache/src/main/java src/main/java
+            if [ -d ../mcp-base-cache/src/main/resources ]; then
+              cp -a ../mcp-base-cache/src/main/resources src/main/resources
+            fi
+          else
+            echo "No source cache exists yet; running the initial MCP decompilation."
+            ./gradlew --no-daemon --stacktrace setup
+            test -s src/main/java/net/minecraft/client/Minecraft.java
+            mkdir -p ../mcp-base-cache/src/main
+            cp -a src/main/java ../mcp-base-cache/src/main/java
+            if [ -d src/main/resources ]; then
+              cp -a src/main/resources ../mcp-base-cache/src/main/resources
+            fi
+          fi
+          test -s src/main/java/net/minecraft/client/Minecraft.java
+          test -s src/main/java/net/minecraft/client/gui/screen/IngameMenuScreen.java
       - name: Install the repository's existing loading background PNG
         working-directory: mcp
         run: |

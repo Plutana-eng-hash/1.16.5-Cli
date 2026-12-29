@@ -331,7 +331,8 @@ h=once(h,"private static boolean ownsNightVision=false;",
    name.contains("season")||name.contains("event")||name.contains("easter")||
    name.contains("halloween")||name.contains("valentine");
  }
- private static final java.util.List<BlockPos> ESP_BLOCK_CACHE=new java.util.ArrayList<BlockPos>();""","runtime state")
+ private static final java.util.List<BlockPos> ESP_BLOCK_CACHE=new java.util.ArrayList<BlockPos>();
+  private static final java.util.List<BlockPos> ESP_BLOCK_SCAN_CACHE=new java.util.ArrayList<BlockPos>();""","runtime state")
 h=once(h,"if(PlutanaSettings.nightLighting){",
         "if(PlutanaSettings.nightLighting||PlutanaSettings.caveViewer){","Cave Viewer")
 h=once(h,"public static void renderEntityEsp(MatrixStack matrices, net.minecraft.client.renderer.ActiveRenderInfo camera){",
@@ -400,22 +401,22 @@ h=once(h,"public static void renderEntityEsp(MatrixStack matrices, net.minecraft
   long tick=mc.player.ticksExisted;
   if(lastBlockEspScan==tick)return;
   lastBlockEspScan=tick;
-  boolean enabled=PlutanaSettings.entityEsp&&(PlutanaSettings.espChests||PlutanaSettings.espSigns||PlutanaSettings.espOres||
-   PlutanaSettings.espSpawners||PlutanaSettings.espPortals||PlutanaSettings.renderSearch||PlutanaSettings.renderBaseFinder);
-  if(!enabled){ESP_BLOCK_CACHE.clear();blockScanCursor=0;blockScanComplete=false;blockScanCenter=null;return;}
+  boolean enabled=PlutanaSettings.espChests||PlutanaSettings.espSigns||PlutanaSettings.espOres||
+   PlutanaSettings.espSpawners||PlutanaSettings.espPortals||PlutanaSettings.renderSearch||PlutanaSettings.renderBaseFinder;
+  if(!enabled){ESP_BLOCK_CACHE.clear();ESP_BLOCK_SCAN_CACHE.clear();blockScanCursor=0;blockScanComplete=false;blockScanCenter=null;blockScanWorld=null;return;}
   int range=Math.max(8,Math.min(32,PlutanaSettings.espBlockRange));
   String config=range+":"+PlutanaSettings.espChests+":"+PlutanaSettings.espSigns+":"+
    PlutanaSettings.espHolidayChests+":"+PlutanaSettings.espTrappedChests+":"+PlutanaSettings.espEnderChests+":"+
    PlutanaSettings.espOtherContainers+":"+PlutanaSettings.espOres+":"+PlutanaSettings.espSpawners+":"+
    PlutanaSettings.espPortals+":"+PlutanaSettings.renderSearch+":"+PlutanaSettings.renderBaseFinder;
   BlockPos playerPos=mc.player.getPosition();
-  boolean moved=blockScanCenter==null||
-   (playerPos.getX()-blockScanCenter.getX())*(playerPos.getX()-blockScanCenter.getX())+
-   (playerPos.getZ()-blockScanCenter.getZ())*(playerPos.getZ()-blockScanCenter.getZ())>=16;
-  boolean refresh=blockScanComplete&&lastBlockEspCompleteTick>=0L&&tick-lastBlockEspCompleteTick>=40L;
-  if(blockScanWorld!=mc.world||moved||!config.equals(blockScanConfig)||refresh){
+  int dx=blockScanCenter==null?0:playerPos.getX()-blockScanCenter.getX();
+  int dz=blockScanCenter==null?0:playerPos.getZ()-blockScanCenter.getZ();
+  boolean moved=blockScanComplete&&dx*dx+dz*dz>=64;
+  boolean refresh=blockScanComplete&&lastBlockEspCompleteTick>=0L&&tick-lastBlockEspCompleteTick>=100L;
+  if(blockScanWorld!=mc.world||blockScanCenter==null||moved||!config.equals(blockScanConfig)||refresh){
    blockScanWorld=mc.world;blockScanCenter=playerPos.toImmutable();blockScanConfig=config;
-   blockScanCursor=0;blockScanComplete=false;ESP_BLOCK_CACHE.clear();
+   blockScanCursor=0;blockScanComplete=false;ESP_BLOCK_SCAN_CACHE.clear();
   }
   if(blockScanComplete)return;
   int minY=Math.max(0,blockScanCenter.getY()-8);
@@ -454,10 +455,13 @@ h=once(h,"public static void renderEntityEsp(MatrixStack matrices, net.minecraft
     block instanceof net.minecraft.block.RedstoneWireBlock||block instanceof net.minecraft.block.RepeaterBlock||
     block instanceof net.minecraft.block.ComparatorBlock);
    if(storage||(PlutanaSettings.espSigns&&block instanceof AbstractSignBlock)||ore||spawner||portal||search||base)
-    ESP_BLOCK_CACHE.add(pos.toImmutable());
+    ESP_BLOCK_SCAN_CACHE.add(pos.toImmutable());
   }
   blockScanCursor=end;
-  if(blockScanCursor>=total){blockScanComplete=true;lastBlockEspCompleteTick=tick;}
+  if(blockScanCursor>=total){
+   ESP_BLOCK_CACHE.clear();ESP_BLOCK_CACHE.addAll(ESP_BLOCK_SCAN_CACHE);
+   blockScanComplete=true;lastBlockEspCompleteTick=tick;
+  }
  }
  public static void renderEntityEsp(MatrixStack matrices, net.minecraft.client.renderer.ActiveRenderInfo camera){""","ESP render insertion")
 h=once(h,
@@ -466,7 +470,7 @@ h=once(h,
 """  if(mc==null||mc.world==null||mc.player==null||camera==null)return;
   updateNoLight(mc);
   boolean drawLiving=(PlutanaSettings.entityEsp&&PlutanaSettings.espMode!=0)||PlutanaSettings.renderProphuntEsp;
-  boolean drawObjects=PlutanaSettings.entityEsp&&(PlutanaSettings.espItems||PlutanaSettings.espChests||PlutanaSettings.espSigns||PlutanaSettings.espOres||PlutanaSettings.espSpawners||PlutanaSettings.espPortals||PlutanaSettings.renderSearch||PlutanaSettings.renderBaseFinder);
+  boolean drawObjects=PlutanaSettings.espItems||PlutanaSettings.espChests||PlutanaSettings.espSigns||PlutanaSettings.espOres||PlutanaSettings.espSpawners||PlutanaSettings.espPortals||PlutanaSettings.renderSearch||PlutanaSettings.renderBaseFinder;
   boolean drawTrajectory=PlutanaSettings.renderTrajectories;
   if(!drawLiving&&!drawObjects&&!drawTrajectory)return;
   scanEspBlocks(mc);
@@ -505,10 +509,25 @@ h=once(h,
  private static void espLine""",
 """  for(BlockPos pos:ESP_BLOCK_CACHE){
    net.minecraft.block.BlockState state=mc.world.getBlockState(pos);
-   net.minecraft.util.math.shapes.VoxelShape voxel=state.getShape(mc.world,pos);
-   if(voxel==null||voxel.isEmpty())continue;
-   net.minecraft.util.math.AxisAlignedBB shape=voxel.getBoundingBox();
-   net.minecraft.util.math.AxisAlignedBB box=shape.offset(pos.getX()-view.x,pos.getY()-view.y,pos.getZ()-view.z).grow(0.015D);
+   net.minecraft.util.math.AxisAlignedBB box;
+   net.minecraft.util.ResourceLocation blockId=net.minecraft.util.registry.Registry.BLOCK.getKey(state.getBlock());
+   String blockName=blockId==null?"":blockId.getPath();
+   boolean portal=PlutanaSettings.espPortals&&(blockName.equals("nether_portal")||blockName.equals("end_portal")||blockName.equals("end_gateway"));
+   if(portal&&blockName.equals("nether_portal")){
+    net.minecraft.util.Direction.Axis axis=state.get(net.minecraft.block.NetherPortalBlock.AXIS);
+    net.minecraft.util.math.AxisAlignedBB portalShape=axis==net.minecraft.util.Direction.Axis.X?
+     new net.minecraft.util.math.AxisAlignedBB(0.0D,0.0D,0.46875D,1.0D,1.0D,0.53125D):
+     new net.minecraft.util.math.AxisAlignedBB(0.46875D,0.0D,0.0D,0.53125D,1.0D,1.0D);
+    box=portalShape.offset(pos.getX()-view.x,pos.getY()-view.y,pos.getZ()-view.z).grow(0.015D);
+   }else if(portal){
+    net.minecraft.util.math.AxisAlignedBB portalShape=new net.minecraft.util.math.AxisAlignedBB(0.0D,0.0D,0.0D,1.0D,0.0625D,1.0D);
+    box=portalShape.offset(pos.getX()-view.x,pos.getY()-view.y,pos.getZ()-view.z).grow(0.015D);
+   }else{
+    net.minecraft.util.math.shapes.VoxelShape voxel=state.getShape(mc.world,pos);
+    if(voxel==null||voxel.isEmpty())continue;
+    net.minecraft.util.math.AxisAlignedBB shape=voxel.getBoundingBox();
+    box=shape.offset(pos.getX()-view.x,pos.getY()-view.y,pos.getZ()-view.z).grow(0.015D);
+   }
    net.minecraft.util.ResourceLocation blockId=net.minecraft.util.registry.Registry.BLOCK.getKey(state.getBlock());
    String blockName=blockId==null?\"\":blockId.getPath();
    boolean trapped=state.getBlock() instanceof TrappedChestBlock||\"trapped_chest\".equals(blockName);
@@ -518,7 +537,6 @@ h=once(h,
    boolean container=state.getBlock() instanceof BarrelBlock||state.getBlock() instanceof ShulkerBoxBlock;
    boolean ore=PlutanaSettings.espOres&&(blockName.endsWith("_ore")||blockName.equals("ancient_debris"));
    boolean spawner=PlutanaSettings.espSpawners&&blockName.equals("spawner");
-   boolean portal=PlutanaSettings.espPortals&&(blockName.equals("nether_portal")||blockName.equals("end_portal")||blockName.equals("end_gateway"));
    float cr=holiday?1.0F:(trapped?1.0F:(ender?0.55F:(container?0.25F:0.25F)));
    float cg=holiday?0.18F:(trapped?0.28F:(ender?0.25F:(container?0.78F:0.78F)));
    float cb=holiday?0.12F:(trapped?0.12F:(ender?1.0F:(container?1.0F:0.20F)));

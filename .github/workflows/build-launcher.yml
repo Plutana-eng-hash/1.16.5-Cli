@@ -3,21 +3,7 @@ name: Build Plutana Client Package (Windows x64)
 on:
   push:
     branches: ['**']
-    paths:
-      - 'Launcher/**'
-      - 'LauncherGUI/**'
-      - 'index.html'
-      - 'menu-preview.svg'
-      - 'menu-versions.svg'
-      - 'menu-settings.svg'
-      - 'menu-hud.svg'
-      - '.github/workflows/build-launcher.yml'
   pull_request:
-    paths:
-      - 'Launcher/**'
-      - 'LauncherGUI/**'
-      - 'index.html'
-      - '.github/workflows/build-launcher.yml'
   workflow_dispatch:
 
 permissions:

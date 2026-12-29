@@ -3,19 +3,14 @@ using System.Runtime.InteropServices;
 
 namespace PlutanaLauncher;
 
-// SDL GameController provides a common semantic layout for XInput, Xbox,
-// DualShock 4 and DualSense devices. The bundled, current SDL mapping database
-// is loaded before enumeration so raw PlayStation axes never masquerade as mouse axes.
+// Windows-native controller input: XInput for Xbox and Raw Input/HID for
+// PlayStation and other HID gamepads. No SDL or third-party native runtime.
 internal sealed class ControllerService : IDisposable
 {
     private readonly System.Windows.Forms.Timer timer = new() { Interval = 8 };
     private readonly object gate = new();
-    private IntPtr controller;
-    private IntPtr joystick;
-    private bool usingRawJoystick;
-    private int activeIndex = -1;
+    private readonly RawInputWindow rawWindow;
     private bool enabled = true, w, a, s, d, attack, use;
-    private uint previousButtons;
     private readonly Dictionary<string, bool> mappedHeld = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, int> bindings = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -26,410 +21,301 @@ internal sealed class ControllerService : IDisposable
         ["Attack (button)"] = -1, ["Use item (button)"] = -1,
         ["Toggle HUD"] = -1, ["Screenshot"] = -1
     };
-    private string? captureAction;
-    private bool captureArmed;
-    public event Action<string, int>? BindingCaptured;
-    public string? CaptureAction { get { lock (gate) return captureAction; } }
-    public IReadOnlyDictionary<string, int> Bindings { get { lock (gate) return new Dictionary<string, int>(bindings); } }
     private sealed record MappedAction(string Name, string Kind, int Code);
     private static readonly MappedAction[] MappedActions =
     {
-        new("Jump", "key", 0x20), new("Sneak", "key", 0x10), new("Inventory", "key", 0x45),
-        new("Drop", "key", 0x51), new("Previous hotbar slot", "wheel", -120),
-        new("Next hotbar slot", "wheel", 120), new("Sprint", "key", 0x10),
-        new("Swap hands", "key", 0x46), new("Chat", "key", 0x54),
-        new("Pause menu", "key", 0x1B), new("Previous perspective", "key", 0x74),
-        new("Pick block", "mouse", 2), new("Attack (button)", "mouse", 0),
-        new("Use item (button)", "mouse", 1), new("Toggle HUD", "key", 0x70),
-        new("Screenshot", "key", 0x71)
+        new("Jump","key",0x20), new("Sneak","key",0x10), new("Inventory","key",0x45),
+        new("Drop","key",0x51), new("Previous hotbar slot","wheel",-120),
+        new("Next hotbar slot","wheel",120), new("Sprint","key",0x10),
+        new("Swap hands","key",0x46), new("Chat","key",0x54),
+        new("Pause menu","key",0x1B), new("Previous perspective","key",0x74),
+        new("Pick block","mouse",2), new("Attack (button)","mouse",0),
+        new("Use item (button)","mouse",1), new("Toggle HUD","key",0x70),
+        new("Screenshot","key",0x71)
     };
     private static readonly string[] ButtonNames =
     {
-        "A / Cross", "B / Circle", "X / Square", "Y / Triangle", "Back / Create",
-        "Guide / PS", "Start / Options", "Left stick click", "Right stick click",
-        "Left bumper / L1", "Right bumper / R1", "D-pad Up", "D-pad Right",
-        "D-pad Down", "D-pad Left", "Misc button", "Paddle 1", "Paddle 2",
-        "Paddle 3", "Paddle 4", "Touchpad / Misc 2"
+        "A / Cross","B / Circle","X / Square","Y / Triangle","Back / Create",
+        "Guide / PS","Start / Options","Left stick click","Right stick click",
+        "Left bumper / L1","Right bumper / R1","D-pad Up","D-pad Right",
+        "D-pad Down","D-pad Left","Misc button","Paddle 1","Paddle 2",
+        "Paddle 3","Paddle 4","Touchpad"
     };
-    private static readonly object SdlGate = new();
-    private static bool sdlReady;
-    private static bool sdlFailed;
-    public static string InitializationStatus { get; private set; } = "SDL controller runtime has not initialized.";
-
-    private const uint SDL_INIT_JOYSTICK = 0x00000200;
-    private const uint SDL_INIT_GAMECONTROLLER = 0x00002000;
-    private const uint SDL_INIT_EVENTS = 0x00004000;
-    private const int AXIS_LEFT_X = 0, AXIS_LEFT_Y = 1, AXIS_RIGHT_X = 2, AXIS_RIGHT_Y = 3, AXIS_LEFT_TRIGGER = 4, AXIS_RIGHT_TRIGGER = 5;
-    private const int BUTTON_A = 0, BUTTON_B = 1, BUTTON_X = 2, BUTTON_Y = 3, BUTTON_LEFT_SHOULDER = 9, BUTTON_RIGHT_SHOULDER = 10,
-        BUTTON_BACK = 4, BUTTON_START = 6, BUTTON_LEFT_STICK = 7, BUTTON_RIGHT_STICK = 8,
-        BUTTON_DPAD_UP = 11, BUTTON_DPAD_RIGHT = 12, BUTTON_DPAD_DOWN = 13, BUTTON_DPAD_LEFT = 14;
-
-    public bool Enabled { get => enabled; set { enabled = value; if (!enabled) ReleaseAll(); } }
-    public float Deadzone { get; set; } = .18f;
-    public float LookSensitivity { get; set; } = 1.2f;
-    public float TriggerThreshold { get; set; } = .35f;
+    private string? captureAction;
+    private bool captureArmed;
+    private uint previousButtons;
+    private static readonly object RawGate = new();
+    private static uint rawButtons;
+    private static short rawLX, rawLY, rawRX, rawRY;
+    private static byte rawLT, rawRT;
+    private static string rawDeviceName = "";
+    private static string initializationStatus = "Windows controller input is initializing.";
+    public static string InitializationStatus => initializationStatus;
+    public event Action<string,int>? BindingCaptured;
+    public string? CaptureAction { get { lock(gate) return captureAction; } }
+    public IReadOnlyDictionary<string,int> Bindings { get { lock(gate) return new Dictionary<string,int>(bindings); } }
+    public bool Enabled { get=>enabled; set { enabled=value; if(!enabled) ReleaseAll(); } }
+    public float Deadzone { get; set; }=.18f;
+    public float LookSensitivity { get; set; }=1.2f;
+    public float TriggerThreshold { get; set; }=.35f;
     public bool InvertLookY { get; set; }
-    public string ActiveDeviceName { get; private set; } = "";
-    public bool IsPlayStationDevice => ActiveDeviceName.Contains("DualSense", StringComparison.OrdinalIgnoreCase)
-        || ActiveDeviceName.Contains("DualShock", StringComparison.OrdinalIgnoreCase)
-        || ActiveDeviceName.Contains("PlayStation", StringComparison.OrdinalIgnoreCase)
-        || ActiveDeviceName.Contains("PS4", StringComparison.OrdinalIgnoreCase)
-        || ActiveDeviceName.Contains("PS5", StringComparison.OrdinalIgnoreCase);
+    public string ActiveDeviceName { get; private set; }="";
+    public bool IsPlayStationDevice => ActiveDeviceName.Contains("DualSense",StringComparison.OrdinalIgnoreCase)
+        || ActiveDeviceName.Contains("DualShock",StringComparison.OrdinalIgnoreCase)
+        || ActiveDeviceName.Contains("PlayStation",StringComparison.OrdinalIgnoreCase)
+        || ActiveDeviceName.Contains("054C",StringComparison.OrdinalIgnoreCase);
 
     public ControllerService()
     {
-        EnsureSdl();
-        timer.Tick += (_, _) => Poll();
+        rawWindow = new RawInputWindow();
+        timer.Tick += (_,_)=>Poll();
         timer.Start();
-    }
-
-    private static bool EnsureSdl()
-    {
-        lock (SdlGate)
-        {
-            if (sdlReady) return true;
-            if (sdlFailed) return false;
-            try
-            {
-                // SDL2 enables HIDAPI PS4/PS5 support by default on Windows.
-                // Avoid optional legacy hint/event-state exports: direct polling
-                // uses SDL_PumpEvents and does not require controller event delivery.
-                InitializationStatus = "Loading SDL2 joystick subsystem...";
-                if (SDL_InitSubSystem(SDL_INIT_JOYSTICK | SDL_INIT_GAMECONTROLLER | SDL_INIT_EVENTS) != 0)
-                    throw new InvalidOperationException(Marshal.PtrToStringUTF8(SDL_GetError()) ?? "SDL initialization failed.");
-                string mappings = Path.Combine(AppContext.BaseDirectory, "gamecontrollerdb.txt");
-                if (File.Exists(mappings)) SDL_GameControllerAddMappingsFromFile(mappings);
-                sdlReady = true;
-                InitializationStatus = "Controller input initialized. Waiting for a gamepad.";
-                Program.Log("SDL controller runtime initialized from " + AppContext.BaseDirectory);
-                return true;
-            }
-            catch (DllNotFoundException ex) { InitializationStatus = "SDL2 runtime could not load: " + ex.Message; Program.Log(InitializationStatus); sdlFailed = true; return false; }
-            catch (EntryPointNotFoundException ex) { InitializationStatus = "SDL2 is missing required export " + ex.Message + ". Check the bundled SDL2.dll version."; Program.Log(InitializationStatus); sdlFailed = true; return false; }
-            catch (Exception ex) { InitializationStatus = "Controller initialization failed: " + ex.Message; Program.Log(InitializationStatus); sdlFailed = true; return false; }
-        }
     }
 
     public static List<string> GetConnectedDevices()
     {
-        var devices = new List<string>();
-        if (!EnsureSdl()) return devices;
-        try
+        var found = new List<string>();
+        if (XInputAvailable())
         {
-            SDL_PumpEvents();
-            int count = SDL_NumJoysticks();
-            if (count < 0) { InitializationStatus = "SDL could not enumerate controllers: " + (Marshal.PtrToStringUTF8(SDL_GetError()) ?? "unknown SDL error"); return devices; }
-            InitializationStatus = count == 0 ? "SDL is running, but Windows reports no gamepads to SDL." : $"SDL detected {count} gamepad device(s).";
-            for (int i = 0; i < count; i++)
-            {
-                IntPtr namePtr = SDL_IsGameController(i) != 0
-                    ? SDL_GameControllerNameForIndex(i)
-                    : SDL_JoystickNameForIndex(i);
-                string name = Marshal.PtrToStringUTF8(namePtr) ?? "";
-                if (string.IsNullOrWhiteSpace(name)) name = "Game controller " + (i + 1);
-                if (SDL_IsGameController(i) == 0) name += " (generic gamepad)";
-                if (!devices.Contains(name, StringComparer.OrdinalIgnoreCase)) devices.Add(name);
-            }
+            for(uint i=0;i<4;i++)
+                if(XInputGetState(i,out var state)==0)
+                    found.Add("Xbox / XInput controller " + (i+1));
         }
-        catch (Exception ex) { Program.Log("Controller scan failed: " + ex.Message); }
-        return devices;
+        foreach(var name in RawInputWindow.GetHidGamepadNames())
+            if(!found.Contains(name,StringComparer.OrdinalIgnoreCase)) found.Add(name);
+        initializationStatus = found.Count==0
+            ? "Windows Raw Input and XInput are active, but Windows has not exposed a gamepad."
+            : "Windows detected " + string.Join(", ",found) + ".";
+        return found;
     }
 
+    private static bool XInputAvailable()
+    {
+        foreach(string dll in new[]{"xinput1_4.dll","xinput1_3.dll","xinput9_1_0.dll"})
+            if(NativeLibrary.TryLoad(dll,out var h))
+            {
+                bool ok=NativeLibrary.TryGetExport(h,"XInputGetState",out _);
+                NativeLibrary.Free(h);
+                if(ok) return true;
+            }
+        return false;
+    }
+    private static int XInputGetState(uint index,out XINPUT_STATE state)
+    {
+        try { return XInputGetState14(index,out state); }
+        catch(DllNotFoundException) { try{return XInputGetState13(index,out state);}catch{state=default;return 1167;} }
+        catch(EntryPointNotFoundException) { try{return XInputGetState13(index,out state);}catch{state=default;return 1167;} }
+    }
+    private static uint ReadButtons()
+    {
+        for(uint i=0;i<4;i++)
+            if(XInputGetState(i,out var x)==0)
+            {
+                uint b=x.Gamepad.wButtons, mask=0;
+                if((b&0x1000)!=0)mask|=1u<<0; if((b&0x2000)!=0)mask|=1u<<1;
+                if((b&0x4000)!=0)mask|=1u<<2; if((b&0x8000)!=0)mask|=1u<<3;
+                if((b&0x0020)!=0)mask|=1u<<4; if((b&0x0400)!=0)mask|=1u<<5;
+                if((b&0x0010)!=0)mask|=1u<<6; if((b&0x0040)!=0)mask|=1u<<7;
+                if((b&0x0080)!=0)mask|=1u<<8; if((b&0x0100)!=0)mask|=1u<<9;
+                if((b&0x0200)!=0)mask|=1u<<10; if((b&0x0001)!=0)mask|=1u<<11;
+                if((b&0x0008)!=0)mask|=1u<<12; if((b&0x0002)!=0)mask|=1u<<13;
+                if((b&0x0004)!=0)mask|=1u<<14;
+                return mask;
+            }
+        lock(RawGate) return rawButtons;
+    }
+    private static short ReadAxis(int axis)
+    {
+        for(uint i=0;i<4;i++)
+            if(XInputGetState(i,out var x)==0)
+                return axis switch {0=>x.Gamepad.sThumbLX,1=>x.Gamepad.sThumbLY,2=>x.Gamepad.sThumbRX,3=>x.Gamepad.sThumbRY,4=>(short)(x.Gamepad.bLeftTrigger*257),5=>(short)(x.Gamepad.bRightTrigger*257),_=>0};
+        lock(RawGate) return axis switch {0=>rawLX,1=>rawLY,2=>rawRX,3=>rawRY,4=>(short)(rawLT*257),5=>(short)(rawRT*257),_=>0};
+    }
     private void Poll()
     {
-        lock (gate)
+        lock(gate)
         {
             try
             {
-                if (!EnsureSdl()) { ReleaseAll(); return; }
-                SDL_PumpEvents();
-                bool detached = controller != IntPtr.Zero
-                    ? SDL_GameControllerGetAttached(controller) == 0
-                    : joystick != IntPtr.Zero && SDL_JoystickGetAttached(joystick) == 0;
-                if ((controller == IntPtr.Zero && joystick == IntPtr.Zero) || detached)
+                bool xinput=false;
+                for(uint i=0;i<4;i++) if(XInputGetState(i,out _)==0){xinput=true;break;}
+                lock(RawGate)
                 {
-                    CloseController();
-                    OpenFirstController();
+                    ActiveDeviceName=xinput?"Xbox / XInput":rawDeviceName;
                 }
-                if (controller == IntPtr.Zero && joystick == IntPtr.Zero)
+                if(string.IsNullOrWhiteSpace(ActiveDeviceName))
                 {
-                    ReleaseAll();
-                    return;
+                    ReleaseAll(); previousButtons=0; return;
                 }
-                // Button capture must work while the launcher is foreground, even before Minecraft starts.
-                if (CaptureAction != null)
+                uint buttons=ReadButtons();
+                if(captureAction!=null)
                 {
-                    PollCapture();
-                    previousButtons = ReadButtonMask();
-                    ReleaseAll();
-                    return;
+                    bool any=buttons!=0;
+                    int pressed=-1;
+                    for(int i=0;i<=20;i++) if((buttons&(1u<<i))!=0 && (previousButtons&(1u<<i))==0){pressed=i;break;}
+                    if(!any)captureArmed=true;
+                    else if(captureArmed && pressed>=0)
+                    {
+                        string action=captureAction; bindings[action]=pressed;
+                        mappedHeld[action]=false; captureAction=null; captureArmed=false;
+                        BindingCaptured?.Invoke(action,pressed);
+                    }
+                    previousButtons=buttons; ReleaseAll(); return;
                 }
-                if (!Enabled || !IsMinecraftForeground())
-                {
-                    ReleaseAll();
-                    return;
-                }
-
-                float lx = NormalizeStick(ReadAxis(AXIS_LEFT_X));
-                float ly = NormalizeStick(ReadAxis(AXIS_LEFT_Y));
-                float rx = NormalizeStick(ReadAxis(AXIS_RIGHT_X));
-                float ry = NormalizeStick(ReadAxis(AXIS_RIGHT_Y));
-
-                ApplyKey(ref a, lx < -Deadzone, 0x41); ApplyKey(ref d, lx > Deadzone, 0x44);
-                ApplyKey(ref w, ly < -Deadzone, 0x57); ApplyKey(ref s, ly > Deadzone, 0x53);
-                PollMappedActions();
-
-                // SDL normalizes L2/R2 to 0..32767. They are never read as mouse-look axes.
-                float leftTrigger = NormalizeTrigger(ReadAxis(AXIS_LEFT_TRIGGER));
-                float rightTrigger = NormalizeTrigger(ReadAxis(AXIS_RIGHT_TRIGGER));
-                ApplyMouse(ref use, leftTrigger >= TriggerThreshold, 1);
-                ApplyMouse(ref attack, rightTrigger >= TriggerThreshold, 0);
-
-                // Hotbar and utility buttons are handled by the remappable action table.
-
-                int mx = Math.Abs(rx) < Deadzone ? 0 : (int)(rx * LookSensitivity * 7);
-                int my = Math.Abs(ry) < Deadzone ? 0 : (int)(ry * LookSensitivity * 7 * (InvertLookY ? -1 : 1));
-                if (mx != 0 || my != 0) SendMouseMove(mx, my);
+                previousButtons=buttons;
+                if(!Enabled||!IsMinecraftForeground()){ReleaseAll();return;}
+                float lx=NormalizeStick(ReadAxis(0)),ly=NormalizeStick(ReadAxis(1));
+                float rx=NormalizeStick(ReadAxis(2)),ry=NormalizeStick(ReadAxis(3));
+                ApplyKey(ref a,lx < -Deadzone,0x41); ApplyKey(ref d,lx > Deadzone,0x44);
+                ApplyKey(ref w,ly < -Deadzone,0x57); ApplyKey(ref s,ly > Deadzone,0x53);
+                PollMappedActions(buttons);
+                ApplyMouse(ref use,NormalizeTrigger(ReadAxis(4))>=TriggerThreshold,1);
+                ApplyMouse(ref attack,NormalizeTrigger(ReadAxis(5))>=TriggerThreshold,0);
+                int mx=Math.Abs(rx)<Deadzone?0:(int)(rx*LookSensitivity*7);
+                int my=Math.Abs(ry)<Deadzone?0:(int)(ry*LookSensitivity*7*(InvertLookY?-1:1));
+                if(mx!=0||my!=0)SendMouseMove(mx,my);
             }
-            catch (Exception ex) { Program.Log("Controller poll error: " + ex.Message); ReleaseAll(); CloseController(); }
+            catch(Exception ex){Program.Log("Windows controller poll error: "+ex);ReleaseAll();}
         }
     }
-
-    private short ReadAxis(int axis) => controller != IntPtr.Zero
-        ? SDL_GameControllerGetAxis(controller, axis)
-        : joystick != IntPtr.Zero ? SDL_JoystickGetAxis(joystick, axis) : (short)0;
-
-    private bool Button(int index)
+    private static bool Button(uint mask,int i)=>(mask&(1u<<i))!=0;
+    private void PollMappedActions(uint buttons)
     {
-        if (index < 0 || index > 20) return false;
-        if (controller != IntPtr.Zero) return SDL_GameControllerGetButton(controller, index) != 0;
-        // Standard Xbox-style raw joystick order: A, B, X, Y, Back, Guide, Start,
-        // stick clicks, then bumpers. Generic devices still get stick movement.
-        return joystick != IntPtr.Zero && SDL_JoystickGetButton(joystick, index) != 0;
+        foreach(var action in MappedActions)
+        {
+            if(!bindings.TryGetValue(action.Name,out int button)||button<0)continue;
+            bool down=Button(buttons,button); mappedHeld.TryGetValue(action.Name,out bool old);
+            if(action.Kind=="key"&&old!=down)SendKey((ushort)action.Code,down);
+            else if(action.Kind=="mouse"&&old!=down)SendMouseButton(action.Code,down);
+            else if(action.Kind=="wheel"&&down&&!old)MouseWheel(action.Code);
+            mappedHeld[action.Name]=down;
+        }
     }
-
-    public void BeginCapture(string action)
-    {
-        lock (gate) { captureAction = action; captureArmed = false; }
-    }
-    public void CancelCapture()
-    {
-        lock (gate) captureAction = null;
-    }
-    public void SetBinding(string action, int button)
-    {
-        if (!bindings.ContainsKey(action) || button < -1 || button > 20) return;
-        lock (gate) { bindings[action] = button; mappedHeld[action] = false; }
-    }
+    public void BeginCapture(string action){lock(gate){captureAction=action;captureArmed=false;previousButtons=ReadButtons();}}
+    public void CancelCapture(){lock(gate)captureAction=null;}
+    public void SetBinding(string action,int button){if(!bindings.ContainsKey(action)||button < -1||button>20)return;lock(gate){bindings[action]=button;mappedHeld[action]=false;}}
     public void ResetBindings()
     {
-        lock (gate)
+        lock(gate)
         {
-            bindings["Jump"] = 0; bindings["Sneak"] = 1; bindings["Inventory"] = 2; bindings["Drop"] = 3;
-            bindings["Previous hotbar slot"] = 9; bindings["Next hotbar slot"] = 10;
-            bindings["Sprint"] = 7; bindings["Swap hands"] = 8; bindings["Chat"] = 4;
-            bindings["Pause menu"] = 6; bindings["Previous perspective"] = 15; bindings["Pick block"] = 16;
-            bindings["Attack (button)"] = -1; bindings["Use item (button)"] = -1;
-            bindings["Toggle HUD"] = -1; bindings["Screenshot"] = -1;
-            mappedHeld.Clear();
+            bindings["Jump"]=0;bindings["Sneak"]=1;bindings["Inventory"]=2;bindings["Drop"]=3;
+            bindings["Previous hotbar slot"]=9;bindings["Next hotbar slot"]=10;bindings["Sprint"]=7;
+            bindings["Swap hands"]=8;bindings["Chat"]=4;bindings["Pause menu"]=6;
+            bindings["Previous perspective"]=15;bindings["Pick block"]=16;
+            bindings["Attack (button)"]=-1;bindings["Use item (button)"]=-1;
+            bindings["Toggle HUD"]=-1;bindings["Screenshot"]=-1;mappedHeld.Clear();
         }
     }
-    public static string GetButtonName(int button) => button == -1 ? "Not assigned" : button >= 0 && button < ButtonNames.Length ? ButtonNames[button] : "Unknown";
-
-    private uint ReadButtonMask()
+    public static string GetButtonName(int b)=>b==-1?"Not assigned":b>=0&&b<ButtonNames.Length?ButtonNames[b]:"Unknown";
+    private static float NormalizeStick(short v){float f=v<0?v/32768f:v/32767f;return Math.Abs(f)<.035f?0:f;}
+    private static float NormalizeTrigger(short v)=>Math.Clamp(v/32767f,0f,1f);
+    private static void ApplyKey(ref bool old,bool down,ushort vk){if(old!=down){SendKey(vk,down);old=down;}}
+    private static void ApplyMouse(ref bool old,bool down,int button){if(old!=down){SendMouseButton(button,down);old=down;}}
+    private void ReleaseAll()
     {
-        uint mask = 0;
-        for (int i = 0; i <= 20; i++) if (Button(i)) mask |= 1u << i;
-        return mask;
-    }
-
-    private void PollCapture()
-    {
-        if (captureAction == null) return;
-        bool anyDown = false;
-        int pressed = -1;
-        for (int i = 0; i <= 20; i++)
-        {
-            if (!Button(i)) continue;
-            anyDown = true;
-            if ((previousButtons & (1u << i)) == 0) pressed = i;
-        }
-        if (!anyDown) captureArmed = true;
-        else if (captureArmed && pressed >= 0)
-        {
-            string action = captureAction;
-            bindings[action] = pressed;
-            mappedHeld[action] = false;
-            captureAction = null;
-            captureArmed = false;
-            BindingCaptured?.Invoke(action, pressed);
-        }
-    }
-
-    private void PollMappedActions()
-    {
-        foreach (var action in MappedActions)
-        {
-            if (!bindings.TryGetValue(action.Name, out int button) || button < 0) continue;
-            bool down = Button(button);
-            mappedHeld.TryGetValue(action.Name, out bool old);
-            if (action.Kind == "key" && old != down) SendKey((ushort)action.Code, down);
-            else if (action.Kind == "mouse" && old != down) SendMouseButton(action.Code, down);
-            else if (action.Kind == "wheel" && down && !old) MouseWheel(action.Code);
-            mappedHeld[action.Name] = down;
-        }
-    }
-    private void OpenFirstController()
-    {
-        int count = SDL_NumJoysticks();
-        for (int i = 0; i < count; i++)
-        {
-            if (SDL_IsGameController(i) != 0)
-            {
-                IntPtr candidate = SDL_GameControllerOpen(i);
-                if (candidate != IntPtr.Zero)
-                {
-                    controller = candidate;
-                    activeIndex = i;
-                    usingRawJoystick = false;
-                    ActiveDeviceName = Marshal.PtrToStringUTF8(SDL_GameControllerName(controller)) ?? "Game controller";
-                }
-                else
-                {
-                    // If SDL recognizes the device but cannot create a mapped controller,
-                    // still open it as a raw joystick instead of discarding the Xbox pad.
-                    IntPtr raw = SDL_JoystickOpen(i);
-                    if (raw == IntPtr.Zero) continue;
-                    joystick = raw;
-                    activeIndex = i;
-                    usingRawJoystick = true;
-                    ActiveDeviceName = (Marshal.PtrToStringUTF8(SDL_JoystickName(joystick)) ?? "Generic gamepad") + " (raw input)";
-                }
-            }
-            else
-            {
-                IntPtr candidate = SDL_JoystickOpen(i);
-                if (candidate == IntPtr.Zero) continue;
-                joystick = candidate;
-                activeIndex = i;
-                usingRawJoystick = true;
-                ActiveDeviceName = (Marshal.PtrToStringUTF8(SDL_JoystickName(joystick)) ?? "Generic gamepad") + " (raw input)";
-            }
-            InitializationStatus = "Connected: " + ActiveDeviceName;
-            Program.Log("Controller connected: " + ActiveDeviceName);
-            return;
-        }
-    }
-    private void CloseController()
-    {
-        if (controller != IntPtr.Zero) SDL_GameControllerClose(controller);
-        if (joystick != IntPtr.Zero) SDL_JoystickClose(joystick);
-        controller = IntPtr.Zero; joystick = IntPtr.Zero; usingRawJoystick = false;
-        activeIndex = -1; ActiveDeviceName = ""; previousButtons = 0;
-        ReleaseAll();
+        ApplyKey(ref w,false,0x57);ApplyKey(ref a,false,0x41);ApplyKey(ref s,false,0x53);ApplyKey(ref d,false,0x44);
+        foreach(var action in MappedActions)if(mappedHeld.TryGetValue(action.Name,out bool down)&&down)
+        {if(action.Kind=="key")SendKey((ushort)action.Code,false);else if(action.Kind=="mouse")SendMouseButton(action.Code,false);mappedHeld[action.Name]=false;}
+        ApplyMouse(ref attack,false,0);ApplyMouse(ref use,false,1);
     }
     private static bool IsMinecraftForeground()
     {
-        IntPtr hwnd = GetForegroundWindow();
-        if (hwnd == IntPtr.Zero) return false;
-        GetWindowThreadProcessId(hwnd, out uint pid);
-        try
+        IntPtr hwnd=GetForegroundWindow();if(hwnd==IntPtr.Zero)return false;
+        GetWindowThreadProcessId(hwnd,out uint pid);
+        try{using Process p=Process.GetProcessById((int)pid);string n=p.ProcessName;
+            if(n.Equals("java",StringComparison.OrdinalIgnoreCase)||n.Equals("javaw",StringComparison.OrdinalIgnoreCase)||n.Equals("minecraft",StringComparison.OrdinalIgnoreCase)||n.Equals("lwjgl",StringComparison.OrdinalIgnoreCase))return true;
+            var title=new System.Text.StringBuilder(256);GetWindowText(hwnd,title,title.Capacity);return title.ToString().Contains("Minecraft",StringComparison.OrdinalIgnoreCase);}
+        catch{return false;}
+    }
+    private static void SendKey(ushort vk,bool down){var i=new INPUT{type=1,U=new InputUnion{ki=new KEYBDINPUT{wVk=vk,dwFlags=down?0u:2u}}};SendInput(1,new[]{i},Marshal.SizeOf<INPUT>());}
+    private static void SendMouseButton(int b,bool down){uint f=b==0?(down?2u:4u):(down?8u:16u);var i=new INPUT{type=0,U=new InputUnion{mi=new MOUSEINPUT{dwFlags=f}}};SendInput(1,new[]{i},Marshal.SizeOf<INPUT>());}
+    private static void SendMouseMove(int x,int y){var i=new INPUT{type=0,U=new InputUnion{mi=new MOUSEINPUT{dx=x,dy=y,dwFlags=0x0001|0x2000}}};SendInput(1,new[]{i},Marshal.SizeOf<INPUT>());}
+    private static void MouseWheel(int v){var i=new INPUT{type=0,U=new InputUnion{mi=new MOUSEINPUT{mouseData=unchecked((uint)v),dwFlags=0x0800}}};SendInput(1,new[]{i},Marshal.SizeOf<INPUT>());}
+    public void Dispose(){Enabled=false;timer.Stop();timer.Dispose();rawWindow.Dispose();}
+
+    private sealed class RawInputWindow:NativeWindow,IDisposable
+    {
+        private const int WM_INPUT=0x00FF,WM_INPUT_DEVICE_CHANGE=0x00FE;
+        private const uint RID_INPUT=0x10000003,RIDI_DEVICENAME=0x20000007,RIDI_DEVICEINFO=0x2000000b,RIDEV_INPUTSINK=0x00000100,RIDEV_DEVNOTIFY=0x00002000;
+        private const uint RIM_TYPEHID=2;
+        public RawInputWindow()
         {
-            using Process process = Process.GetProcessById((int)pid);
-            string name = process.ProcessName;
-            // The standalone launcher starts java.exe (not necessarily javaw.exe).
-            // Some distributions wrap the game window, so also accept a clearly
-            // identified Minecraft window rather than silently dropping all input.
-            if (name.Equals("java", StringComparison.OrdinalIgnoreCase)
-                || name.Equals("javaw", StringComparison.OrdinalIgnoreCase)
-                || name.Equals("minecraft", StringComparison.OrdinalIgnoreCase)
-                || name.Equals("lwjgl", StringComparison.OrdinalIgnoreCase))
-                return true;
-            var title = new System.Text.StringBuilder(256);
-            GetWindowText(hwnd, title, title.Capacity);
-            return title.ToString().Contains("Minecraft", StringComparison.OrdinalIgnoreCase);
+            var cp=new CreateParams{Caption="Plutana Windows Gamepad Input"};CreateHandle(cp);
+            var devices=new[]{new RAWINPUTDEVICE{usUsagePage=1,usUsage=5,dwFlags=RIDEV_INPUTSINK|RIDEV_DEVNOTIFY,hwndTarget=Handle},
+                              new RAWINPUTDEVICE{usUsagePage=1,usUsage=4,dwFlags=RIDEV_INPUTSINK|RIDEV_DEVNOTIFY,hwndTarget=Handle}};
+            if(!RegisterRawInputDevices(devices,(uint)devices.Length,(uint)Marshal.SizeOf<RAWINPUTDEVICE>()))
+                initializationStatus="Windows could not register Raw Input (error "+Marshal.GetLastWin32Error()+").";
+            else initializationStatus="Windows XInput and HID Raw Input initialized.";
         }
-        catch { return false; }
-    }
-    private static float NormalizeStick(short value)
-    {
-        float v = value < 0 ? value / 32768f : value / 32767f;
-        return Math.Abs(v) < .035f ? 0 : v;
-    }
-    private static float NormalizeTrigger(short value) => Math.Clamp(value / 32767f, 0f, 1f);
-    private static void ApplyKey(ref bool old, bool down, ushort vk) { if (old != down) { SendKey(vk, down); old = down; } }
-    private static void ApplyMouse(ref bool old, bool down, int button) { if (old != down) { SendMouseButton(button, down); old = down; } }
-    private void ReleaseAll()
-    {
-        ApplyKey(ref w, false, 0x57); ApplyKey(ref a, false, 0x41); ApplyKey(ref s, false, 0x53); ApplyKey(ref d, false, 0x44);
-        foreach (var action in MappedActions)
+        public static List<string> GetHidGamepadNames()
         {
-            if (!mappedHeld.TryGetValue(action.Name, out bool down) || !down) continue;
-            if (action.Kind == "key") SendKey((ushort)action.Code, false);
-            else if (action.Kind == "mouse") SendMouseButton(action.Code, false);
-            mappedHeld[action.Name] = false;
+            var names=new List<string>();uint count=0;GetRawInputDeviceList(IntPtr.Zero,ref count,(uint)Marshal.SizeOf<RAWINPUTDEVICELIST>());
+            if(count==0)return names;IntPtr mem=Marshal.AllocHGlobal((int)(count*(uint)Marshal.SizeOf<RAWINPUTDEVICELIST>()));
+            try{uint got=count;if(GetRawInputDeviceList(mem,ref got,(uint)Marshal.SizeOf<RAWINPUTDEVICELIST>())==(uint)-1)return names;
+                int size=Marshal.SizeOf<RAWINPUTDEVICELIST>();
+                for(int i=0;i<got;i++){var d=Marshal.PtrToStructure<RAWINPUTDEVICELIST>(IntPtr.Add(mem,i*size));if(d.dwType!=RIM_TYPEHID)continue;
+                    string path=GetDeviceName(d.hDevice);if(string.IsNullOrWhiteSpace(path))continue;
+                    if(path.Contains("IG_",StringComparison.OrdinalIgnoreCase)||path.Contains("VID_045E",StringComparison.OrdinalIgnoreCase)||path.Contains("VID_054C",StringComparison.OrdinalIgnoreCase)||path.Contains("VID_057E",StringComparison.OrdinalIgnoreCase)||path.Contains("VID_28DE",StringComparison.OrdinalIgnoreCase))
+                    {string label=path.Contains("VID_054C",StringComparison.OrdinalIgnoreCase)?"PlayStation HID controller (Sony)":path.Contains("VID_045E",StringComparison.OrdinalIgnoreCase)?"Xbox HID controller (Microsoft)":"HID game controller";if(!names.Contains(label))names.Add(label);}
+                }}finally{Marshal.FreeHGlobal(mem);}return names;
         }
-        ApplyMouse(ref attack, false, 0); ApplyMouse(ref use, false, 1); previousButtons = 0;
+        private static string GetDeviceName(IntPtr h)
+        {uint n=0;GetRawInputDeviceInfo(h,RIDI_DEVICENAME,IntPtr.Zero,ref n);if(n==0)return "";IntPtr p=Marshal.AllocHGlobal((int)n*2);try{if(GetRawInputDeviceInfo(h,RIDI_DEVICENAME,p,ref n)==uint.MaxValue)return "";return Marshal.PtrToStringUni(p)??"";}finally{Marshal.FreeHGlobal(p);}}
+        protected override void WndProc(ref Message m)
+        {
+            if(m.Msg==WM_INPUT)ProcessInput(m.LParam);
+            else if(m.Msg==WM_INPUT_DEVICE_CHANGE)initializationStatus="Windows controller device list changed.";
+            base.WndProc(ref m);
+        }
+        private static void ProcessInput(IntPtr handle)
+        {
+            uint size=0;GetRawInputData(handle,RID_INPUT,IntPtr.Zero,ref size,(uint)Marshal.SizeOf<RAWINPUTHEADER>());
+            if(size<32||size>65536)return;IntPtr p=Marshal.AllocHGlobal((int)size);
+            try{if(GetRawInputData(handle,RID_INPUT,p,ref size,(uint)Marshal.SizeOf<RAWINPUTHEADER>())==uint.MaxValue)return;
+                var h=Marshal.PtrToStructure<RAWINPUTHEADER>(p);if(h.dwType!=RIM_TYPEHID)return;
+                int reportSize=Marshal.ReadInt32(p,24),reportCount=Marshal.ReadInt32(p,28),offset=32;
+                if(reportSize<8||reportCount<1||reportSize*reportCount>size-32)return;
+                string path=GetDeviceName(h.hDevice);
+                for(int r=0;r<reportCount;r++)
+                {
+                    byte[] data=new byte[reportSize];Marshal.Copy(IntPtr.Add(p,offset+r*reportSize),data,0,reportSize);
+                    ParseHidReport(data);
+                }
+                lock(RawGate)rawDeviceName=path.Contains("VID_054C",StringComparison.OrdinalIgnoreCase)?"Sony PlayStation controller (HID)":path.Contains("VID_045E",StringComparison.OrdinalIgnoreCase)?"Microsoft Xbox controller (HID)":"HID game controller";
+            }finally{Marshal.FreeHGlobal(p);}
+        }
+        private static void ParseHidReport(byte[] d)
+        {
+            int o=d[0]==0x31?2:d[0]==0x01?1:0;if(d.Length<o+9)return;
+            byte hat=(byte)(d[o+4]&0x0f),face=d[o+4],b2=d[o+5],b3=d[o+6];
+            uint mask=0;
+            if((face&0x10)!=0)mask|=1u<<0;if((face&0x20)!=0)mask|=1u<<1;if((face&0x40)!=0)mask|=1u<<2;if((face&0x80)!=0)mask|=1u<<3;
+            if((b2&0x10)!=0)mask|=1u<<4;if((b3&0x01)!=0)mask|=1u<<5;if((b2&0x20)!=0)mask|=1u<<6;
+            if((b2&0x40)!=0)mask|=1u<<7;if((b2&0x80)!=0)mask|=1u<<8;
+            if((b2&0x01)!=0)mask|=1u<<9;if((b2&0x02)!=0)mask|=1u<<10;
+            if(hat==0||hat==1||hat==7)mask|=1u<<11;if(hat==1||hat==2||hat==3)mask|=1u<<12;
+            if(hat==3||hat==4||hat==5)mask|=1u<<13;if(hat==5||hat==6||hat==7)mask|=1u<<14;
+            lock(RawGate){rawButtons=mask;rawLX=(short)((d[o]-128)*256);rawLY=(short)((d[o+1]-128)*256);rawRX=(short)((d[o+2]-128)*256);rawRY=(short)((d[o+3]-128)*256);rawLT=d[o+7];rawRT=d[o+8];}
+        }
+        public void Dispose(){DestroyHandle();}
+        [StructLayout(LayoutKind.Sequential)]private struct RAWINPUTDEVICE{public ushort usUsagePage,usUsage;public uint dwFlags;public IntPtr hwndTarget;}
+        [StructLayout(LayoutKind.Sequential)]private struct RAWINPUTDEVICELIST{public IntPtr hDevice;public uint dwType;}
+        [StructLayout(LayoutKind.Sequential)]private struct RAWINPUTHEADER{public uint dwType,dwSize;public IntPtr hDevice;public UIntPtr wParam;}
+        [DllImport("user32.dll",SetLastError=true)]private static extern bool RegisterRawInputDevices(RAWINPUTDEVICE[] p,uint n,uint size);
+        [DllImport("user32.dll",SetLastError=true)]private static extern uint GetRawInputDeviceList(IntPtr p,ref uint n,uint size);
+        [DllImport("user32.dll",CharSet=CharSet.Unicode)]private static extern uint GetRawInputDeviceInfo(IntPtr h,uint cmd,IntPtr data,ref uint size);
+        [DllImport("user32.dll",SetLastError=true)]private static extern uint GetRawInputData(IntPtr h,uint cmd,IntPtr data,ref uint size,uint headerSize);
     }
-    private static void SendKey(ushort vk, bool down)
-    {
-        var input = new INPUT { type = 1, U = new InputUnion { ki = new KEYBDINPUT { wVk = vk, dwFlags = down ? 0u : 2u } } };
-        SendInput(1, new[] { input }, Marshal.SizeOf<INPUT>());
-    }
-    private static void SendMouseButton(int button, bool down)
-    {
-        uint flags = button == 0 ? (down ? 0x0002u : 0x0004u) : (down ? 0x0008u : 0x0010u);
-        var input = new INPUT { type = 0, U = new InputUnion { mi = new MOUSEINPUT { dwFlags = flags } } };
-        SendInput(1, new[] { input }, Marshal.SizeOf<INPUT>());
-    }
-    private static void SendMouseMove(int x, int y)
-    {
-        var input = new INPUT { type = 0, U = new InputUnion { mi = new MOUSEINPUT { dx = x, dy = y, dwFlags = 0x0001 | 0x2000 } } };
-        SendInput(1, new[] { input }, Marshal.SizeOf<INPUT>());
-    }
-    private static void MouseWheel(int amount)
-    {
-        var input = new INPUT { type = 0, U = new InputUnion { mi = new MOUSEINPUT { mouseData = unchecked((uint)amount), dwFlags = 0x0800 } } };
-        SendInput(1, new[] { input }, Marshal.SizeOf<INPUT>());
-    }
-
-    public void Dispose()
-    {
-        Enabled = false;
-        timer.Stop();
-        timer.Dispose();
-        lock (gate) CloseController();
-        if (sdlReady) SDL_QuitSubSystem(SDL_INIT_JOYSTICK | SDL_INIT_GAMECONTROLLER | SDL_INIT_EVENTS);
-    }
-
-    [StructLayout(LayoutKind.Explicit)] private struct INPUT { [FieldOffset(0)] public uint type; [FieldOffset(8)] public InputUnion U; }
-    [StructLayout(LayoutKind.Explicit)] private struct InputUnion { [FieldOffset(0)] public MOUSEINPUT mi; [FieldOffset(0)] public KEYBDINPUT ki; }
-    [StructLayout(LayoutKind.Sequential)] private struct MOUSEINPUT { public int dx, dy; public uint mouseData, dwFlags, time; public IntPtr dwExtraInfo; }
-    [StructLayout(LayoutKind.Sequential)] private struct KEYBDINPUT { public ushort wVk, wScan; public uint dwFlags, time; public IntPtr dwExtraInfo; }
-
-    [DllImport("SDL2.dll", CallingConvention=CallingConvention.Cdecl, ExactSpelling = true)] private static extern int SDL_InitSubSystem(uint flags);
-    [DllImport("SDL2.dll", CallingConvention=CallingConvention.Cdecl, ExactSpelling = true)] private static extern void SDL_QuitSubSystem(uint flags);
-    [DllImport("SDL2.dll", CallingConvention=CallingConvention.Cdecl, ExactSpelling = true)] private static extern void SDL_PumpEvents();
-    [DllImport("SDL2.dll", CallingConvention=CallingConvention.Cdecl, ExactSpelling = true)] private static extern int SDL_NumJoysticks();
-    [DllImport("SDL2.dll", CallingConvention=CallingConvention.Cdecl, ExactSpelling = true)] private static extern IntPtr SDL_JoystickOpen(int joystickIndex);
-    [DllImport("SDL2.dll", CallingConvention=CallingConvention.Cdecl, ExactSpelling = true)] private static extern void SDL_JoystickClose(IntPtr joystick);
-    [DllImport("SDL2.dll", CallingConvention=CallingConvention.Cdecl, ExactSpelling = true)] private static extern int SDL_JoystickGetAttached(IntPtr joystick);
-    [DllImport("SDL2.dll", CallingConvention=CallingConvention.Cdecl, ExactSpelling = true)] private static extern IntPtr SDL_JoystickName(IntPtr joystick);
-    [DllImport("SDL2.dll", CallingConvention=CallingConvention.Cdecl, ExactSpelling = true)] private static extern IntPtr SDL_JoystickNameForIndex(int joystickIndex);
-    [DllImport("SDL2.dll", CallingConvention=CallingConvention.Cdecl, ExactSpelling = true)] private static extern short SDL_JoystickGetAxis(IntPtr joystick, int axis);
-    [DllImport("SDL2.dll", CallingConvention=CallingConvention.Cdecl, ExactSpelling = true)] private static extern byte SDL_JoystickGetButton(IntPtr joystick, int button);
-    [DllImport("SDL2.dll", CallingConvention=CallingConvention.Cdecl, ExactSpelling = true)] private static extern int SDL_IsGameController(int joystickIndex);
-    [DllImport("SDL2.dll", CallingConvention=CallingConvention.Cdecl, ExactSpelling = true)] private static extern IntPtr SDL_GameControllerOpen(int joystickIndex);
-    [DllImport("SDL2.dll", CallingConvention=CallingConvention.Cdecl, ExactSpelling = true)] private static extern void SDL_GameControllerClose(IntPtr gameController);
-    [DllImport("SDL2.dll", CallingConvention=CallingConvention.Cdecl, ExactSpelling = true)] private static extern int SDL_GameControllerGetAttached(IntPtr gameController);
-    [DllImport("SDL2.dll", CallingConvention=CallingConvention.Cdecl, ExactSpelling = true)] private static extern IntPtr SDL_GameControllerName(IntPtr gameController);
-    [DllImport("SDL2.dll", CallingConvention=CallingConvention.Cdecl, ExactSpelling = true)] private static extern IntPtr SDL_GameControllerNameForIndex(int joystickIndex);
-    [DllImport("SDL2.dll", CallingConvention=CallingConvention.Cdecl, ExactSpelling = true)] private static extern short SDL_GameControllerGetAxis(IntPtr gameController, int axis);
-    [DllImport("SDL2.dll", CallingConvention=CallingConvention.Cdecl, ExactSpelling = true)] private static extern byte SDL_GameControllerGetButton(IntPtr gameController, int button);
-    [DllImport("SDL2.dll", CallingConvention=CallingConvention.Cdecl, ExactSpelling = true)] private static extern int SDL_GameControllerAddMappingsFromFile([MarshalAs(UnmanagedType.LPUTF8Str)] string file);
-    [DllImport("SDL2.dll", CallingConvention=CallingConvention.Cdecl, ExactSpelling = true)] private static extern IntPtr SDL_GetError();
-    [DllImport("user32.dll")] private static extern uint SendInput(uint n, INPUT[] inputs, int size);
-    [DllImport("user32.dll")] private static extern IntPtr GetForegroundWindow();
-    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetWindowText(IntPtr hwnd, System.Text.StringBuilder text, int maxCount);
-    [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint pid);
+    [StructLayout(LayoutKind.Sequential)]private struct XINPUT_GAMEPAD{public ushort wButtons;public byte bLeftTrigger,bRightTrigger;public short sThumbLX,sThumbLY,sThumbRX,sThumbRY;}
+    [StructLayout(LayoutKind.Sequential)]private struct XINPUT_STATE{public uint dwPacketNumber;public XINPUT_GAMEPAD Gamepad;}
+    [StructLayout(LayoutKind.Explicit)]private struct INPUT{[FieldOffset(0)]public uint type;[FieldOffset(8)]public InputUnion U;}
+    [StructLayout(LayoutKind.Explicit)]private struct InputUnion{[FieldOffset(0)]public MOUSEINPUT mi;[FieldOffset(0)]public KEYBDINPUT ki;}
+    [StructLayout(LayoutKind.Sequential)]private struct MOUSEINPUT{public int dx,dy;public uint mouseData,dwFlags,time;public IntPtr dwExtraInfo;}
+    [StructLayout(LayoutKind.Sequential)]private struct KEYBDINPUT{public ushort wVk,wScan;public uint dwFlags,time;public IntPtr dwExtraInfo;}
+    [DllImport("xinput1_4.dll",EntryPoint="XInputGetState",ExactSpelling=true)]private static extern int XInputGetState14(uint i,out XINPUT_STATE s);
+    [DllImport("xinput1_3.dll",EntryPoint="XInputGetState",ExactSpelling=true)]private static extern int XInputGetState13(uint i,out XINPUT_STATE s);
+    [DllImport("user32.dll")]private static extern uint SendInput(uint n,INPUT[] inputs,int size);
+    [DllImport("user32.dll")]private static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll",CharSet=CharSet.Unicode)]private static extern int GetWindowText(IntPtr h,System.Text.StringBuilder s,int n);
+    [DllImport("user32.dll")]private static extern uint GetWindowThreadProcessId(IntPtr h,out uint pid);
 }

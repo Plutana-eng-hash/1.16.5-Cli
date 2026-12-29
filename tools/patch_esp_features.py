@@ -63,7 +63,8 @@ s=once(s,"public static boolean entityEsp = false, espPlayers = false, espMobs =
     public static boolean renderNoOverlay=false, renderNoWeather=false, renderPlayerFinder=false;
     public static boolean renderProphuntEsp=false, renderRadar=false, renderRemoteView=false, renderSearch=false;
     public static boolean renderTrajectories=false, renderTrueSight=false, autoTool=false;
-    public static boolean trajectoryHitPoint=true, espPlayerSkeleton=false, espMobSkeleton=false, espPlayerGlow=false, espMobGlow=false, espItemGlow=false;\n    public static int espMobBoxMode=1, espGlowStrength=2;
+    public static boolean trajectoryHitPoint=true, espPlayerSkeleton=false, espMobSkeleton=false, espPlayerGlow=false, espMobGlow=false, espItemGlow=false;
+    public static int espMobBoxMode=1, espGlowStrength=2;
     public static int trajectoryColor=0, espPlayerBoxMode=1, espPlayerColor=0;
     public static int hotkeyPlayerEsp=0, hotkeyMobEsp=0, hotkeyChestEsp=0, hotkeyItemEsp=0;
     public static int hotkeyTrajectoryEsp=0, hotkeyRemoteView=0, hotkeyFreecam=0;
@@ -115,10 +116,17 @@ s=once(s,'espItems = Boolean.parseBoolean(p.getProperty("entity.items", "false")
             hotkeyNightVision=Integer.parseInt(p.getProperty("hotkey.nightVision","0"));
             hotkeyClearWeather=Integer.parseInt(p.getProperty("hotkey.clearWeather","0"));
             renderSearch=Boolean.parseBoolean(p.getProperty("render.search","false"));
-             renderTrajectories=Boolean.parseBoolean(p.getProperty("render.trajectories","false"));\n            autoTool=Boolean.parseBoolean(p.getProperty("items.autoTool","false"));
+             renderTrajectories=Boolean.parseBoolean(p.getProperty("render.trajectories","false"));
+            autoTool=Boolean.parseBoolean(p.getProperty("items.autoTool","false"));
             trajectoryHitPoint=Boolean.parseBoolean(p.getProperty("render.trajectoryHitPoint","true"));
             trajectoryColor=Math.max(0,Math.min(5,Integer.parseInt(p.getProperty("render.trajectoryColor","0"))));
-            espPlayerSkeleton=Boolean.parseBoolean(p.getProperty("entity.playerSkeleton","false"));\n            espMobSkeleton=Boolean.parseBoolean(p.getProperty("entity.mobSkeleton","false"));\n            espPlayerGlow=Boolean.parseBoolean(p.getProperty("entity.playerGlow","false"));\n            espMobGlow=Boolean.parseBoolean(p.getProperty("entity.mobGlow","false"));\\n            espItemGlow=Boolean.parseBoolean(p.getProperty("entity.itemGlow","false"));\n            espMobBoxMode=Math.max(0,Math.min(1,Integer.parseInt(p.getProperty("entity.mobBoxMode","1"))));\n            espGlowStrength=Math.max(1,Math.min(4,Integer.parseInt(p.getProperty("entity.glowStrength","2"))));
+            espPlayerSkeleton=Boolean.parseBoolean(p.getProperty("entity.playerSkeleton","false"));
+            espMobSkeleton=Boolean.parseBoolean(p.getProperty("entity.mobSkeleton","false"));
+            espPlayerGlow=Boolean.parseBoolean(p.getProperty("entity.playerGlow","false"));
+            espMobGlow=Boolean.parseBoolean(p.getProperty("entity.mobGlow","false"));
+            espItemGlow=Boolean.parseBoolean(p.getProperty("entity.itemGlow","false"));
+            espMobBoxMode=Math.max(0,Math.min(1,Integer.parseInt(p.getProperty("entity.mobBoxMode","1"))));
+            espGlowStrength=Math.max(1,Math.min(4,Integer.parseInt(p.getProperty("entity.glowStrength","2"))));
             espPlayerBoxMode=Math.max(0,Math.min(1,Integer.parseInt(p.getProperty("entity.playerBoxMode","1"))));
             espPlayerColor=Math.max(0,Math.min(5,Integer.parseInt(p.getProperty("entity.playerColor","0"))));
             renderTrueSight=Boolean.parseBoolean(p.getProperty("render.trueSight","false"));""","ESP settings load")
@@ -168,10 +176,17 @@ s=once(s,'p.setProperty("entity.items", Boolean.toString(espItems));',
         p.setProperty("hotkey.nightVision",Integer.toString(hotkeyNightVision));
         p.setProperty("hotkey.clearWeather",Integer.toString(hotkeyClearWeather));
         p.setProperty("render.search",Boolean.toString(renderSearch));
-        p.setProperty("render.trajectories",Boolean.toString(renderTrajectories));\n        p.setProperty("items.autoTool",Boolean.toString(autoTool));
+        p.setProperty("render.trajectories",Boolean.toString(renderTrajectories));
+        p.setProperty("items.autoTool",Boolean.toString(autoTool));
         p.setProperty("render.trajectoryHitPoint",Boolean.toString(trajectoryHitPoint));
         p.setProperty("render.trajectoryColor",Integer.toString(trajectoryColor));
-        p.setProperty("entity.playerSkeleton",Boolean.toString(espPlayerSkeleton));\n        p.setProperty("entity.mobSkeleton",Boolean.toString(espMobSkeleton));\n        p.setProperty("entity.playerGlow",Boolean.toString(espPlayerGlow));\n        p.setProperty("entity.mobGlow",Boolean.toString(espMobGlow));\n        p.setProperty("entity.itemGlow",Boolean.toString(espItemGlow));\n        p.setProperty("entity.mobBoxMode",Integer.toString(espMobBoxMode));\n        p.setProperty("entity.glowStrength",Integer.toString(espGlowStrength));
+        p.setProperty("entity.playerSkeleton",Boolean.toString(espPlayerSkeleton));
+        p.setProperty("entity.mobSkeleton",Boolean.toString(espMobSkeleton));
+        p.setProperty("entity.playerGlow",Boolean.toString(espPlayerGlow));
+        p.setProperty("entity.mobGlow",Boolean.toString(espMobGlow));
+        p.setProperty("entity.itemGlow",Boolean.toString(espItemGlow));
+        p.setProperty("entity.mobBoxMode",Integer.toString(espMobBoxMode));
+        p.setProperty("entity.glowStrength",Integer.toString(espGlowStrength));
         p.setProperty("entity.playerBoxMode",Integer.toString(espPlayerBoxMode));
         p.setProperty("entity.playerColor",Integer.toString(espPlayerColor));
         p.setProperty("render.trueSight",Boolean.toString(renderTrueSight));""","ESP settings save")
@@ -231,6 +246,7 @@ tab_decl = 'String[] names=w<560?new String[]{"HUD","Marks","Block","ESP","Comba
 u = u[:tab_matches[0].start()] + tab_decl + u[tab_matches[0].end():]
 u=u.replace('t("Entity ESP","Enable entity highlighting",PlutanaSettings.entityEsp,()->PlutanaSettings.entityEsp=!PlutanaSettings.entityEsp);','')
 u = re.sub(r"\n\s*(?=String\[\]\s+marks\s*=)", "\n  ", u, count=1)
+u = u.replace("\\n  String[] marks", "\n  String[] marks")
 u=once(u,
 """   t("Players","Include player entities",PlutanaSettings.espPlayers,()->PlutanaSettings.espPlayers=!PlutanaSettings.espPlayers);
    t("Mobs","Include living mobs",PlutanaSettings.espMobs,()->PlutanaSettings.espMobs=!PlutanaSettings.espMobs);
@@ -249,12 +265,17 @@ u=once(u,
    
       ok("Player ESP","Toggle key","Press a key to toggle Player ESP","playerEsp");
    ot("Player ESP","Player Tracers","Draw snap lines to players",PlutanaSettings.espPlayerTracers,()->PlutanaSettings.espPlayerTracers=!PlutanaSettings.espPlayerTracers);
-   ot("Player ESP","Player Glow","Apply the vanilla glowing outline to players",PlutanaSettings.espPlayerGlow,()->PlutanaSettings.espPlayerGlow=!PlutanaSettings.espPlayerGlow);\n   ot("Player ESP","Skeleton ESP","Draw a player skeleton guide",PlutanaSettings.espPlayerSkeleton,()->PlutanaSettings.espPlayerSkeleton=!PlutanaSettings.espPlayerSkeleton);
+   ot("Player ESP","Player Glow","Apply the vanilla glowing outline to players",PlutanaSettings.espPlayerGlow,()->PlutanaSettings.espPlayerGlow=!PlutanaSettings.espPlayerGlow);
+   ot("Player ESP","Skeleton ESP","Draw a player skeleton guide",PlutanaSettings.espPlayerSkeleton,()->PlutanaSettings.espPlayerSkeleton=!PlutanaSettings.espPlayerSkeleton);
    od("Player ESP","Player box","Choose 2D camera-facing or 3D bounds",new String[]{"2D","3D"},PlutanaSettings.espPlayerBoxMode,()->PlutanaSettings.espPlayerBoxMode=(PlutanaSettings.espPlayerBoxMode+1)%2);
    od("Player ESP","Player color","Choose the player ESP color",new String[]{"White","Red","Cyan","Green","Purple","Yellow"},PlutanaSettings.espPlayerColor,()->PlutanaSettings.espPlayerColor=(PlutanaSettings.espPlayerColor+1)%6);
       ok("Mob ESP","Toggle key","Press a key to toggle Mob ESP","mobEsp");
    ot("Mob ESP","Mob Tracers","Draw snap lines to mobs",PlutanaSettings.espMobTracers,()->PlutanaSettings.espMobTracers=!PlutanaSettings.espMobTracers);
-      ot("Mob ESP","Mob Glow","Apply the vanilla glowing outline to mobs",PlutanaSettings.espMobGlow,()->PlutanaSettings.espMobGlow=!PlutanaSettings.espMobGlow);\n   a("Glow strength: "+new String[]{"Low","Medium","High","Ultra"}[PlutanaSettings.espGlowStrength-1],"Adjust the layered outline intensity used by player and mob glow",()->PlutanaSettings.espGlowStrength=PlutanaSettings.espGlowStrength%4+1);\n   ot("Mob ESP","Mob Skeleton","Draw a simple mob skeleton guide",PlutanaSettings.espMobSkeleton,()->PlutanaSettings.espMobSkeleton=!PlutanaSettings.espMobSkeleton);\n   od("Mob ESP","Mob box","Choose skeleton or full 3D bounds",new String[]{"Skeleton","3D box"},PlutanaSettings.espMobBoxMode,()->PlutanaSettings.espMobBoxMode=(PlutanaSettings.espMobBoxMode+1)%2);\n   ok("Item ESP","Toggle key","Press a key to toggle Item ESP","itemEsp");
+      ot("Mob ESP","Mob Glow","Apply the vanilla glowing outline to mobs",PlutanaSettings.espMobGlow,()->PlutanaSettings.espMobGlow=!PlutanaSettings.espMobGlow);
+   a("Glow strength: "+new String[]{"Low","Medium","High","Ultra"}[PlutanaSettings.espGlowStrength-1],"Adjust the layered outline intensity used by player and mob glow",()->PlutanaSettings.espGlowStrength=PlutanaSettings.espGlowStrength%4+1);
+   ot("Mob ESP","Mob Skeleton","Draw a simple mob skeleton guide",PlutanaSettings.espMobSkeleton,()->PlutanaSettings.espMobSkeleton=!PlutanaSettings.espMobSkeleton);
+   od("Mob ESP","Mob box","Choose skeleton or full 3D bounds",new String[]{"Skeleton","3D box"},PlutanaSettings.espMobBoxMode,()->PlutanaSettings.espMobBoxMode=(PlutanaSettings.espMobBoxMode+1)%2);
+   ok("Item ESP","Toggle key","Press a key to toggle Item ESP","itemEsp");
    ot("Item ESP","Item Tracers","Draw snap lines to dropped items",PlutanaSettings.espItemTracers,()->PlutanaSettings.espItemTracers=!PlutanaSettings.espItemTracers);
    t("Chest ESP","Highlight storage blocks and containers",PlutanaSettings.espChests,()->{PlutanaSettings.entityEsp=true;PlutanaSettings.espChests=!PlutanaSettings.espChests;});
        ok("Chest ESP","Toggle key","Press a key to toggle Chest ESP","chestEsp");
@@ -265,12 +286,14 @@ u=once(u,
    ot("Chest ESP","Chest Tracers","Draw snap lines to detected storage",PlutanaSettings.espChestTracers,()->PlutanaSettings.espChestTracers=!PlutanaSettings.espChestTracers);
    t("Ore ESP","Outline nearby ores and ancient debris",PlutanaSettings.espOres,()->PlutanaSettings.espOres=!PlutanaSettings.espOres);
    t("Spawner ESP","Outline monster spawners",PlutanaSettings.espSpawners,()->PlutanaSettings.espSpawners=!PlutanaSettings.espSpawners);
-   t("Portal ESP","Outline portal blocks",PlutanaSettings.espPortals,()->PlutanaSettings.espPortals=!PlutanaSettings.espPortals);\n   t("Auto Tool","Switch to the fastest suitable hotbar tool while mining",PlutanaSettings.autoTool,()->PlutanaSettings.autoTool=!PlutanaSettings.autoTool);
+   t("Portal ESP","Outline portal blocks",PlutanaSettings.espPortals,()->PlutanaSettings.espPortals=!PlutanaSettings.espPortals);
+   t("Auto Tool","Switch to the fastest suitable hotbar tool while mining",PlutanaSettings.autoTool,()->PlutanaSettings.autoTool=!PlutanaSettings.autoTool);
    a("Block ESP Range: "+PlutanaSettings.espBlockRange+" blocks","Cycle storage, ores, spawners and signs scan range",()->{int[] v={16,24,32,48,64};int i=0;while(i<v.length&&v[i]!=PlutanaSettings.espBlockRange)i++;PlutanaSettings.espBlockRange=v[(i+1)%v.length];});
     a("Entity ESP Range: "+PlutanaSettings.espEntityRange+" blocks","Cycle player and mob detection distance",()->{int[] v={32,48,64,96,128};int i=0;while(i<v.length&&v[i]!=PlutanaSettings.espEntityRange)i++;PlutanaSettings.espEntityRange=v[(i+1)%v.length];});
     a("Block Visual Range: "+PlutanaSettings.worldVisualRange+" blocks","Distance limit for the targeted block outline and X-ray",()->{int[] v={32,48,64,96,128};int i=0;while(i<v.length&&v[i]!=PlutanaSettings.worldVisualRange)i++;PlutanaSettings.worldVisualRange=v[(i+1)%v.length];PlutanaSettings.save();});
    t("Signs","Outline standing and wall signs",PlutanaSettings.espSigns,()->PlutanaSettings.espSigns=!PlutanaSettings.espSigns);
-   t("Item ESP","Highlight dropped item entities",PlutanaSettings.espItems,()->{PlutanaSettings.entityEsp=true;PlutanaSettings.espItems=!PlutanaSettings.espItems;});\n   ot("Item ESP","Item Glow","Use the vanilla entity glow outline for dropped items",PlutanaSettings.espItemGlow,()->PlutanaSettings.espItemGlow=!PlutanaSettings.espItemGlow);
+   t("Item ESP","Highlight dropped item entities",PlutanaSettings.espItems,()->{PlutanaSettings.entityEsp=true;PlutanaSettings.espItems=!PlutanaSettings.espItems;});
+   ot("Item ESP","Item Glow","Use the vanilla entity glow outline for dropped items",PlutanaSettings.espItemGlow,()->PlutanaSettings.espItemGlow=!PlutanaSettings.espItemGlow);
    ot("Player ESP","Only current target","Limit ESP to the entity under your crosshair",PlutanaSettings.espOnlyTarget,()->PlutanaSettings.espOnlyTarget=!PlutanaSettings.espOnlyTarget);
    t("Target information","Show target name, health and distance",PlutanaSettings.targetInfo,()->PlutanaSettings.targetInfo=!PlutanaSettings.targetInfo);
    t("Trajectory ESP","Predict projectile paths to block impact",PlutanaSettings.renderTrajectories,()->PlutanaSettings.renderTrajectories=!PlutanaSettings.renderTrajectories);

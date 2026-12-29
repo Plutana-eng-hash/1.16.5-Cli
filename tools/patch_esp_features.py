@@ -273,7 +273,7 @@ for old_text, new_text in replacements:
 
 # ESP has one expandable group only. All controls beneath Entity ESP are
 # direct children; child toggles must never spawn another dropdown level.
-u = re.sub(r'\b(ot|oa|od)\("(?!Entity ESP")[^"]+",', r'\1("Entity ESP",', u)
+u = re.sub(r'\b(ot|oa|od)\("(?:Chests|Players|Mobs|Dropped items)",', r'\1("Entity ESP",', u)
 
 screen_path.write_text(u,encoding="utf-8")
 

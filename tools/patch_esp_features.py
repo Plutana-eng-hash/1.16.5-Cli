@@ -625,7 +625,7 @@ insert="""  if(PlutanaSettings.renderTrajectories){
       end.x-view.x,end.y-view.y,end.z-view.z,tc[0],tc[1],tc[2]);
      if(hitEntity||hit.getType()==net.minecraft.util.math.RayTraceResult.Type.BLOCK){
       if(PlutanaSettings.trajectoryHitPoint){
-       net.minecraft.util.math.vector.Vector3d point=hit.getHitVec();
+       net.minecraft.util.math.vector.Vector3d point=hitEntity?entityHit.getHitVec():hit.getHitVec();
        double radius=0.09D;
        net.minecraft.util.math.AxisAlignedBB marker=new net.minecraft.util.math.AxisAlignedBB(
         point.x-radius-view.x,point.y-radius-view.y,point.z-radius-view.z,
@@ -651,7 +651,8 @@ insert="""  if(PlutanaSettings.renderTrajectories){
      ((net.minecraft.util.math.EntityRayTraceResult)mc.objectMouseOver).getEntity()!=target))continue;
     net.minecraft.util.math.AxisAlignedBB bounds=target.getBoundingBox();
     double x0=bounds.minX-view.x,x1=bounds.maxX-view.x,y0=bounds.minY-view.y,y1=bounds.maxY-view.y,z0=bounds.minZ-view.z,z1=bounds.maxZ-view.z;
-    if(PlutanaSettings.espPlayerBoxMode==1)drawBox(matrices,vb,new net.minecraft.util.math.AxisAlignedBB(x0,y0,z0,x1,y1,z1),color[0],color[1],color[2]);\\n     if(PlutanaSettings.espPlayerGlow){for(int layer=0;layer<PlutanaSettings.espGlowStrength;layer++){double ex=0.018D+layer*0.018D;float fade=1.0F-layer*0.12F;drawBox(matrices,vb,new net.minecraft.util.math.AxisAlignedBB(x0-ex,y0-ex,z0-ex,x1+ex,y1+ex,z1+ex),color[0]*fade,color[1]*fade,color[2]*fade);}}
+    if(PlutanaSettings.espPlayerBoxMode==1)drawBox(matrices,vb,new net.minecraft.util.math.AxisAlignedBB(x0,y0,z0,x1,y1,z1),color[0],color[1],color[2]);
+     if(PlutanaSettings.espPlayerGlow){for(int layer=0;layer<PlutanaSettings.espGlowStrength;layer++){double ex=0.018D+layer*0.018D;float fade=1.0F-layer*0.12F;drawBox(matrices,vb,new net.minecraft.util.math.AxisAlignedBB(x0-ex,y0-ex,z0-ex,x1+ex,y1+ex,z1+ex),color[0]*fade,color[1]*fade,color[2]*fade);}}
     else{
      double cx=(x0+x1)*0.5D,cz=(z0+z1)*0.5D,half=Math.max(0.18D,(x1-x0)*0.65D);
      double sx=Math.cos(yaw)*half,sz=Math.sin(yaw)*half;

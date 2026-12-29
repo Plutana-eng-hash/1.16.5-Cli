@@ -68,7 +68,7 @@ s=once(s,"public static boolean entityEsp = false, espPlayers = false, espMobs =
     public static int hotkeyTrajectoryEsp=0, hotkeyRemoteView=0, hotkeyFreecam=0;
     public static int hotkeyNightVision=0, hotkeyClearWeather=0;""","ESP settings")
 s=once(s,'espItems = Boolean.parseBoolean(p.getProperty("entity.items", "false"));',
-"""espItems = Boolean.parseBoolean(p.getProperty("entity.items", "true"));
+"""espItems = Boolean.parseBoolean(p.getProperty("entity.items", "false"));
             espChests = Boolean.parseBoolean(p.getProperty("entity.chests", "false"));
             espSigns = Boolean.parseBoolean(p.getProperty("entity.signs", "false"));
             espHolidayChests = Boolean.parseBoolean(p.getProperty("entity.holidayChests", "true"));

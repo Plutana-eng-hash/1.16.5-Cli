@@ -1,9 +1,9 @@
 name: Build Standalone Plutana Minecraft 1.16.5 Client
-# Rebuild after qualifying the generated ESP renderer types.
+# Rebuild after ESP interpolation, chest detection, loading glyph, and UI polish fixes.
 
 on:
   push:
-    branches: [main]
+    branches: [main, fix/full-client-audit]
   pull_request:
   workflow_dispatch:
 

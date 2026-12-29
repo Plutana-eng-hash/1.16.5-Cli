@@ -292,7 +292,7 @@ public sealed class LauncherForm : Form
         controllerCaptureStatus.Location = new Point(22, 43); mapping.Controls.Add(controllerCaptureStatus);
         controllerBindingsPanel.Location = new Point(22, 72);
         mapping.Controls.Add(controllerBindingsPanel);
-        var note = MakeLabel("Extra actions include sprint, swap hands, chat, pause, perspective and pick block. Stick movement and L2/R2 remain independent.", 8.2f, false, Muted);
+        var note = MakeLabel("Extra actions include sprint, swap hands, chat, pause, perspective, pick block, optional attack/use buttons, HUD toggle and screenshot. Leave optional buttons unassigned to keep L2/R2 as your primary attack/use controls.", 8.2f, false, Muted);
         note.MaximumSize = new Size(760, 0); note.Location = new Point(2, 1008); pageHost.Controls.Add(note);
         RefreshBindingRows();
         RefreshControllerStatus();
@@ -329,7 +329,8 @@ public sealed class LauncherForm : Form
     private static readonly string[] ControllerActionOrder =
     {
         "Jump", "Sneak", "Inventory", "Drop", "Previous hotbar slot", "Next hotbar slot",
-        "Sprint", "Swap hands", "Chat", "Pause menu", "Previous perspective", "Pick block"
+        "Sprint", "Swap hands", "Chat", "Pause menu", "Previous perspective", "Pick block",
+        "Attack (button)", "Use item (button)", "Toggle HUD", "Screenshot"
     };
 
     private void BuildConsole()

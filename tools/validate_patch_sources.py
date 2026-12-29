@@ -103,6 +103,8 @@ checks = [
     (hooks, "NetherPortalBlock.AXIS", "orientation-aware Nether portal ESP geometry"),
     (screen, "private int edgeAlpha(int color,double coverage)", "antialiased rounded menu edges"),
     (screen, "Math.min(right,xx+1.0D)-Math.max(left,(double)xx)", "fractional pixel coverage for rounded menu edges"),
+    (screen, "roundRect(m,x1,y1,x2,y2,9,color)", "rounded outer menu frame"),
+    (screen, "roundRect(m,contentL+6,ry,contentR-10,ry+42,6", "rounded setting cards"),
     (hooks, "blockScanCursor+4096", "bounded incremental block scanning"),
     (hooks, "lastBlockEspCompleteTick", "periodic block ESP cache refresh"),
     (hooks, "ESP_RENDER_CACHE", "cached ESP entity iteration"),

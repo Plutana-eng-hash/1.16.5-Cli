@@ -1,10 +1,6 @@
 name: Build Plutana Client Package (Windows x64)
 
-on:
-  push:
-    branches: ['**']
-  pull_request:
-  workflow_dispatch:
+on: [push, pull_request, workflow_dispatch]
 
 permissions:
   contents: write

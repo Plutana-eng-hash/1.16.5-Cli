@@ -271,6 +271,10 @@ for old_text, new_text in replacements:
         raise SystemExit("Expandable ESP: missing menu setting: " + old_text[:72])
     u = u.replace(old_text, new_text)
 
+# ESP has one expandable group only. All controls beneath Entity ESP are
+# direct children; child toggles must never spawn another dropdown level.
+u = re.sub(r'\b(ot|oa|od)\("(?!Entity ESP")[^"]+",', r'\1("Entity ESP",', u)
+
 screen_path.write_text(u,encoding="utf-8")
 
 # Actual runtime behavior: entity, dropped-item and nearby block outlines.

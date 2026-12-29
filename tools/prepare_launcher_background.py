@@ -5,6 +5,8 @@ from PIL import Image, ImageEnhance
 import math, sys
 
 candidates = [
+    # Prefer the exact artwork supplied by the user when it is committed at repo root.
+    Path("Background.gif"),
     Path("assets/loading_forest.jpg"),
     Path("src/main/resources/assets/plutana_client/textures/gui/loading_forest.png"),
 ]

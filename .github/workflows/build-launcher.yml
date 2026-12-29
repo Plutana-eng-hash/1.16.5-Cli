@@ -114,13 +114,6 @@ jobs:
           if ((Get-Item (Join-Path $versionDir "Plutana-1.16.5.jar")).Length -lt 1000000) { throw "Client JAR download is incomplete" }
           $manifest = Get-Content (Join-Path $versionDir "Plutana-1.16.5.json") -Raw | ConvertFrom-Json
           if ($manifest.id -ne "Plutana-1.16.5") { throw "Client JSON does not match the expected Plutana version" }
-          if (!(Test-Path "index.html")) { throw "index.html is missing" }
-          Copy-Item "index.html" (Join-Path $root "index.html")
-          if (!(Test-Path "menu-preview.svg")) { throw "menu-preview.svg is missing" }
-          foreach ($image in @("menu-preview.svg","menu-versions.svg","menu-settings.svg","menu-hud.svg")) {
-            if (!(Test-Path $image)) { throw "$image is missing" }
-            Copy-Item $image (Join-Path $root $image)
-          }
           New-Item -ItemType Directory -Force (Join-Path $root ".minecraft") | Out-Null
           New-Item -ItemType Directory -Force (Join-Path $root "portable-java") | Out-Null
           Set-Content (Join-Path $root "README.txt") @"
@@ -136,7 +129,6 @@ jobs:
             portable-java\
             .minecraft\
 
-          index.html is the simple Plutana Client page.
           Minecraft data and launcher logs are stored beside the EXE.
           "@
 
@@ -153,11 +145,20 @@ jobs:
           if (!$java) { throw "Portable Java 8 extraction did not contain bin/java.exe" }
           Write-Host "Portable Java found: $($java.FullName)"
 
+      - name: Remove non-runtime build extras
+        shell: pwsh
+        run: |
+          $root = (Resolve-Path "dist/Plutana-Client").Path
+          Get-ChildItem $root -File -Include *.xml,*.pdb,*.svg | Remove-Item -Force
+          $extras = Get-ChildItem $root -File | Where-Object { $_.Extension -in @(".xml",".pdb",".svg") }
+          if ($extras) { throw "Non-runtime build extras remain: $($extras.Name -join ', ')" }
+          Write-Host "Removed unused XML docs, debug symbols, and standalone SVG gallery files."
+
       - name: Verify package without running the EXE
         shell: pwsh
         run: |
           $root = (Resolve-Path "dist/Plutana-Client").Path
-          $required = @("Plutana-Launcher.exe","versions/Plutana-1.16.5/Plutana-1.16.5.jar","versions/Plutana-1.16.5/Plutana-1.16.5.json","index.html","menu-preview.svg","menu-versions.svg","menu-settings.svg","menu-hud.svg","README.txt")
+          $required = @("Plutana-Launcher.exe","versions/Plutana-1.16.5/Plutana-1.16.5.jar","versions/Plutana-1.16.5/Plutana-1.16.5.json","README.txt")
           foreach ($name in $required) { if (!(Test-Path (Join-Path $root $name))) { throw "Missing package file: $name" } }
           $manifest = Get-Content (Join-Path $root "versions/Plutana-1.16.5/Plutana-1.16.5.json") -Raw | ConvertFrom-Json
           if ($manifest.id -ne "Plutana-1.16.5") { throw "Version folder JSON ID does not match its JAR" }
@@ -186,7 +187,7 @@ jobs:
             Complete portable Plutana Client 1.16.5 package using the newest successful main-branch standalone client build.
             Extract the ZIP, then manually run Plutana-Launcher.exe.
             The build never auto-starts the launcher or Minecraft.
-            Includes the newest successful client JAR and JSON, portable Java 8, index.html, the launcher menu preview gallery images, and local .minecraft folder.
+            Includes the newest successful client JAR and JSON, portable Java 8, and local .minecraft folder. Unused SVG previews, XML documentation, and debug symbols are excluded.
             Keep the folder contents together.
           files: dist/Plutana-Client-Windows-x64.zip
           overwrite_files: true

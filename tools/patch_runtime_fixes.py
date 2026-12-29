@@ -145,12 +145,26 @@ world.write_text(w, encoding="utf-8")
 # Make every client read of rain/thunder strength resolve to clear while enabled.
 world_state = unique("World")
 ws = add_import(world_state.read_text(encoding="utf-8"), "com.plutana.client.PlutanaSettings")
-for method_name in ("getRainLevel", "getThunderLevel"):
-    matches = list(re.finditer(
-        r"(?:public|protected)\s+float\s+" + re.escape(method_name) + r"\s*\(\s*float\s+\w+\s*\)", ws
-    ))
+for method_name, field_hint in (("getRainLevel", "rain"), ("getThunderLevel", "thunder")):
+    aliases = [method_name, "getRainStrength" if field_hint == "rain" else "getThunderStrength"]
+    matches = []
+    for alias in aliases:
+        matches = list(re.finditer(
+            r"(?:(?:public|protected|private)\s+)?(?:final\s+)?float\s+" + re.escape(alias) + r"\s*\(\s*float\s+\w+\s*\)", ws
+        ))
+        if matches:
+            break
     if not matches:
-        print("WARNING: World." + method_name + " mapping not found; Clear Weather strength override skipped")
+        # MCP snapshots occasionally remap the accessor name; identify the
+        # unique float interpolator by the rainLevel/thunderLevel fields it reads.
+        for candidate in re.finditer(
+            r"(?:(?:public|protected|private)\s+)?(?:final\s+)?float\s+[A-Za-z_$][\w$]*\s*\(\s*float\s+\w+\s*\)", ws
+        ):
+            op, cl = bounds(ws, candidate, "World weather strength candidate")
+            if field_hint in ws[op:cl].lower():
+                matches.append(candidate)
+    if not matches:
+        print("WARNING: World " + field_hint + " strength accessor not found; Clear Weather override skipped")
     for m in reversed(matches):
         op, cl = bounds(ws, m, "World." + method_name)
         if "PlutanaSettings.renderNoWeather" not in ws[op:cl]:

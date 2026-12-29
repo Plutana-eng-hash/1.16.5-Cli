@@ -2,7 +2,7 @@ name: Build Standalone Plutana Minecraft 1.16.5 Client
 
 on:
   push:
-    branches: [main]
+    branches: [main, fix/native-controller-support]
   pull_request:
   workflow_dispatch:
 
@@ -11,8 +11,8 @@ permissions:
 
 # Keep only the newest client build active; older commits must not publish stale JARs.
 concurrency:
-  group: plutana-client-build-v2-${{ github.ref }}
-  cancel-in-progress: true
+  group: plutana-client-build-v2-${{ github.ref }}-${{ github.sha }}
+  cancel-in-progress: false
 
 jobs:
   build-client:
@@ -41,6 +41,9 @@ jobs:
         with:
           python-version: '3.x'
 
+      - name: Install GIF atlas tooling
+        run: python -m pip install --disable-pip-version-check Pillow
+
       - name: Decompile the real Minecraft 1.16.5 client source
         working-directory: mcp
         run: |
@@ -57,16 +60,45 @@ jobs:
           test -s src/main/resources/assets/plutana_client/textures/gui/loading_forest.png
           cp ../src/main/resources/assets/plutana_client/textures/gui/dragon_egg.png src/main/resources/assets/plutana_client/textures/gui/dragon_egg.png
           test -s src/main/resources/assets/plutana_client/textures/gui/dragon_egg.png
+          # Background.gif is optional in clean checkouts; prepare_loading_background.py uses the tracked loading_forest.png fallback.
+          python ../tools/prepare_loading_background.py
+          test -s src/main/resources/assets/plutana_client/textures/gui/loading_background_atlas.png
 
       - name: Apply Plutana changes directly to Minecraft source
         working-directory: mcp
         run: |
           python ../tools/patch_minecraft_source.py src/main/java
-          python ../tools/patch_plutana_interface.py src/main/java
           python ../tools/patch_esp_combat.py src/main/java
           python ../tools/patch_lunar_features.py src/main/java
           python ../tools/patch_esp_features.py src/main/java
           python ../tools/patch_enable_lan_multiplayer.py src/main/java
+          # Apply the compact five-page layout last: later feature patches also edit the menu.
+          python ../tools/patch_plutana_interface.py src/main/java
+          python ../tools/patch_menu_background.py
+          # Never publish a client whose ESP controls exist but whose world renderer is disconnected.
+          python - <<'PY'
+          from pathlib import Path
+          root = Path("src/main/java")
+          renderers = list(root.rglob("WorldRenderer.java"))
+          hooks = root / "com/plutana/client/PlutanaHooks.java"
+          assert len(renderers) == 1, f"Expected one WorldRenderer.java, found {len(renderers)}"
+          assert hooks.is_file(), "PlutanaHooks.java is missing"
+          renderer = renderers[0].read_text(encoding="utf-8")
+          source = hooks.read_text(encoding="utf-8")
+          assert "PlutanaHooks.renderEntityEsp(" in renderer, "ESP renderer was not attached to the actual Minecraft world-render pass"
+          required = {
+              "entity ESP renderer": "public static void renderEntityEsp(",
+              "3D box ESP": "PlutanaSettings.espMode==1",
+              "skeleton ESP": "double head=",
+              "trajectory ESP": "PlutanaSettings.renderTrajectories",
+              "entity tracers": "PlutanaSettings.espEntityTracers",
+              "block/chest outlines": "ESP_BLOCK_CACHE",
+              "line buffer flush": "buffers.finish(lines)",
+          }
+          for label, marker in required.items():
+              assert marker in source, f"Missing {label} implementation"
+          print("Verified live world-render hook plus box, skeleton, trajectory, tracer and block ESP implementations.")
+          PY
           # Verify the unlock is in the decompiled Minecraft source that gets compiled.
           python - <<'PY'
           from pathlib import Path
@@ -95,8 +127,33 @@ jobs:
           print("Verified multiplayer button, server permission method, and online-chat permission field in Minecraft source.")
           PY
           python ../tools/fix_loading_screen.py
+          # Validate the compact dark-purple UI and a real packaged animated atlas before compiling.
+          python - <<'PY'
+          from pathlib import Path
+          from PIL import Image, ImageChops
+          root = Path("src/main/java/com/plutana/client")
+          menu = (root / "PlutanaScreen.java").read_text(encoding="utf-8")
+          loading = (root / "PlutanaLoadingScreen.java").read_text(encoding="utf-8")
+          assert "Math.min(480,width-16)" in menu and "Math.min(280,height-16)" in menu, "Menu is not the compact landscape layout"
+          assert 'String[] names={"HUD","MARKS","WORLD","ESP","PERF"};' in menu, "Menu must have exactly five tabs"
+          assert "0xF009080E" in menu and "0x806D35B8" in menu, "Black/purple menu palette is missing"
+          assert "new DynamicTexture" not in loading and "bindTexture(ATLAS)" in loading, "Loading atlas must use the normal resource manager"
+          atlas_path = Path("src/main/resources/assets/plutana_client/textures/gui/loading_background_atlas.png")
+          atlas = Image.open(atlas_path).convert("RGB")
+          assert atlas.size == (2304, 3648), f"Unexpected loading atlas size: {atlas.size}"
+          frame_a = atlas.crop((0, 0, 384, 192))
+          # Adjacent frames can quantize to the same crop pixel on the fallback image.
+          # Compare frames far apart in the 111-frame loop to verify actual motion.
+          frame_index = 55
+          frame_b = atlas.crop(((frame_index % 6) * 384, (frame_index // 6) * 192,
+                                (frame_index % 6 + 1) * 384, (frame_index // 6 + 1) * 192))
+          assert ImageChops.difference(frame_a, frame_b).getbbox() is not None, "Loading atlas frames are identical; animation is not moving"
+          print("Verified compact five-tab UI, collapsible groups, black/purple palette, and animated loading atlas.")
+          PY
           test -f src/main/java/com/plutana/client/PlutanaScreen.java
           test -f src/main/java/com/plutana/client/PlutanaLoadingScreen.java
+          grep -q "plutanaAnimatedMenuBackground" $(find src/main/java -name MainMenuScreen.java)
+          test -s src/main/resources/assets/plutana_client/textures/gui/loading_background_atlas.png
 
       - name: Compile and install the modified standalone client
         working-directory: mcp
@@ -134,6 +191,7 @@ jobs:
                   "com/plutana/client/PlutanaHooks.class",
                   "com/plutana/client/PlutanaLoadingScreen.class",
                   "assets/plutana_client/textures/gui/loading_forest.png",
+                  "assets/plutana_client/textures/gui/loading_background_atlas.png",
                   "assets/plutana_client/textures/gui/dragon_egg.png",
               }
               missing = required - names

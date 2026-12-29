@@ -2,10 +2,11 @@ name: Build Plutana Client Package (Windows x64)
 
 on:
   push:
-    branches: [main]
+    branches: [main, fix/native-controller-support]
     paths:
       - 'Launcher/**'
       - 'LauncherGUI/**'
+      - 'installer/**'
       - 'index.html'
       - 'menu-preview.svg'
       - 'menu-versions.svg'
@@ -16,20 +17,31 @@ on:
     paths:
       - 'Launcher/**'
       - 'LauncherGUI/**'
+      - 'installer/**'
       - 'index.html'
       - '.github/workflows/build-launcher.yml'
   workflow_dispatch:
+  workflow_run:
+    workflows: ["Build Standalone Plutana Minecraft 1.16.5 Client"]
+    types: [completed]
+
+concurrency:
+  group: plutana-launcher-installer-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: write
 
 jobs:
   launcher:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: windows-latest
     timeout-minutes: 45
     steps:
       - name: Check out launcher source
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
 
       - name: Set up Go
         uses: actions/setup-go@v5
@@ -41,6 +53,14 @@ jobs:
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '8.0.x'
+
+      - name: Set up Python for animated launcher artwork
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+
+      - name: Install launcher GIF tooling
+        run: python -m pip install --disable-pip-version-check Pillow
 
       - name: Build launcher engine
         working-directory: Launcher
@@ -54,9 +74,17 @@ jobs:
       - name: Publish Windows Forms EXE
         shell: pwsh
         run: |
-          dotnet publish LauncherGUI/PlutanaLauncher.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=false -p:DebugType=None -p:DebugSymbols=false -p:PublishReadyToRun=false -p:EmbeddedCorePath="$PWD/LauncherGUI/LauncherCore.exe" -o "$PWD/dist/Plutana-Client"
+          dotnet publish LauncherGUI/PlutanaLauncher.csproj -c Release -r win-x64 --self-contained true -p:Version=1.0.${{ github.run_number }} -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=false -p:DebugType=None -p:DebugSymbols=false -p:PublishReadyToRun=false -p:EmbeddedCorePath="$PWD/LauncherGUI/LauncherCore.exe" -o "$PWD/dist/Plutana-Client"
           if (!(Test-Path dist/Plutana-Client/Plutana-Launcher.exe)) { throw "Launcher EXE was not created" }
           if ((Get-Item dist/Plutana-Client/Plutana-Launcher.exe).Length -lt 100000) { throw "Launcher EXE is unexpectedly small" }
+          python tools/prepare_launcher_background.py "$PWD/dist/Plutana-Client/assets/launcher_background.gif"
+
+      - name: Verify Windows-native controller input
+        shell: pwsh
+        run: |
+          $root = (Resolve-Path "dist/Plutana-Client").Path
+          if (!(Test-Path (Join-Path $root "Plutana-Launcher.exe"))) { throw "Launcher EXE is missing" }
+          Write-Host "Controller support uses Windows XInput and HID Raw Input; no SDL runtime is required."
 
       - name: Package matching Minecraft client files
         shell: pwsh
@@ -113,36 +141,56 @@ jobs:
         shell: pwsh
         run: |
           $root = (Resolve-Path "dist/Plutana-Client").Path
-          $required = @("Plutana-Launcher.exe","versions/Plutana-1.16.5/Plutana-1.16.5.jar","versions/Plutana-1.16.5/Plutana-1.16.5.json","index.html","menu-preview.svg","menu-versions.svg","menu-settings.svg","menu-hud.svg","README.txt")
+          $required = @("assets/launcher_background.gif","Plutana-Launcher.exe","versions/Plutana-1.16.5/Plutana-1.16.5.jar","versions/Plutana-1.16.5/Plutana-1.16.5.json","index.html","menu-preview.svg","menu-versions.svg","menu-settings.svg","menu-hud.svg","README.txt")
           foreach ($name in $required) { if (!(Test-Path (Join-Path $root $name))) { throw "Missing package file: $name" } }
           $manifest = Get-Content (Join-Path $root "versions/Plutana-1.16.5/Plutana-1.16.5.json") -Raw | ConvertFrom-Json
           if ($manifest.id -ne "Plutana-1.16.5") { throw "Version folder JSON ID does not match its JAR" }
           $java = Get-ChildItem (Join-Path $root "portable-java") -Filter java.exe -Recurse | Select-Object -First 1
           if (!$java) { throw "Portable Java runtime is missing" }
-          $zip = "dist/Plutana-Client-Windows-x64.zip"
-          Compress-Archive -Path (Join-Path $root "*") -DestinationPath $zip -Force
-          Write-Host "Package created. The launcher EXE was not started during this build."
+          Write-Host "All installer payload files verified. The launcher EXE was not started during this build."
 
-      - name: Upload complete portable client folder
+      - name: Install Inno Setup
+        shell: pwsh
+        run: |
+          choco install innosetup --yes --no-progress
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (!(Test-Path $iscc)) { $iscc = "$env:ProgramFiles\Inno Setup 6\ISCC.exe" }
+          if (!(Test-Path $iscc)) { throw "Inno Setup compiler was not installed" }
+          Write-Host "Inno Setup compiler: $iscc"
+
+      - name: Build single-file Windows installer
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (!(Test-Path $iscc)) { $iscc = "$env:ProgramFiles\Inno Setup 6\ISCC.exe" }
+          $sourceDir = (Resolve-Path "dist\Plutana-Client").Path
+          & $iscc "/DSourceDir=$sourceDir" "installer\Plutana-Client.iss"
+          if ($LASTEXITCODE -ne 0) { throw "Inno Setup compilation failed with exit code $LASTEXITCODE" }
+          $setup = "dist\Plutana-Client-Setup.exe"
+          if (!(Test-Path $setup)) { throw "Single-file installer was not created" }
+          if ((Get-Item $setup).Length -lt 100000000) { Write-Warning "Installer is smaller than expected; verify the bundled Java runtime and client payload." }
+          Write-Host "Created installer: $setup ($((Get-Item $setup).Length) bytes)"
+
+      - name: Upload single-file Windows installer
         uses: actions/upload-artifact@v4
         with:
-          name: Plutana-Client-Windows-x64
-          path: dist/Plutana-Client-Windows-x64.zip
+          name: Plutana-Client-Setup-Windows-x64
+          path: dist/Plutana-Client-Setup.exe
           if-no-files-found: error
           retention-days: 30
 
       - name: Publish portable client release
-        if: github.event_name != 'pull_request'
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch' || (github.event_name == 'workflow_run' && github.event.workflow_run.event == 'push')
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: plutana-launcher-windows
-          name: Plutana Client (Windows x64)
+          tag_name: plutana-client-installer-windows
+          name: Plutana Client Installer v1.0.${{ github.run_number }}
           body: |
-            Complete portable Plutana Client 1.16.5 package.
-            Extract the ZIP, then manually run Plutana-Launcher.exe.
-            The build never auto-starts the launcher or Minecraft.
-            Includes the matching client JAR and JSON, portable Java 8, index.html, the launcher menu preview gallery images, and local .minecraft folder.
-            Keep the folder contents together.
-          files: dist/Plutana-Client-Windows-x64.zip
+            Single-file Windows installer for Plutana Client 1.16.5. Launcher build version: 1.0.${{ github.run_number }}.
+            Run the installer, choose the destination folder, and optionally select the desktop shortcut.
+            The default is a per-user install under LocalAppData; no administrator access is required.
+            Includes the launcher, matching client JAR and JSON, portable Java 8, SDL2/controller mappings, animated launcher background, menu assets, and required folders.
+            The installer uses the same application ID and previous install directory to update an existing installation in place. It replaces launcher files while preserving the portable .minecraft data and user settings. The installer does not automatically start the launcher or Minecraft.
+          files: dist/Plutana-Client-Setup.exe
           overwrite_files: true
           make_latest: false

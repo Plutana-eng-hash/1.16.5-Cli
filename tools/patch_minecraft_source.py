@@ -84,11 +84,16 @@ def replace_outline_call(body):
         return body[:pos] + name + "(" + ", ".join(args) + ")" + body[end + 1:]
     raise SystemExit("Could not find the block-outline shape call to recolor")
 
+# Keep the vanilla pause/main menu free of a redundant "PLUTANA CLIENT" button.
+# The in-game menu is opened directly with INSERT; no extra title/pause-menu button is needed.
 pause = locate("IngameMenuScreen")
 s = pause.read_text(encoding="utf-8")
-s = add_import(s, "net.minecraft.client.gui.widget.button.Button")
-s = add_import(s, "net.minecraft.util.text.StringTextComponent")
-s = add_import(s, "com.plutana.client.PlutanaScreen")
+for statement in (
+    "import net.minecraft.client.gui.widget.button.Button;\\n",
+    "import net.minecraft.util.text.StringTextComponent;\\n",
+    "import com.plutana.client.PlutanaScreen;\\n",
+):
+    s = s.replace(statement, "")
 pause.write_text(s, encoding="utf-8")
 
 pkg = ROOT / "com" / "plutana" / "client"
@@ -865,4 +870,4 @@ public final class PlutanaLoadingScreen {
         }
     }
 }
-'''
+''', encoding="utf-8")

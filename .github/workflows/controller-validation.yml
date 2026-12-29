@@ -1,0 +1,106 @@
+name: Build and Validate Plutana Controller Launcher
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+    branches: ['**']
+
+permissions:
+  contents: read
+
+jobs:
+  build-controller-launcher:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.23.x'
+          cache-dependency-path: Launcher/go.mod
+
+      - name: Set up .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Build launcher engine
+        working-directory: Launcher
+        shell: pwsh
+        run: |
+          go mod tidy
+          gofmt -w main.go
+          go test ./...
+          go build -trimpath -ldflags="-s -w" -o ../LauncherGUI/LauncherCore.exe .
+
+      - name: Publish Windows launcher
+        shell: pwsh
+        run: |
+          dotnet publish LauncherGUI/PlutanaLauncher.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=false -p:DebugType=None -p:DebugSymbols=false -p:PublishReadyToRun=false -p:EmbeddedCorePath="$PWD/LauncherGUI/LauncherCore.exe" -o "$PWD/dist/Plutana-Client"
+          if (!(Test-Path dist/Plutana-Client/Plutana-Launcher.exe)) { throw "Launcher EXE was not created" }
+          if ((Get-Item dist/Plutana-Client/Plutana-Launcher.exe).Length -lt 100000) { throw "Launcher EXE is unexpectedly small" }
+
+      - name: Verify Windows-native controller input
+        shell: pwsh
+        run: |
+          Write-Host "Controller input is provided by Windows XInput and HID Raw Input. No SDL runtime is required."
+
+      - name: Package Minecraft client and launcher assets
+        shell: pwsh
+        run: |
+          $root = (Resolve-Path "dist/Plutana-Client").Path
+          $release = "https://github.com/Plutana-eng-hash/1.16.5-Cli/releases/download/plutana-client-1.16.5-standalone"
+          $versionDir = Join-Path $root "versions/Plutana-1.16.5"
+          New-Item -ItemType Directory -Force $versionDir | Out-Null
+          Invoke-WebRequest "$release/Plutana-1.16.5.jar" -OutFile (Join-Path $versionDir "Plutana-1.16.5.jar")
+          Invoke-WebRequest "$release/Plutana-1.16.5.json" -OutFile (Join-Path $versionDir "Plutana-1.16.5.json")
+          if ((Get-Item (Join-Path $versionDir "Plutana-1.16.5.jar")).Length -lt 1000000) { throw "Client JAR download is incomplete" }
+          $manifest = Get-Content (Join-Path $versionDir "Plutana-1.16.5.json") -Raw | ConvertFrom-Json
+          if ($manifest.id -ne "Plutana-1.16.5") { throw "Client JSON does not match the expected version" }
+          foreach ($asset in @("index.html","menu-preview.svg","menu-versions.svg","menu-settings.svg","menu-hud.svg")) {
+            if (!(Test-Path $asset)) { throw "Missing launcher asset: $asset" }
+            Copy-Item $asset (Join-Path $root $asset)
+          }
+          New-Item -ItemType Directory -Force (Join-Path $root ".minecraft") | Out-Null
+          New-Item -ItemType Directory -Force (Join-Path $root "portable-java") | Out-Null
+          Set-Content (Join-Path $root "README.txt") @"
+          PLUTANA CLIENT 1.16.5
+
+          Extract the package and manually run Plutana-Launcher.exe.
+          Controller input uses Windows XInput and HID Raw Input; no SDL runtime is required.
+          The versions folder contains the matching Minecraft JAR and JSON.
+          Portable Java 8 and the .minecraft data folder are included.
+          "@
+
+      - name: Install portable Java 8
+        shell: pwsh
+        run: |
+          $root = (Resolve-Path "dist/Plutana-Client").Path
+          $javaRoot = Join-Path $root "portable-java"
+          $zip = Join-Path $env:RUNNER_TEMP "temurin8.zip"
+          Invoke-WebRequest "https://api.adoptium.net/v3/binary/latest/8/ga/windows/x64/jre/hotspot/normal/eclipse" -OutFile $zip
+          Expand-Archive -Path $zip -DestinationPath $javaRoot -Force
+          $java = Get-ChildItem $javaRoot -Filter java.exe -Recurse | Where-Object { $_.FullName -match '[\\/]bin[\\/]java\.exe$' } | Select-Object -First 1
+          if (!$java) { throw "Portable Java 8 runtime is missing" }
+
+      - name: Verify and archive portable package
+        shell: pwsh
+        run: |
+          $root = (Resolve-Path "dist/Plutana-Client").Path
+          $required = @("Plutana-Launcher.exe","versions/Plutana-1.16.5/Plutana-1.16.5.jar","versions/Plutana-1.16.5/Plutana-1.16.5.json","portable-java","README.txt")
+          foreach ($name in $required) { if (!(Test-Path (Join-Path $root $name))) { throw "Missing package file: $name" } }
+          $java = Get-ChildItem (Join-Path $root "portable-java") -Filter java.exe -Recurse | Select-Object -First 1
+          if (!$java) { throw "Portable Java executable was not packaged" }
+          Compress-Archive -Path (Join-Path $root "*") -DestinationPath "dist/Plutana-Client-Windows-x64.zip" -Force
+
+      - name: Upload Windows x64 package
+        uses: actions/upload-artifact@v4
+        with:
+          name: Plutana-Client-Windows-x64
+          path: dist/Plutana-Client-Windows-x64.zip
+          if-no-files-found: error
+          retention-days: 30

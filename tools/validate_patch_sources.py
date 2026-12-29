@@ -197,6 +197,7 @@ for source, token, description in (
     (hooks, "trajectoryHitPoint", "trajectory hit-point rendering"),
     (hooks, "espPlayerSkeleton", "player skeleton rendering"),
     (hooks, "espPlayerBoxMode", "player 2D/3D box rendering"),
+    (world_renderer, "PlutanaHooks.renderEntityEsp(", "live WorldRenderer ESP integration"),
 ):
     if token not in source:
         raise SystemExit("Missing " + description)

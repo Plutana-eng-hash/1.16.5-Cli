@@ -233,7 +233,7 @@ s = s.replace("top=contentTop+35;", "top=contentTop+30;")
 # both pre- and post-compaction widths/baselines so later layout tweaks cannot
 # silently disable the hierarchy styling.
 s = re.sub(r'(label\(m,fit\(r\.n,[^,]+,)(?:contentL\+\(r\.parent==null\?17:\d+\)|contentL\+17)(,ry\+(?:5|7),WHITE\);)',
-           r'\1contentL+(r.parent==null?17:31)\2', s)
+           r'\1contentL+(r.parent==null?17:23)\2', s)
 s = re.sub(r'(label\(m,fit\(r\.d,[^,]+,)(?:contentL\+\(r\.parent==null\?17:\d+\)|contentL\+17)(,ry\+(?:18|23),MUTED\);)',
            r'\1contentL+(r.parent==null?17:31)\2', s)
 if "if(r.parent!=null){AbstractGui.fill(m,contentL+11" not in s:

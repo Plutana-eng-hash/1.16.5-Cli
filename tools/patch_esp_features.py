@@ -269,9 +269,21 @@ replacements = [
 ('t("Target information","Show target name, health and distance",PlutanaSettings.targetInfo,()->PlutanaSettings.targetInfo=!PlutanaSettings.targetInfo);','t("Target information","Show target name, health and distance",PlutanaSettings.targetInfo,()->PlutanaSettings.targetInfo=!PlutanaSettings.targetInfo);')
 ]
 for old_text, new_text in replacements:
-    if old_text not in u:
-        raise SystemExit("Expandable ESP: missing menu setting: " + old_text[:72])
-    u = u.replace(old_text, new_text)
+    if old_text in u:
+        u = u.replace(old_text, new_text, 1)
+        continue
+    if new_text and new_text in u:
+        continue
+    field = re.search(r"PlutanaSettings\.([A-Za-z_$][\\w$]*)", old_text)
+    if field:
+        pattern = re.compile(r"(?m)^\\s*(?:t|ot|a|oa)\\([^;\\n]*PlutanaSettings\\." + re.escape(field.group(1)) + r"[^;\\n]*;")
+        matches = list(pattern.finditer(u))
+        if len(matches) == 1:
+            u = u[:matches[0].start()] + (new_text if new_text else "") + u[matches[0].end():]
+            continue
+    if new_text == "":
+        continue
+    raise SystemExit("Expandable ESP: missing menu setting: " + old_text[:72])
 
 # ESP has one expandable group only. All controls beneath Entity ESP are
 # direct children; child toggles must never spawn another dropdown level.

@@ -29,6 +29,7 @@ entity = require(unique("Entity"), "vanilla entity display-name implementation")
 game_renderer = require(unique("GameRenderer"), "vanilla hurt-camera renderer")
 mouse_helper = require(unique("MouseHelper"), "vanilla mouse-look input handler")
 movement_input = require(unique("MovementInputFromOptions"), "vanilla player movement input")
+minecraft_client = require(unique("Minecraft"), "vanilla client tick loop")
 
 checks = [
     (screen, "public final class PlutanaScreen", "menu class declaration"),
@@ -60,6 +61,8 @@ checks = [
     (movement_input, "PlutanaSettings.renderFreecam", "Freecam real-player movement lock guard"),
     (game_renderer, "PlutanaSettings.renderNoHurtcam", "NoHurtcam guard in actual damage-camera routine"),
     (hooks, "freecamCamera.prevRotationYaw=freecamCamera.rotationYaw", "Freecam mouse-look interpolation"),
+    (hooks, "public static void tickFreecam(Minecraft mc)", "Freecam client-tick bridge"),
+    (minecraft_client, "PlutanaHooks.tickFreecam(this);", "Freecam update on Minecraft client tick"),
     (screen, 't("Freecam"', "Freecam remains in the menu"),
     (screen, 'ot("Chest ESP","Chest ESP"', "expandable chest ESP module"),
     (screen, 't("PlayerFinder"', "PlayerFinder toggle"),
@@ -124,6 +127,13 @@ checks = [
 for source, needle, description in checks:
     if needle not in source:
         raise SystemExit("Missing generated " + description)
+
+# Freecam movement must not depend on the HUD render callback; it must keep
+# updating with the actual client tick even when HUD elements are hidden.
+render_start = hooks.find("public static void render(MatrixStack")
+render_end = hooks.find("public static void renderEntityEsp", render_start)
+if render_start < 0 or render_end < 0 or "updateFreecam(mc);" in hooks[render_start:render_end]:
+    raise SystemExit("Freecam is still coupled to the HUD render callback")
 
 # MovementInputFromOptions mappings differ between MCP/Forge revisions.
 # Validate the guard and ensure every movement axis used by this mapping is

@@ -571,6 +571,7 @@ public final class PlutanaHooks {
   com.mojang.blaze3d.vertex.IVertexBuilder vb=buffers.getBuffer(lines);
   net.minecraft.util.math.vector.Vector3d view=camera.getProjectedView();
   int[] rgb=PlutanaSettings.outline();float red=rgb[0]/255.0F,green=rgb[1]/255.0F,blue=rgb[2]/255.0F;
+  float partialTicks=mc.getRenderPartialTicks();
   for(Entity e:mc.world.getAllEntities()){
    if((!(e instanceof LivingEntity)&&!(e instanceof net.minecraft.entity.item.ItemEntity))||e==mc.player)continue;
    boolean item=e instanceof net.minecraft.entity.item.ItemEntity;
@@ -579,7 +580,10 @@ public final class PlutanaHooks {
    if(!allowed&&!disguised)continue;
    if(PlutanaSettings.espOnlyTarget&&(!(mc.objectMouseOver instanceof EntityRayTraceResult)||((EntityRayTraceResult)mc.objectMouseOver).getEntity()!=e))continue;
    if(mc.player.getDistanceSq(e)>4096.0D)continue;
-   net.minecraft.util.math.AxisAlignedBB bb=e.getBoundingBox().offset(-view.x,-view.y,-view.z).grow(0.025D);
+   double interpX=e.lastTickPosX+(e.getPosX()-e.lastTickPosX)*partialTicks;
+   double interpY=e.lastTickPosY+(e.getPosY()-e.lastTickPosY)*partialTicks;
+   double interpZ=e.lastTickPosZ+(e.getPosZ()-e.lastTickPosZ)*partialTicks;
+   net.minecraft.util.math.AxisAlignedBB bb=e.getBoundingBox().offset(interpX-e.getPosX()-view.x,interpY-e.getPosY()-view.y,interpZ-e.getPosZ()-view.z).grow(0.015D);
    if(disguised){drawBox(matrices,vb,bb,1.0F,0.08F,0.08F);continue;}
    if(PlutanaSettings.espMode==1 || item){
     double x0=bb.minX,y0=bb.minY,z0=bb.minZ,x1=bb.maxX,y1=bb.maxY,z1=bb.maxZ;
@@ -624,7 +628,7 @@ public final class PlutanaHooks {
   if(PlutanaSettings.cpsCounter)pollClicks(mc);else if(!LEFT_CLICKS.isEmpty()||!RIGHT_CLICKS.isEmpty()){LEFT_CLICKS.clear();RIGHT_CLICKS.clear();leftDown=false;rightDown=false;}
   fpsFrames++;long fpsNow=System.currentTimeMillis();if(fpsNow-fpsWindowStart>=1000L){fpsValue=fpsFrames;fpsFrames=0;fpsWindowStart=fpsNow;}
   int sw=mc.getMainWindow().getScaledWidth(),sh=mc.getMainWindow().getScaledHeight();
-  if(PlutanaSettings.watermark){String brand="PLUTANA / 1.16.5";int wx=PlutanaSettings.hudX("watermark",3),wy=PlutanaSettings.hudY("watermark",4);AbstractGui.fill(s,wx,wy,wx+mc.fontRenderer.getStringWidth(brand)+15,wy+20,0xB80A1019);AbstractGui.fill(s,wx,wy,wx+mc.fontRenderer.getStringWidth(brand)+15,wy+2,PlutanaSettings.accent());mc.fontRenderer.drawStringWithShadow(s,brand,wx+5,wy+6,WHITE);}
+  if(PlutanaSettings.watermark){String brand="Plutana";int wx=PlutanaSettings.hudX("watermark",3),wy=PlutanaSettings.hudY("watermark",4);AbstractGui.fill(s,wx,wy,wx+mc.fontRenderer.getStringWidth(brand)+15,wy+20,0xB80A1019);AbstractGui.fill(s,wx,wy,wx+mc.fontRenderer.getStringWidth(brand)+15,wy+2,PlutanaSettings.accent());mc.fontRenderer.drawStringWithShadow(s,brand,wx+5,wy+6,WHITE);}
   int y=PlutanaSettings.hudY("status",30),statusX=PlutanaSettings.hudX("status",8);java.util.List<String> status=new java.util.ArrayList<String>();if(PlutanaSettings.showFps)status.add("FPS  "+fpsValue);if(PlutanaSettings.showMemory){Runtime rt=Runtime.getRuntime();status.add("MEM  "+((rt.totalMemory()-rt.freeMemory())/1048576L)+" / "+(rt.maxMemory()/1048576L)+" MB");}if(PlutanaSettings.showCoordinates){BlockPos p=mc.player.getPosition();status.add("XYZ  "+p.getX()+" "+p.getY()+" "+p.getZ());}
   if(!status.isEmpty()){if(PlutanaSettings.hudBackground)panel(s,mc,statusX,y,"STATUS",status.toArray(new String[0]));else for(String line:status){mc.fontRenderer.drawStringWithShadow(s,line,statusX,y,WHITE);y+=12;}}
   if(PlutanaSettings.keystrokes)drawKeys(s,mc,PlutanaSettings.hudX("keystrokes",8),PlutanaSettings.hudY("keystrokes",sh-108));

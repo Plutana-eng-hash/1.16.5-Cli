@@ -116,7 +116,7 @@ public final class PlutanaSettings {
     public static boolean hudBackground = false;
     public static int accentColorIndex = 5;
     public static int customAccentColor = 0;
-    public static boolean entityEsp = false, espPlayers = true, espMobs = true, espItems = true;
+    public static boolean entityEsp = false, espPlayers = false, espMobs = false, espItems = false;
     public static boolean xrayEnabled = false, xrayGlass = false;
     public static int espMode = 1; // Default to the implemented 3D-box ESP mode
     public static boolean watermark = false, keystrokes = false, cpsCounter = false;
@@ -184,9 +184,9 @@ public final class PlutanaSettings {
             customAccentColor = Integer.parseInt(p.getProperty("visuals.customAccent", "0"));
             entityEsp = Boolean.parseBoolean(p.getProperty("entity.esp", "false"));
             espMode = Math.max(0, Math.min(2, Integer.parseInt(p.getProperty("entity.mode", "0"))));
-            espPlayers = Boolean.parseBoolean(p.getProperty("entity.players", "true"));
-            espMobs = Boolean.parseBoolean(p.getProperty("entity.mobs", "true"));
-            espItems = Boolean.parseBoolean(p.getProperty("entity.items", "true"));
+            espPlayers = Boolean.parseBoolean(p.getProperty("entity.players", "false"));
+            espMobs = Boolean.parseBoolean(p.getProperty("entity.mobs", "false"));
+            espItems = Boolean.parseBoolean(p.getProperty("entity.items", "false"));
             xrayEnabled = Boolean.parseBoolean(p.getProperty("world.xray", "false"));
             xrayGlass = Boolean.parseBoolean(p.getProperty("world.xrayGlass", "false"));
             watermark = Boolean.parseBoolean(p.getProperty("hud.watermark", "false"));
@@ -270,7 +270,7 @@ public final class PlutanaSettings {
         try { Files.createDirectories(path.getParent()); try (OutputStream out = Files.newOutputStream(path)) { p.store(out, "Plutana Client settings"); } }
         catch (IOException ignored) {}
     }
-    public static void resetVisuals() { showFps=false; showMemory=false; hudBackground=false; crosshairDot=false; showCoordinates=false; watermark=false; keystrokes=false; cpsCounter=false; sessionTimer=false; armorDisplay=false; targetInfo=false; compassHud=false; targetBlockInfo=false; waypointHud=false; entityEsp=false; espPlayers=true; espMobs=true; save(); }
+    public static void resetVisuals() { showFps=false; showMemory=false; hudBackground=false; crosshairDot=false; showCoordinates=false; watermark=false; keystrokes=false; cpsCounter=false; sessionTimer=false; armorDisplay=false; targetInfo=false; compassHud=false; targetBlockInfo=false; waypointHud=false; entityEsp=false; espPlayers=false; espMobs=false; espItems=false; save(); }
     public static int rainbowColor() {
         // Avoid float precision loss from multiplying the large wall-clock value.
         long periodNanos = (long)(12000 - Math.max(1, Math.min(100, rainbowSpeed)) * 100) * 1000000L;
@@ -520,7 +520,7 @@ public final class PlutanaHooks {
  private static final int WHITE=0xFFF1F3F7;
  private static void updateEsp(Minecraft mc){
   if(!PlutanaSettings.entityEsp){for(Map.Entry<Entity,Boolean> e:ESP_ORIGINAL.entrySet()){try{e.getKey().setGlowing(e.getValue());}catch(Throwable ignored){}}ESP_ORIGINAL.clear();return;}
-  for(Entity e:mc.world.getAllEntities()){if((!(e instanceof LivingEntity)&&!(e instanceof net.minecraft.entity.item.ItemEntity))||e==mc.player)continue;boolean item=e instanceof net.minecraft.entity.item.ItemEntity;boolean allowed=item?(PlutanaSettings.entityEsp&&PlutanaSettings.espItems):(PlutanaSettings.entityEsp&&PlutanaSettings.espMode!=0&&(e instanceof PlayerEntity?PlutanaSettings.espPlayers:PlutanaSettings.espMobs));if(PlutanaSettings.espOnlyTarget && (!(mc.objectMouseOver instanceof EntityRayTraceResult) || ((EntityRayTraceResult)mc.objectMouseOver).getEntity()!=e)){Boolean old=ESP_ORIGINAL.remove(e);if(old!=null)e.setGlowing(old);continue;}if(!allowed){Boolean old=ESP_ORIGINAL.remove(e);if(old!=null)e.setGlowing(old);continue;}if(!ESP_ORIGINAL.containsKey(e))ESP_ORIGINAL.put(e,e.isGlowing());boolean glow=!item&&(e instanceof PlayerEntity?PlutanaSettings.espPlayerGlow:PlutanaSettings.espMobGlow);if(glow)e.setGlowing(true);else e.setGlowing(ESP_ORIGINAL.get(e));}
+  for(Entity e:mc.world.getAllEntities()){if((!(e instanceof LivingEntity)&&!(e instanceof net.minecraft.entity.item.ItemEntity))||e==mc.player)continue;boolean item=e instanceof net.minecraft.entity.item.ItemEntity;boolean allowed=item?(PlutanaSettings.entityEsp&&PlutanaSettings.espItems):(PlutanaSettings.entityEsp&&(e instanceof PlayerEntity?PlutanaSettings.espPlayers:PlutanaSettings.espMobs));if(PlutanaSettings.espOnlyTarget && (!(mc.objectMouseOver instanceof EntityRayTraceResult) || ((EntityRayTraceResult)mc.objectMouseOver).getEntity()!=e)){Boolean old=ESP_ORIGINAL.remove(e);if(old!=null)e.setGlowing(old);continue;}if(!allowed){Boolean old=ESP_ORIGINAL.remove(e);if(old!=null)e.setGlowing(old);continue;}if(!ESP_ORIGINAL.containsKey(e))ESP_ORIGINAL.put(e,e.isGlowing());boolean glow=!item&&(e instanceof PlayerEntity?PlutanaSettings.espPlayerGlow:PlutanaSettings.espMobGlow);if(glow)e.setGlowing(true);else e.setGlowing(ESP_ORIGINAL.get(e));}
  }
  private static void pollClicks(Minecraft mc){
   long win=mc.getMainWindow().getHandle();boolean l=GLFW.glfwGetMouseButton(win,GLFW.GLFW_MOUSE_BUTTON_LEFT)==GLFW.GLFW_PRESS;boolean r=GLFW.glfwGetMouseButton(win,GLFW.GLFW_MOUSE_BUTTON_RIGHT)==GLFW.GLFW_PRESS;long now=System.currentTimeMillis();

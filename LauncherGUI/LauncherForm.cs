@@ -112,7 +112,9 @@ public sealed class LauncherForm : Form
                 backgroundView.Image = launcherBackground;
                 launcherAnimationHandler = (_, _) =>
                 {
-                    if (!backgroundView.IsDisposed) backgroundView.Invalidate();
+                    if (backgroundView.IsDisposed || backgroundView.Disposing) return;
+                    ImageAnimator.UpdateFrames(launcherBackground);
+                    backgroundView.Invalidate();
                 };
                 if (ImageAnimator.CanAnimate(launcherBackground))
                     ImageAnimator.Animate(launcherBackground, launcherAnimationHandler);
@@ -127,7 +129,7 @@ public sealed class LauncherForm : Form
         root.Controls.Add(backgroundView);
         Controls.Add(root);
         var titleBar = new Panel { Dock = DockStyle.Top, Height = 38, BackColor = Color.FromArgb(14, 14, 14) };
-        root.Controls.Add(titleBar);
+        backgroundView.Controls.Add(titleBar);
         titleBar.MouseDown += DragWindow;
         var title = new Label { Text = "PLUTANA", AutoSize = true, Font = new Font("Segoe UI", 9, FontStyle.Bold), ForeColor = White, Location = new Point(16, 10) };
         titleBar.Controls.Add(title);
@@ -143,8 +145,13 @@ public sealed class LauncherForm : Form
         titleBar.Controls.Add(minimize); titleBar.Controls.Add(close);
         titleBar.Resize += (_, _) => { status.Left = titleBar.Width - 205; minimize.Left = titleBar.Width - 90; close.Left = titleBar.Width - 46; };
 
-        root.Controls.Add(pageHost);
-        root.Controls.Add(nav);
+        // Make the animated PictureBox the parent of every transparent UI layer.
+        // WinForms transparent controls reveal their parent, not a sibling PictureBox.
+        backgroundView.Controls.Add(pageHost);
+        backgroundView.Controls.Add(nav);
+        pageHost.BringToFront();
+        nav.BringToFront();
+        titleBar.BringToFront();
         var brand = new Label { Text = "PLUTANA", Font = new Font("Segoe UI", 17, FontStyle.Bold), ForeColor = White, AutoSize = true, Location = new Point(16, 24) };
         nav.Controls.Add(brand);
         AddNav("HOME", "Home", 82);

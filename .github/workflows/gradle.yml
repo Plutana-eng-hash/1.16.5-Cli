@@ -68,11 +68,12 @@ jobs:
         working-directory: mcp
         run: |
           python ../tools/patch_minecraft_source.py src/main/java
-          python ../tools/patch_plutana_interface.py src/main/java
           python ../tools/patch_esp_combat.py src/main/java
           python ../tools/patch_lunar_features.py src/main/java
           python ../tools/patch_esp_features.py src/main/java
           python ../tools/patch_enable_lan_multiplayer.py src/main/java
+          # Apply the compact five-page layout last: later feature patches also edit the menu.
+          python ../tools/patch_plutana_interface.py src/main/java
           python ../tools/patch_menu_background.py
           # Never publish a client whose ESP controls exist but whose world renderer is disconnected.
           python - <<'PY'

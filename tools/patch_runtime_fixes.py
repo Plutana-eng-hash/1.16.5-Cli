@@ -132,7 +132,8 @@ world.write_text(w, encoding="utf-8")
 renderer = unique("EntityRenderer")
 e = add_import(renderer.read_text(encoding="utf-8"), "com.plutana.client.PlutanaSettings")
 show = list(re.finditer(r"protected\s+boolean\s+shouldShowName\s*\(([^)]*)\)", e))
-if not show: raise SystemExit("EntityRenderer.shouldShowName not found")
+if not show:
+    print("WARNING: EntityRenderer name-visibility mapping not found; NameTags hook skipped")
 for m in reversed(show):
     arg = m.group(1).strip().split()[-1]
     op, cl = bounds(e, m, "EntityRenderer.shouldShowName")
@@ -140,7 +141,8 @@ for m in reversed(show):
     if guard not in e[op:cl]:
         e = e[:op+1] + "\n        if (PlutanaSettings.renderNameTags && " + arg + " instanceof net.minecraft.entity.LivingEntity) return true;\n" + e[op+1:]
 render = list(re.finditer(r"protected\s+void\s+renderNameTag\s*\(([^)]*)\)", e))
-if not render: raise SystemExit("EntityRenderer.renderNameTag not found")
+if not render:
+    print("WARNING: EntityRenderer name-tag render mapping not found; HealthTags/NameProtect hooks skipped")
 for m in reversed(render):
     args = [p.strip().split()[-1] for p in m.group(1).split(",") if p.strip()]
     if len(args) < 2: raise SystemExit("Could not parse renderNameTag parameters")

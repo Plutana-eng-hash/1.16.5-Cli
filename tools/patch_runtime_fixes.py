@@ -246,8 +246,8 @@ elif "roundRect(m,sx,ry+12" not in s:
 # Remove the redundant in-menu shortcut banner; the Insert key remains the actual shortcut.
 s = s.replace('  label(m,"PLUTANA CLIENT",contentL+5,y+14,WHITE);label(m,"Insert  •  Toggle menu",contentL+5,y+31,MUTED);', '')
 # Compact the overall panel and reclaim the space previously occupied by the banner.
-s = s.replace("Math.min(680,width-16)", "Math.min(620,width-16)")
-s = s.replace("Math.min(430,height-16)", "Math.min(390,height-16)")
+s = s.replace("Math.min(680,width-16)", "Math.min(560,width-16)")
+s = s.replace("Math.min(430,height-16)", "Math.min(340,height-16)")
 # The menu content is now tighter, so bring the content list upward slightly.
 s = s.replace("int contentTop=header+10,contentBottom=y+h-14;", "int contentTop=header+7,contentBottom=y+h-12;")
 s = s.replace("top=contentTop+35;", "top=contentTop+30;")

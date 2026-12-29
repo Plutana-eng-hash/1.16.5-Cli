@@ -182,7 +182,25 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: mcp/projects/mcp/build/mcp/downloadJson
-          key: plutana-vanilla-minecraft-1.16.5-a5379686-v1
+          key: plutana-vanilla-minecraft-1.16.5-a5379686-v2
+
+      - name: Validate cached Mojang version metadata
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          p = Path("mcp/projects/mcp/build/mcp/downloadJson/version.json")
+          if not p.is_file():
+              raise SystemExit("MCP vanilla cache is missing version.json: " + str(p))
+          data = json.loads(p.read_text(encoding="utf-8"))
+          if data.get("id") != "1.16.5":
+              raise SystemExit("Cached Mojang metadata is not Minecraft 1.16.5: " + repr(data.get("id")))
+          if not isinstance(data.get("assetIndex"), dict) or not data["assetIndex"].get("id"):
+              raise SystemExit("Cached Mojang version.json has no assetIndex.id")
+          print("Validated pristine Mojang 1.16.5 version.json and asset index.")
+          PY
 
       - name: Compile and install the modified standalone client
         working-directory: mcp
@@ -196,7 +214,7 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: mcp/projects/mcp/build/mcp/downloadJson
-          key: plutana-vanilla-minecraft-1.16.5-a5379686-v1
+          key: plutana-vanilla-minecraft-1.16.5-a5379686-v2
 
       - name: Verify the output is a modified vanilla client, not a mod
         shell: bash

@@ -82,8 +82,26 @@ hooks_path.write_text(h, encoding="utf-8")
 # applying their effects. The Forge 1.16.5 mappings name the damage method bobHurt.
 game = unique("GameRenderer")
 g = add_import(game.read_text(encoding="utf-8"), "com.plutana.client.PlutanaSettings")
-matches = list(re.finditer(r"(?:private|protected|public)\s+void\s+bobHurt\s*\([^)]*\)", g))
-if not matches: raise SystemExit("GameRenderer.bobHurt(MatrixStack,float) not found")
+# MCP-Reborn may retain the SRG name even when Forge Javadocs show bobHurt.
+# Prefer known names, then identify the unique hurt-camera body by its fields.
+matches = list(re.finditer(
+    r"(?:(?:private|protected|public)\\s+)?void\\s+(?:bobHurt|func_228380_a_|m_228380_a_)\\s*\\([^)]*\\)",
+    g
+))
+if not matches:
+    candidates = list(re.finditer(
+        r"(?:(?:private|protected|public)\\s+)?void\\s+[A-Za-z_$][\\w$]*\\s*\\(\\s*MatrixStack\\s+[A-Za-z_$][\\w$]*\\s*,\\s*float\\s+[A-Za-z_$][\\w$]*\\s*\\)",
+        g
+    ))
+    verified = []
+    for candidate in candidates:
+        op, cl = bounds(g, candidate, "candidate hurt-camera method")
+        body = g[op:cl]
+        if "hurtTime" in body and ("hurtDir" in body or "hurtDuration" in body):
+            verified.append(candidate)
+    if len(verified) != 1:
+        raise SystemExit("Could not uniquely identify 1.16.5 hurt-camera method; named candidates=" + str(len(candidates)) + ", verified candidates=" + str(len(verified)))
+    matches = verified
 for m in reversed(matches):
     op, cl = bounds(g, m, "GameRenderer.bobHurt")
     if "PlutanaSettings.renderNoHurtcam" not in g[op:cl]:

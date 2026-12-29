@@ -133,19 +133,7 @@ minecraft_path.write_text(minecraft_src,encoding="utf-8")
 
 
 
-# Freecam movement belongs to the actual client tick, not the HUD render callback.
-minecraft_path=unique("Minecraft")
-minecraft_src=minecraft_path.read_text(encoding="utf-8")
-if "import com.plutana.client.PlutanaHooks;" not in minecraft_src:
-    pm=re.search(r"^package\\s+[^;]+;",minecraft_src,re.M)
-    if not pm: raise SystemExit("Minecraft package declaration not found")
-    minecraft_src=minecraft_src[:pm.end()]+"\\n\\nimport com.plutana.client.PlutanaHooks;"+minecraft_src[pm.end():]
-ticks=list(re.finditer(r"(?:(?:public|protected|private)\\s+)?(?:final\\s+)?void\\s+runTick\\s*\\(\\s*boolean\\s+\\w+\\s*\\)",minecraft_src))
-if len(ticks)!=1: raise SystemExit("Expected one Minecraft.tick() method; found "+str(len(ticks)))
-to,tc=span(minecraft_src,ticks[0],"Minecraft.tick")
-if "PlutanaHooks.tickFreecam(this);" not in minecraft_src[to+1:tc]:
-    minecraft_src=minecraft_src[:to+1]+"\\n        PlutanaHooks.tickFreecam(this);"+minecraft_src[to+1:]
-minecraft_path.write_text(minecraft_src,encoding="utf-8")
+
 
 # MouseHelper normally turns mc.player directly. While Freecam owns the render view,
 # route mouse deltas to that camera entity so mouse-look changes the detached view

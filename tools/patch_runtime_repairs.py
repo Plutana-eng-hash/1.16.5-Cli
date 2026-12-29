@@ -90,16 +90,39 @@ replacement="""private static void updateFreecam(Minecraft mc){
   double forward=(mc.gameSettings.keyBindForward.isKeyDown()?1.0D:0.0D)-(mc.gameSettings.keyBindBack.isKeyDown()?1.0D:0.0D);
   double strafe=(mc.gameSettings.keyBindRight.isKeyDown()?1.0D:0.0D)-(mc.gameSettings.keyBindLeft.isKeyDown()?1.0D:0.0D);
   double vertical=(mc.gameSettings.keyBindJump.isKeyDown()?1.0D:0.0D)-(mc.gameSettings.keyBindSneak.isKeyDown()?1.0D:0.0D);
-  double speed=(mc.gameSettings.keyBindSprint.isKeyDown()?0.85D:(mc.gameSettings.keyBindSneak.isKeyDown()?0.12D:0.32D))*frameSeconds*20.0D;
+  double speed=(mc.gameSettings.keyBindSprint.isKeyDown()?0.85D:0.32D)*frameSeconds*20.0D;
+  // Move forward along the complete camera look vector (including pitch).
+  // Strafing stays horizontal and relative to camera yaw; Space/Shift are world vertical.
   double yaw=Math.toRadians(freecamCamera.rotationYaw);
-  double dx=(-Math.sin(yaw)*forward+Math.cos(yaw)*strafe)*speed;
-  double dz=(Math.cos(yaw)*forward+Math.sin(yaw)*strafe)*speed;
-  freecamCamera.setPosition(oldX+dx,oldY+vertical*speed,oldZ+dz);
+  double pitch=Math.toRadians(freecamCamera.rotationPitch);
+  double cosPitch=Math.cos(pitch);
+  double moveX=(-Math.sin(yaw)*cosPitch)*forward+Math.cos(yaw)*strafe;
+  double moveY=(-Math.sin(pitch))*forward+vertical;
+  double moveZ=(Math.cos(yaw)*cosPitch)*forward+Math.sin(yaw)*strafe;
+  double moveLength=Math.sqrt(moveX*moveX+moveY*moveY+moveZ*moveZ);
+  if(moveLength>1.0D){moveX/=moveLength;moveY/=moveLength;moveZ/=moveLength;}
+  freecamCamera.setPosition(oldX+moveX*speed,oldY+moveY*speed,oldZ+moveZ*speed);
 }"""
 h=h[:m.start()]+replacement+h[cl+1:]
 # Ensure there is no stale camera entity when Freecam is toggled off by a screen
 # transition; normal tick cleanup above restores the real player camera.
 hooks_path.write_text(h,encoding="utf-8")
+
+# MouseHelper normally turns mc.player directly. While Freecam owns the render view,
+# route mouse deltas to that camera entity so mouse-look changes the detached view
+# without rotating the real player. This is the missing link for working freelook.
+mouse_path=unique("MouseHelper")
+mouse_src=mouse_path.read_text(encoding="utf-8")
+if "PLUTANA_FREECAM_MOUSE_LOOK" not in mouse_src:
+    turn_call=re.search(r"((?:this\\.)?[A-Za-z_$][\\w$]*)\\.player\\.turn\\(([^;]+)\\);",mouse_src)
+    if not turn_call:
+        raise SystemExit("Could not find MouseHelper player.turn call for Freecam mouse-look routing")
+    receiver=turn_call.group(1)
+    turn_args=turn_call.group(2)
+    redirected=("/* PLUTANA_FREECAM_MOUSE_LOOK */ if ("+receiver+".getRenderViewEntity()!=null && "+receiver+".getRenderViewEntity()!= "+receiver+".player) "
+                +receiver+".getRenderViewEntity().turn("+turn_args+"); else "+receiver+".player.turn("+turn_args+");")
+    mouse_src=mouse_src[:turn_call.start()]+redirected+mouse_src[turn_call.end():]
+    mouse_path.write_text(mouse_src,encoding="utf-8")
 
 # Remove the separate Camera No Clip feature entirely; Freecam remains.
 settings_path=unique("PlutanaSettings")

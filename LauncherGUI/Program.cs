@@ -1,10 +1,15 @@
 using System.Runtime.CompilerServices;
+using System.Text;
 
 namespace PlutanaLauncher;
 
 internal static class Program
 {
-    internal static readonly string LogPath = Path.Combine(AppContext.BaseDirectory, "Plutana-Launcher.log");
+    private static readonly object LogSync = new();
+    private static readonly string LogDirectory = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "Plutana", "Logs");
+    internal static readonly string LogPath = Path.Combine(LogDirectory, "Plutana-Launcher.log");
 
     [ModuleInitializer]
     internal static void InitializeModule()
@@ -52,8 +57,6 @@ internal static class Program
 
     private static void ConfigurePortableFolders()
     {
-        // WinForms creates activation-context files in TEMP during startup.
-        // Replace stale machine TEMP/TMP paths before ApplicationConfiguration.Initialize().
         var root = AppContext.BaseDirectory;
         var temp = Path.Combine(root, ".launcher-temp");
         try
@@ -78,18 +81,53 @@ internal static class Program
 
     internal static void Log(string message)
     {
-        var line = $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss.fff}] {message}{Environment.NewLine}";
-        try { File.AppendAllText(LogPath, line); }
+        var line = $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss.fff}] [PID {Environment.ProcessId}] {message}{Environment.NewLine}";
+        try
+        {
+            lock (LogSync)
+            {
+                Directory.CreateDirectory(LogDirectory);
+                using var mutex = new Mutex(false, @"Local\PlutanaLauncherLog-" +
+                    Environment.UserName.GetHashCode(StringComparison.Ordinal).ToString("X8"));
+                var hasMutex = false;
+                try
+                {
+                    hasMutex = mutex.WaitOne(TimeSpan.FromMilliseconds(350));
+                    if (!hasMutex)
+                    {
+                        WriteFallbackLog(line);
+                        return;
+                    }
+
+                    using var stream = new FileStream(LogPath, FileMode.Append, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete);
+                    using var writer = new StreamWriter(stream, new UTF8Encoding(false));
+                    writer.Write(line);
+                    writer.Flush();
+                }
+                finally
+                {
+                    if (hasMutex) mutex.ReleaseMutex();
+                }
+            }
+        }
         catch
         {
-            try
-            {
-                var fallback = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Plutana");
-                Directory.CreateDirectory(fallback);
-                File.AppendAllText(Path.Combine(fallback, "Plutana-Launcher.log"), line);
-            }
-            catch { }
+            WriteFallbackLog(line);
         }
+    }
+
+    private static void WriteFallbackLog(string line)
+    {
+        try
+        {
+            var fallback = Path.Combine(LogDirectory, $"Plutana-Launcher-{Environment.ProcessId}.log");
+            Directory.CreateDirectory(LogDirectory);
+            using var stream = new FileStream(fallback, FileMode.Append, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete);
+            using var writer = new StreamWriter(stream, new UTF8Encoding(false));
+            writer.Write(line);
+            writer.Flush();
+        }
+        catch { }
     }
 
     private static void ShowFatalError(Exception exception)

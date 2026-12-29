@@ -97,12 +97,12 @@ settings = settings.replace(
         p.setProperty("combat.triggerBot", Boolean.toString(combatTriggerBot));"""
 )
 settings = settings.replace('Math.min(4, Integer.parseInt(p.getProperty("menu.lastTab", "0")))',
-                            'Math.min(6, Integer.parseInt(p.getProperty("menu.lastTab", "0")))')
+                            'Math.min(5, Integer.parseInt(p.getProperty("menu.lastTab", "0")))')
 settings_path.write_text(settings, encoding="utf-8")
 
 screen_path = pkg / "PlutanaScreen.java"
 screen = screen_path.read_text(encoding="utf-8")
-screen = screen.replace("Math.min(4,PlutanaSettings.lastMenuTab)", "Math.min(6,PlutanaSettings.lastMenuTab)")
+screen = screen.replace("Math.min(4,PlutanaSettings.lastMenuTab)", "Math.min(5,PlutanaSettings.lastMenuTab)")
 old_perf = """  } else if(tab==4){
    dropdown("Update profile","Choose normal or reduced background update work",new String[]{"Normal","Low impact"},PlutanaSettings.lowUpdateRate?1:0,()->{PlutanaSettings.lowUpdateRate=!PlutanaSettings.lowUpdateRate;});
    a("Lightweight preset","Reduce background scans, particles and optional overlays",()->{PlutanaSettings.lowUpdateRate=true;PlutanaSettings.watermark=false;PlutanaSettings.keystrokes=false;PlutanaSettings.cpsCounter=false;PlutanaSettings.sessionTimer=false;PlutanaSettings.armorDisplay=false;PlutanaSettings.targetInfo=false;PlutanaSettings.showMemory=false;PlutanaSettings.showFps=false;PlutanaSettings.showCoordinates=false;PlutanaSettings.compassHud=false;PlutanaSettings.targetBlockInfo=false;PlutanaSettings.waypointHud=false;PlutanaSettings.waypointBeacons=false;PlutanaSettings.entityEsp=false;PlutanaSettings.save();});
@@ -142,12 +142,26 @@ new_combat = """  } else if(tab==4){
 if old_perf not in screen:
     raise SystemExit("Could not find existing Performance tab to insert Combat tab")
 screen = screen.replace(old_perf, new_combat, 1)
+
+# Fold the former Render page into ESP. Keep Combat at index 4 and move
+# Performance to index 5 so there is no empty/duplicate Render tab.
+render_start = screen.find('  } else if(tab==5){')
+render_end = screen.find('  } else if(tab==6){', render_start)
+esp_end = screen.find('  } else if(tab==4){')
+if min(render_start, render_end, esp_end) < 0 or render_start > render_end or render_start < esp_end:
+    raise SystemExit("Could not safely merge Render settings into the ESP page")
+render_body = screen[render_start:render_end]
+render_body = render_body[render_body.find('{')+1:]
+screen = screen[:render_start] + screen[render_end:]
+esp_end = screen.find('  } else if(tab==4){')
+screen = screen[:esp_end] + '\n    section("Visuals and camera","World effects, camera tools and entity labels");' + render_body + '\n' + screen[esp_end:]
+screen = screen.replace('  } else if(tab==6){','  } else if(tab==5){',1)
 screen = screen.replace(
     'String[] names=w<430?new String[]{"HUD","MARKS","BLOCK","ENTITY","MORE"}:new String[]{"HUD","WAYPOINTS","BLOCKS","ENTITY","PERFORMANCE"};',
-    'String[] names=w<560?new String[]{"HUD","MARKS","BLOCK","ESP","COMBAT","MORE"}:new String[]{"HUD","WAYPOINTS","BLOCKS","ENTITY","COMBAT","PERFORMANCE"};'
+    'String[] names=w<560?new String[]{"HUD","MARKS","BLOCK","ESP","COMBAT","MORE"}:new String[]{"HUD","WAYPOINTS","BLOCKS","ESP","COMBAT","PERFORMANCE"};'
 )
-screen = screen.replace("int navW=(w-32)/5;\n  for(int i=0;i<5;i++)", "int navW=(w-32)/7;\n  for(int i=0;i<7;i++)")
-screen = screen.replace("int navW=(w-32)/5;for(int i=0;i<5;i++)", "int navW=(w-32)/7;for(int i=0;i<7;i++)")
+screen = screen.replace("int navW=(w-32)/5;\n  for(int i=0;i<5;i++)", "int navW=(w-32)/6;\n  for(int i=0;i<6;i++)")
+screen = screen.replace("int navW=(w-32)/5;for(int i=0;i<5;i++)", "int navW=(w-32)/6;for(int i=0;i<6;i++)")
 screen_path.write_text(screen, encoding="utf-8")
 
 hooks_path = pkg / "PlutanaHooks.java"

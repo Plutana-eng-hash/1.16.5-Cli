@@ -67,7 +67,13 @@ jobs:
           Invoke-WebRequest "https://github.com/libsdl-org/SDL/releases/download/release-2.32.10/SDL2-devel-2.32.10-VC.zip" -OutFile $sdlZip
           $sdlDir = Join-Path $env:RUNNER_TEMP "SDL2-devel"
           Expand-Archive -Path $sdlZip -DestinationPath $sdlDir -Force
-          $sdlDll = Get-ChildItem $sdlDir -Filter SDL2.dll -Recurse | Where-Object { $_.FullName -match 'x64[\\/]SDL2\.dll          $versionDir = Join-Path $root "versions/Plutana-1.16.5"
+          $sdlDll = Get-ChildItem $sdlDir -Filter SDL2.dll -Recurse | Where-Object { $_.Directory.Name -eq "x64" } | Select-Object -First 1
+          if (!$sdlDll) { throw "SDL2 x64 runtime DLL was not found in the official development archive" }
+          Copy-Item $sdlDll.FullName (Join-Path $root "SDL2.dll")
+          Invoke-WebRequest "https://raw.githubusercontent.com/mdqinc/SDL_GameControllerDB/master/gamecontrollerdb.txt" -OutFile (Join-Path $root "gamecontrollerdb.txt")
+          if ((Get-Item (Join-Path $root "gamecontrollerdb.txt")).Length -lt 10000) { throw "Controller mapping database download is incomplete" }
+          $release = "https://github.com/Plutana-eng-hash/1.16.5-Cli/releases/download/plutana-client-1.16.5-standalone"
+          $versionDir = Join-Path $root "versions/Plutana-1.16.5"
           New-Item -ItemType Directory -Force $versionDir | Out-Null
           Invoke-WebRequest "$release/Plutana-1.16.5.jar" -OutFile (Join-Path $versionDir "Plutana-1.16.5.jar")
           Invoke-WebRequest "$release/Plutana-1.16.5.json" -OutFile (Join-Path $versionDir "Plutana-1.16.5.json")
@@ -83,7 +89,7 @@ jobs:
           }
           New-Item -ItemType Directory -Force (Join-Path $root ".minecraft") | Out-Null
           New-Item -ItemType Directory -Force (Join-Path $root "portable-java") | Out-Null
-          Set-Content (Join-Path $root "README.txt","SDL2.dll","gamecontrollerdb.txt") @"
+          Set-Content (Join-Path $root "README.txt") @"
           PLUTANA CLIENT 1.16.5
 
           Run Plutana-Launcher.exe manually to open the launcher.
@@ -91,6 +97,8 @@ jobs:
 
           Keep these files together in this folder:
             Plutana-Launcher.exe
+            SDL2.dll
+            gamecontrollerdb.txt
             versions\Plutana-1.16.5\Plutana-1.16.5.jar
             versions\Plutana-1.16.5\Plutana-1.16.5.json
             portable-java\
@@ -118,8 +126,10 @@ jobs:
         shell: pwsh
         run: |
           $root = (Resolve-Path "dist/Plutana-Client").Path
-          $required = @("Plutana-Launcher.exe","versions/Plutana-1.16.5/Plutana-1.16.5.jar","versions/Plutana-1.16.5/Plutana-1.16.5.json","index.html","menu-preview.svg","menu-versions.svg","menu-settings.svg","menu-hud.svg","README.txt")
+          $required = @("Plutana-Launcher.exe","versions/Plutana-1.16.5/Plutana-1.16.5.jar","versions/Plutana-1.16.5/Plutana-1.16.5.json","index.html","menu-preview.svg","menu-versions.svg","menu-settings.svg","menu-hud.svg","README.txt","SDL2.dll","gamecontrollerdb.txt")
           foreach ($name in $required) { if (!(Test-Path (Join-Path $root $name))) { throw "Missing package file: $name" } }
+          if ((Get-Item (Join-Path $root "SDL2.dll")).Length -lt 1000000) { throw "SDL2 runtime DLL is incomplete" }
+          if ((Get-Item (Join-Path $root "gamecontrollerdb.txt")).Length -lt 10000) { throw "Controller mapping database is incomplete" }
           $manifest = Get-Content (Join-Path $root "versions/Plutana-1.16.5/Plutana-1.16.5.json") -Raw | ConvertFrom-Json
           if ($manifest.id -ne "Plutana-1.16.5") { throw "Version folder JSON ID does not match its JAR" }
           $java = Get-ChildItem (Join-Path $root "portable-java") -Filter java.exe -Recurse | Select-Object -First 1

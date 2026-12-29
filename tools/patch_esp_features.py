@@ -579,14 +579,14 @@ insert="""  if(PlutanaSettings.renderTrajectories){
     item instanceof net.minecraft.item.TridentItem||item instanceof net.minecraft.item.SnowballItem||
     item instanceof net.minecraft.item.EggItem||item instanceof net.minecraft.item.EnderPearlItem||
     item instanceof net.minecraft.item.PotionItem||item instanceof net.minecraft.item.FishingRodItem;
-   if(projectile){
+   if(projectile&&(!(item instanceof net.minecraft.item.BowItem)||mc.player.isHandActive())&&(!(item instanceof net.minecraft.item.CrossbowItem)||net.minecraft.item.CrossbowItem.isCharged(held)||mc.player.isHandActive())){
     boolean bow=item instanceof net.minecraft.item.BowItem;
     boolean crossbow=item instanceof net.minecraft.item.CrossbowItem;
     int usedTicks=mc.player.isHandActive()&&mc.player.getActiveItemStack().getItem()==item?
      Math.max(0,held.getUseDuration()-mc.player.getItemInUseCount()):0;
     double draw=1.0D;
     if(bow){double t=Math.min(1.0D,usedTicks/20.0D);draw=Math.max(0.0D,Math.min(1.0D,(t*t+2.0D*t)/3.0D));if(usedTicks<=0)draw=0.0D;}
-    if(crossbow){double t=Math.min(1.0D,usedTicks/25.0D);draw=net.minecraft.item.CrossbowItem.isCharged(held)?1.0D:t;if(draw<=0.0D)projectile=false;}
+    if(crossbow){double t=Math.min(1.0D,usedTicks/25.0D);draw=net.minecraft.item.CrossbowItem.isCharged(held)?1.0D:t;if(draw<=0.0D)draw=0.001D;}
     double speed=bow?3.0D*draw:(crossbow?3.15D*draw:
      (item instanceof net.minecraft.item.TridentItem?2.5D:(item instanceof net.minecraft.item.PotionItem?0.5D:1.5D)));
     double gravity=(item instanceof net.minecraft.item.SnowballItem||item instanceof net.minecraft.item.EggItem||

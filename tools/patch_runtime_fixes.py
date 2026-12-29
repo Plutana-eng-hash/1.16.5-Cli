@@ -214,10 +214,15 @@ helper = """private int edgeAlpha(int color,double coverage){
    double dy=cy<y1+r?r-(cy-y1):(cy>=y2-r?cy-(y2-r):0.0D);
    double inset=dy<=0.0D?0.0D:r-Math.sqrt(Math.max(0.0D,r*r-dy*dy));
    double left=x1+inset,right=x2-inset;
-   int first=(int)Math.floor(left),end=(int)Math.ceil(right);
-   for(int xx=first;xx<end;xx++){
-    double coverage=Math.min(right,xx+1.0D)-Math.max(left,(double)xx);
-    if(coverage>0.0D)AbstractGui.fill(m,xx,yy,xx+1,yy+1,coverage>=0.999D?color:edgeAlpha(color,coverage));
+   int first=(int)Math.floor(left),last=(int)Math.ceil(right)-1;
+   if(first==last){
+    double coverage=Math.max(0.0D,right-left);
+    if(coverage>0.0D)AbstractGui.fill(m,first,yy,first+1,yy+1,coverage>=0.999D?color:edgeAlpha(color,coverage));
+   }else{
+    double leftCoverage=first+1.0D-left,rightCoverage=right-last;
+    if(leftCoverage>0.0D)AbstractGui.fill(m,first,yy,first+1,yy+1,leftCoverage>=0.999D?color:edgeAlpha(color,leftCoverage));
+    if(last>first+1)AbstractGui.fill(m,first+1,yy,last,yy+1,color);
+    if(rightCoverage>0.0D)AbstractGui.fill(m,last,yy,last+1,yy+1,rightCoverage>=0.999D?color:edgeAlpha(color,rightCoverage));
    }
   }
  }

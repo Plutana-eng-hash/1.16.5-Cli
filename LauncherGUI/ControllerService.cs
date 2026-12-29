@@ -302,7 +302,7 @@ internal sealed class ControllerService : IDisposable
         foreach (var action in MappedActions)
         {
             if (!mappedHeld.TryGetValue(action.Name, out bool down) || !down) continue;
-            if (action.Kind == "key") SendKey(action.Code, false);
+            if (action.Kind == "key") SendKey((ushort)action.Code, false);
             else if (action.Kind == "mouse") SendMouseButton(action.Code, false);
             mappedHeld[action.Name] = false;
         }

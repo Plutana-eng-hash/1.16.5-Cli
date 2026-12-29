@@ -71,7 +71,7 @@ checks = [
     (screen, "contentL+23,ry+18,contentL+40,ry+19", "visible parent-to-child connector"),
     (screen, "settingAccent(r.n)", "category-specific toggle colors"),
 
-    (screen, "0xFF9B5DE5", "purple toggle accent"),
+    (screen, "0xFF9B72E8", "fallback violet toggle accent"),
 
     (screen, "Circle size:", "FOV circle size control"),
     (settings, "combatFovCircle", "persisted FOV circle toggle"),

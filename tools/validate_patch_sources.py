@@ -80,7 +80,7 @@ checks = [
     (hooks, "public static void tickFreecam(Minecraft mc)", "Freecam client-tick bridge"),
     (minecraft_client, "PlutanaHooks.tickFreecam(this);", "Freecam update on Minecraft client tick"),
     (screen, 't("Freecam"', "Freecam remains in the menu"),
-    (screen, 'ot("Chest ESP","Chest ESP"', "expandable chest ESP module"),
+    (screen, 't("Chest ESP","Highlight storage blocks and containers"', "expandable chest ESP module"),
     (screen, 't("PlayerFinder"', "PlayerFinder toggle"),
 
     (screen, "private void roundRect(MatrixStack", "rounded capsule toggle renderer"),

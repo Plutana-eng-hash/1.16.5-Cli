@@ -43,6 +43,10 @@ def bounds(src, match, label):
 # from causing rapid camera snaps.
 hooks_path=unique("PlutanaHooks")
 h=hooks_path.read_text(encoding="utf-8")
+if "import org.lwjgl.glfw.GLFW;" not in h:
+    pm=re.search(r"^package\\s+[^;]+;",h,re.M)
+    if not pm: raise SystemExit("PlutanaHooks package declaration missing")
+    h=h[:pm.end()]+"\\n\\nimport org.lwjgl.glfw.GLFW;"+h[pm.end():]
 if "private static long freecamLastMoveNs" not in h:
     h=h.replace("private static net.minecraft.entity.Entity freecamCamera=null;",
                 "private static net.minecraft.entity.Entity freecamCamera=null; private static long freecamLastMoveNs=0L;")
@@ -113,7 +117,29 @@ if "public static void tickFreecam(Minecraft mc)" not in h:
     fm=re.search(r"private\s+static\s+void\s+updateFreecam\s*\(\s*Minecraft\s+\w+\s*\)",h)
     if not fm: raise SystemExit("Could not locate Freecam update method")
     _,fe=span(h,fm,"updateFreecam")
-    h=h[:fe+1]+"\n public static void tickFreecam(Minecraft mc){updateFreecam(mc);}\n"+h[fe+1:]
+    h=h[:fe+1]+"\n  private static final java.util.Map<String,Boolean> PLUTANA_HOTKEY_DOWN=new java.util.HashMap<String,Boolean>();
+ private static boolean hotkeyPressed(Minecraft mc,String id,int key){
+  if(key<=0||mc==null||mc.getMainWindow()==null){PLUTANA_HOTKEY_DOWN.put(id,false);return false;}
+  boolean down=GLFW.glfwGetKey(mc.getMainWindow().getHandle(),key)==GLFW.GLFW_PRESS;
+  boolean was=Boolean.TRUE.equals(PLUTANA_HOTKEY_DOWN.get(id));
+  PLUTANA_HOTKEY_DOWN.put(id,down);
+  return down&&!was;
+ }
+ private static void updateToggleHotkeys(Minecraft mc){
+  if(mc==null||mc.player==null||mc.currentScreen!=null){PLUTANA_HOTKEY_DOWN.clear();return;}
+  boolean changed=false;
+  if(hotkeyPressed(mc,"playerEsp",PlutanaSettings.hotkeyPlayerEsp)){PlutanaSettings.entityEsp=true;PlutanaSettings.espPlayers=!PlutanaSettings.espPlayers;changed=true;}
+  if(hotkeyPressed(mc,"mobEsp",PlutanaSettings.hotkeyMobEsp)){PlutanaSettings.entityEsp=true;PlutanaSettings.espMobs=!PlutanaSettings.espMobs;changed=true;}
+  if(hotkeyPressed(mc,"chestEsp",PlutanaSettings.hotkeyChestEsp)){PlutanaSettings.entityEsp=true;PlutanaSettings.espChests=!PlutanaSettings.espChests;changed=true;}
+  if(hotkeyPressed(mc,"itemEsp",PlutanaSettings.hotkeyItemEsp)){PlutanaSettings.entityEsp=true;PlutanaSettings.espItems=!PlutanaSettings.espItems;changed=true;}
+  if(hotkeyPressed(mc,"trajectoryEsp",PlutanaSettings.hotkeyTrajectoryEsp)){PlutanaSettings.renderTrajectories=!PlutanaSettings.renderTrajectories;changed=true;}
+  if(hotkeyPressed(mc,"remoteView",PlutanaSettings.hotkeyRemoteView)){PlutanaSettings.renderRemoteView=!PlutanaSettings.renderRemoteView;changed=true;}
+  if(hotkeyPressed(mc,"freecam",PlutanaSettings.hotkeyFreecam)){PlutanaSettings.renderFreecam=!PlutanaSettings.renderFreecam;changed=true;}
+  if(hotkeyPressed(mc,"nightVision",PlutanaSettings.hotkeyNightVision)){PlutanaSettings.nightLighting=!PlutanaSettings.nightLighting;changed=true;}
+  if(hotkeyPressed(mc,"clearWeather",PlutanaSettings.hotkeyClearWeather)){PlutanaSettings.renderNoWeather=!PlutanaSettings.renderNoWeather;changed=true;}
+  if(changed)PlutanaSettings.save();
+ }
+ public static void tickFreecam(Minecraft mc){updateToggleHotkeys(mc);updateFreecam(mc);}\n"+h[fe+1:]
 hooks_path.write_text(h,encoding="utf-8")
 
 # Freecam movement belongs to Minecraft.runTick, after the frame input path, not the HUD render callback.

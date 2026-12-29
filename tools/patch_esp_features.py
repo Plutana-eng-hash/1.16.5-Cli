@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Add native 1.16.5 ESP/world visual features to the standalone Plutana client."""
+# Block ESP range replacement matches the complete lambda statement.
 from pathlib import Path
 import re, sys
 

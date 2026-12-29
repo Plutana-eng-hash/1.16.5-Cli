@@ -229,10 +229,12 @@ s = s.replace("Math.min(430,height-16)", "Math.min(390,height-16)")
 s = s.replace("int contentTop=header+10,contentBottom=y+h-14;", "int contentTop=header+7,contentBottom=y+h-12;")
 s = s.replace("top=contentTop+35;", "top=contentTop+30;")
 # Give nested options a clear parent-child branch and a modestly deeper left inset.
-s = s.replace('label(m,fit(r.n,listW-150),contentL+(r.parent==null?17:27),ry+7,WHITE);',
-              'if(r.parent!=null){AbstractGui.fill(m,contentL+11,ry+2,contentL+12,ry+40,0x665B3A88);AbstractGui.fill(m,contentL+11,ry+20,contentL+23,ry+21,0x995B3A88);}\n   label(m,fit(r.n,listW-150),contentL+(r.parent==null?17:31),ry+7,WHITE);')
-s = s.replace('label(m,fit(r.d,listW-150),contentL+(r.parent==null?17:27),ry+23,MUTED);',
-              'label(m,fit(r.d,listW-150),contentL+(r.parent==null?17:31),ry+23,MUTED);')
+# Patch the post-compaction coordinates (patch_final_fixes.py has already
+# reduced row text width and shifted its baselines).
+s = s.replace('label(m,fit(r.n,listW-120),contentL+(r.parent==null?17:27),ry+5,WHITE);',
+              'if(r.parent!=null){AbstractGui.fill(m,contentL+11,ry+2,contentL+12,ry+36,0x665B3A88);AbstractGui.fill(m,contentL+11,ry+18,contentL+23,ry+19,0x995B3A88);}\n   label(m,fit(r.n,listW-120),contentL+(r.parent==null?17:31),ry+5,WHITE);')
+s = s.replace('label(m,fit(r.d,listW-120),contentL+(r.parent==null?17:27),ry+18,MUTED);',
+              'label(m,fit(r.d,listW-120),contentL+(r.parent==null?17:31),ry+18,MUTED);')
 
 screen.write_text(s, encoding="utf-8")
 

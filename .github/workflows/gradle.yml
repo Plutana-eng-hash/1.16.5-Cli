@@ -206,3 +206,11 @@ jobs:
             dist/Plutana-1.16.5.zip
           overwrite_files: true
           make_latest: true
+
+  build-windows-launcher:
+    name: Package Windows EXE with this build's client JAR and JSON
+    needs: build-client
+    uses: ./.github/workflows/build-launcher.yml
+    permissions:
+      contents: write
+      actions: read

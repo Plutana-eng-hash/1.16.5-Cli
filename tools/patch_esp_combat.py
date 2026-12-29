@@ -65,7 +65,7 @@ combat_fields = """    public static boolean combatLock = false, combatPlayers =
     public static int combatCircleSize = 45;
 """
 if "public static boolean combatLock" not in settings:
-    anchor = "    public static boolean entityEsp = false, espPlayers = true, espMobs = true, espItems = true;\n"
+    anchor = "    public static boolean entityEsp = false, espPlayers = false, espMobs = false, espItems = false;\n"
     if anchor not in settings:
         raise SystemExit("Could not find PlutanaSettings entity ESP declaration for combat settings")
     settings = settings.replace(anchor, anchor + combat_fields, 1)

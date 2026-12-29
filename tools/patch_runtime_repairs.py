@@ -109,7 +109,26 @@ replacement="""private static void updateFreecam(Minecraft mc){
 h=h[:m.start()]+replacement+h[cl+1:]
 # Ensure there is no stale camera entity when Freecam is toggled off by a screen
 # transition; normal tick cleanup above restores the real player camera.
+if "public static void tickFreecam(Minecraft mc)" not in h:
+    fm=re.search(r"private\\s+static\\s+void\\s+updateFreecam\\s*\\(\\s*Minecraft\\s+\\w+\\s*\\)",h)
+    if not fm: raise SystemExit("Could not locate Freecam update method")
+    _,fe=span(h,fm,"updateFreecam")
+    h=h[:fe+1]+"\\n public static void tickFreecam(Minecraft mc){updateFreecam(mc);}\\n"+h[fe+1:]
 hooks_path.write_text(h,encoding="utf-8")
+
+# Freecam movement belongs to the actual client tick, not the HUD render callback.
+minecraft_path=unique("Minecraft")
+minecraft_src=minecraft_path.read_text(encoding="utf-8")
+if "import com.plutana.client.PlutanaHooks;" not in minecraft_src:
+    pm=re.search(r"^package\\s+[^;]+;",minecraft_src,re.M)
+    if not pm: raise SystemExit("Minecraft package declaration not found")
+    minecraft_src=minecraft_src[:pm.end()]+"\\n\\nimport com.plutana.client.PlutanaHooks;"+minecraft_src[pm.end():]
+ticks=list(re.finditer(r"(?:public|protected|private)\\s+void\\s+tick\\s*\\(\\s*\\)",minecraft_src))
+if len(ticks)!=1: raise SystemExit("Expected one Minecraft.tick() method; found "+str(len(ticks)))
+to,tc=span(minecraft_src,ticks[0],"Minecraft.tick")
+if "PlutanaHooks.tickFreecam(this);" not in minecraft_src[to+1:tc]:
+    minecraft_src=minecraft_src[:to+1]+"\\n        PlutanaHooks.tickFreecam(this);"+minecraft_src[to+1:]
+minecraft_path.write_text(minecraft_src,encoding="utf-8")
 
 # MouseHelper normally turns mc.player directly. While Freecam owns the render view,
 # route mouse deltas to that camera entity so mouse-look changes the detached view

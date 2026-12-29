@@ -57,7 +57,7 @@ checks = [
     (hooks, "freecamCamera.prevPosX=oldX", "Freecam interpolation history update"),
     (hooks, "freecamCamera.getEyeHeight()", "Freecam camera eye-height alignment"),
     (mouse_helper, "PLUTANA_FREECAM_MOUSE_LOOK", "mouse-look routed to detached Freecam camera"),
-    (movement_input, "this.forwardImpulse=0.0F", "Freecam real-player movement lock"),
+    (movement_input, "PlutanaSettings.renderFreecam", "Freecam real-player movement lock guard"),
     (game_renderer, "PlutanaSettings.renderNoHurtcam", "NoHurtcam guard in actual damage-camera routine"),
     (hooks, "freecamCamera.prevRotationYaw=freecamCamera.rotationYaw", "Freecam mouse-look interpolation"),
     (screen, 't("Freecam"', "Freecam remains in the menu"),
@@ -113,6 +113,21 @@ checks = [
 for source, needle, description in checks:
     if needle not in source:
         raise SystemExit("Missing generated " + description)
+
+# MovementInputFromOptions mappings differ between MCP/Forge revisions.
+# Validate the guard and ensure every movement axis used by this mapping is
+# explicitly neutralized; do not require a single decompiler spelling.
+if "PlutanaSettings.renderFreecam" not in movement_input:
+    raise SystemExit("Freecam real-player movement lock guard is missing")
+movement_axes = [
+    ("forwardImpulse", "this.forwardImpulse=0.0F"),
+    ("leftImpulse", "this.leftImpulse=0.0F"),
+    ("moveForward", "this.moveForward=0.0F"),
+    ("moveStrafe", "this.moveStrafe=0.0F"),
+]
+axis_checks = [(field, assignment) for field, assignment in movement_axes if field in movement_input]
+if not axis_checks or any(assignment not in movement_input for _, assignment in axis_checks):
+    raise SystemExit("Freecam movement lock does not neutralize all mapped movement axes: " + repr(axis_checks))
 
 esp_start = hooks.find("public static void renderEntityEsp")
 esp_end = hooks.find("private static void espLine", esp_start)

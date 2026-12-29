@@ -38,7 +38,7 @@ def method(src,pat,label):
 
 settings=settings_path.read_text(encoding="utf-8")
 if "performanceProfile" not in settings:
-    anchor="public static boolean entityEsp = false, espPlayers = true, espMobs = true, espItems = true;"
+    anchor="public static boolean entityEsp = false, espPlayers = false, espMobs = false, espItems = false;"
     if anchor not in settings: raise SystemExit("Missing settings field anchor")
     settings=settings.replace(anchor,anchor+"\n    public static int performanceProfile = 2; // 0 quality, 1 balanced, 2 performance",1)
 if "performance.profile" not in settings:

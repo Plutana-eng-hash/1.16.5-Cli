@@ -37,6 +37,12 @@ checks = [
     (settings, "static void load()", "settings loader"),
     (settings, "static void save()", "settings persistence"),
     (screen, "Show FOV circle", "FOV circle visibility toggle"),
+    (hooks, "freecamCamera.prevPosX=freecamCamera.getPosX()", "Freecam interpolation history update"),
+    (hooks, "freecamCamera.rotationYaw=mc.player.rotationYaw", "Freecam mouse-look synchronization"),
+    (screen, 't("Freecam"', "Freecam remains in the menu"),
+    (screen, "private void roundRect(MatrixStack", "rounded capsule toggle renderer"),
+    (screen, "0xFF9565E8", "purple toggle accent"),
+
     (screen, "Circle size:", "FOV circle size control"),
     (settings, "combatFovCircle", "persisted FOV circle toggle"),
     (settings, "combatCircleSize", "persisted FOV circle size"),
@@ -91,4 +97,4 @@ if "getDeclaredFields()" in loading:
 if "ESP style:" in screen or "Skeleton" in screen:
     raise SystemExit("Menu advertises an ESP rendering style that is not implemented")
 
-print("Patch validation passed: compact menu, CameraNoClip, through-wall ESP, persisted settings, and loading screen.")
+print("Patch validation passed: compact dark-purple menu, Freecam interpolation, name tags, ESP, persisted settings, and loading screen.")

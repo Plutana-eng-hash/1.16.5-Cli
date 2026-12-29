@@ -152,7 +152,7 @@ jobs:
           PY
           test -f src/main/java/com/plutana/client/PlutanaScreen.java
           test -f src/main/java/com/plutana/client/PlutanaLoadingScreen.java
-          grep -q "plutanaDirtMenuBackground" $(find src/main/java -name MainMenuScreen.java)
+          grep -q "plutanaAnimatedMenuBackground" $(find src/main/java -name MainMenuScreen.java)
           test -s src/main/resources/assets/plutana_client/textures/gui/loading_background_atlas.png
 
       - name: Compile and install the modified standalone client

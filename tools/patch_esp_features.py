@@ -324,7 +324,7 @@ click_new = 'if(r.type==5){listeningHotkey=r.hotkey;return true;}if(hasChildren(
 if u.count(click_old) != 1:
     raise SystemExit("Expandable menu: click handler anchor mismatch")
 u = u.replace(click_old, click_new)
-toggle_draw = 'if(r.type==0){int sx=contentR-58;AbstractGui.fill(m,sx,ry+11,sx+39,ry+31,r.on?0xFF42B9C8:0xFF34495C);AbstractGui.fill(m,r.on?sx+21:sx+3,ry+13,r.on?sx+35:sx+17,ry+29,0xFFF4FAFF);}'
+toggle_draw = 'if(r.type==0){int sx=contentR-58;AbstractGui.fill(m,sx,ry+11,sx+39,ry+31,r.on?0xFF8D55C7:0xFF292431);AbstractGui.fill(m,r.on?sx+21:sx+3,ry+13,r.on?sx+35:sx+17,ry+29,0xFFF4F0FA);}'
 toggle_draw_new = 'if(r.type==0){if(hasChildren(r))label(m,expandedRows.contains(r.n)?"v":">",contentR-84,ry+16,MUTED);int sx=contentR-58;AbstractGui.fill(m,sx,ry+11,sx+39,ry+31,r.on?0xFF42B9C8:0xFF34495C);AbstractGui.fill(m,r.on?sx+21:sx+3,ry+13,r.on?sx+35:sx+17,ry+29,0xFFF4FAFF);}'
 if u.count(toggle_draw) != 1:
     raise SystemExit("Expandable menu: toggle renderer anchor mismatch")
@@ -580,18 +580,25 @@ insert="""  if(PlutanaSettings.renderTrajectories){
     item instanceof net.minecraft.item.EggItem||item instanceof net.minecraft.item.EnderPearlItem||
     item instanceof net.minecraft.item.PotionItem||item instanceof net.minecraft.item.FishingRodItem;
    if(projectile){
-    double speed=item instanceof net.minecraft.item.BowItem?3.0D:(item instanceof net.minecraft.item.CrossbowItem?3.15D:
+    boolean bow=item instanceof net.minecraft.item.BowItem;
+    boolean crossbow=item instanceof net.minecraft.item.CrossbowItem;
+    int usedTicks=mc.player.isHandActive()&&mc.player.getActiveItemStack().getItem()==item?
+     Math.max(0,held.getUseDuration()-mc.player.getItemInUseCount()):0;
+    double draw=1.0D;
+    if(bow){double t=Math.min(1.0D,usedTicks/20.0D);draw=Math.max(0.0D,Math.min(1.0D,(t*t+2.0D*t)/3.0D));if(usedTicks<=0)draw=0.0D;}
+    if(crossbow){double t=Math.min(1.0D,usedTicks/25.0D);draw=net.minecraft.item.CrossbowItem.isCharged(held)?1.0D:t;if(draw<=0.0D)projectile=false;}
+    double speed=bow?3.0D*draw:(crossbow?3.15D*draw:
      (item instanceof net.minecraft.item.TridentItem?2.5D:(item instanceof net.minecraft.item.PotionItem?0.5D:1.5D)));
     double gravity=(item instanceof net.minecraft.item.SnowballItem||item instanceof net.minecraft.item.EggItem||
-     item instanceof net.minecraft.item.EnderPearlItem)?0.03D:0.05D;
-    net.minecraft.util.math.vector.Vector3d look=mc.player.getLookVec().normalize().scale(speed);
-    net.minecraft.util.math.vector.Vector3d worldPos=mc.player.getPositionVec().add(0.0D,mc.player.getEyeHeight()-0.12D,0.0D);
-    net.minecraft.util.math.vector.Vector3d velocity=look;
-    float[][] colors={{0.35F,0.85F,1.0F},{1.0F,1.0F,1.0F},{1.0F,0.25F,0.25F},{0.25F,1.0F,0.35F},{0.75F,0.35F,1.0F},{1.0F,0.85F,0.2F}};
-    float[] tc=colors[PlutanaSettings.trajectoryColor];
+     item instanceof net.minecraft.item.EnderPearlItem)?0.03D:(item instanceof net.minecraft.item.PotionItem?0.05D:0.05D);
+    net.minecraft.util.math.vector.Vector3d look=mc.player.getLookVec().normalize();
+    net.minecraft.util.math.vector.Vector3d worldPos=mc.player.getPositionVec().add(0.0D,mc.player.getEyeHeight()-0.12D,0.0D).add(look.scale(0.16D));
+    net.minecraft.util.math.vector.Vector3d velocity=look.scale(speed);
+    float[][] colors={{0.72F,0.42F,0.96F},{0.94F,0.94F,0.98F},{0.55F,0.30F,0.78F},{0.82F,0.72F,0.94F},{0.68F,0.52F,0.86F},{0.98F,0.96F,1.0F}};
+    float[] tc=colors[Math.min(5,Math.max(0,PlutanaSettings.trajectoryColor))];
     net.minecraft.util.math.vector.Vector3d previous=worldPos;
-    for(int step=0;step<240;step++){
-     net.minecraft.util.math.vector.Vector3d next=previous.add(velocity.scale(0.1D));
+    for(int step=0;step<200;step++){
+     net.minecraft.util.math.vector.Vector3d next=previous.add(velocity.scale(0.15D));
      net.minecraft.util.math.BlockRayTraceResult hit=mc.world.rayTraceBlocks(new net.minecraft.util.math.RayTraceContext(previous,next,
       net.minecraft.util.math.RayTraceContext.BlockMode.COLLIDER,net.minecraft.util.math.RayTraceContext.FluidMode.NONE,mc.player));
      net.minecraft.util.math.vector.Vector3d end=hit.getType()==net.minecraft.util.math.RayTraceResult.Type.BLOCK?hit.getHitVec():next;
@@ -604,13 +611,13 @@ insert="""  if(PlutanaSettings.renderTrajectories){
        net.minecraft.util.math.AxisAlignedBB marker=new net.minecraft.util.math.AxisAlignedBB(
         point.x-radius-view.x,point.y-radius-view.y,point.z-radius-view.z,
         point.x+radius-view.x,point.y+radius-view.y,point.z+radius-view.z);
-       drawBox(matrices,vb,marker,1.0F,0.9F,0.2F);
+       drawBox(matrices,vb,marker,0.82F,0.62F,1.0F);
       }
       break;
      }
      previous=next;
-     velocity=velocity.scale(0.999D).add(0.0D,-gravity*0.1D,0.0D);
-     if(previous.distanceTo(worldPos)>120.0D)break;
+     velocity=velocity.scale(0.99D).add(0.0D,-gravity*0.15D,0.0D);
+     if(previous.distanceTo(worldPos)>96.0D)break;
     }
    }
   }

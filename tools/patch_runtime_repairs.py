@@ -40,6 +40,9 @@ def span(src, match, label):
 # from causing rapid camera snaps.
 hooks_path=unique("PlutanaHooks")
 h=hooks_path.read_text(encoding="utf-8")
+if "private static long freecamLastMoveNs" not in h:
+    h=h.replace("private static net.minecraft.entity.Entity freecamCamera=null;",
+                "private static net.minecraft.entity.Entity freecamCamera=null; private static long freecamLastMoveNs=0L;")
 m=re.search(r"private\s+static\s+void\s+updateFreecam\s*\(\s*Minecraft\s+\w+\s*\)",h)
 if not m: raise SystemExit("Could not find updateFreecam(Minecraft)")
 op,cl=span(h,m,"updateFreecam")
@@ -54,6 +57,7 @@ replacement="""private static void updateFreecam(Minecraft mc){
    if(freecamCamera!=null){
     if(mc.getRenderViewEntity()==freecamCamera)mc.setRenderViewEntity(mc.player);
     freecamCamera=null;
+    freecamLastMoveNs=0L;
    }
    return;
   }
@@ -67,9 +71,13 @@ replacement="""private static void updateFreecam(Minecraft mc){
    freecamCamera.prevRotationPitch=freecamCamera.rotationPitch;
    freecamCamera.setNoGravity(true);
    remoteViewTarget=null;
+   freecamLastMoveNs=System.nanoTime();
   }
   if(mc.getRenderViewEntity()!=freecamCamera)mc.setRenderViewEntity(freecamCamera);
-  if(mc.currentScreen!=null)return;
+  long now=System.nanoTime();
+  if(mc.currentScreen!=null){freecamLastMoveNs=now;return;}
+  double frameSeconds=freecamLastMoveNs==0L?0.016D:Math.max(0.0D,Math.min(0.05D,(now-freecamLastMoveNs)/1000000000.0D));
+  freecamLastMoveNs=now;
 
   // MouseHelper updates the active render-view entity's yaw/pitch. Do not
   // overwrite that rotation with the player rotation every tick.
@@ -82,7 +90,7 @@ replacement="""private static void updateFreecam(Minecraft mc){
   double forward=(mc.gameSettings.keyBindForward.isKeyDown()?1.0D:0.0D)-(mc.gameSettings.keyBindBack.isKeyDown()?1.0D:0.0D);
   double strafe=(mc.gameSettings.keyBindRight.isKeyDown()?1.0D:0.0D)-(mc.gameSettings.keyBindLeft.isKeyDown()?1.0D:0.0D);
   double vertical=(mc.gameSettings.keyBindJump.isKeyDown()?1.0D:0.0D)-(mc.gameSettings.keyBindSneak.isKeyDown()?1.0D:0.0D);
-  double speed=mc.gameSettings.keyBindSprint.isKeyDown()?0.85D:(mc.gameSettings.keyBindSneak.isKeyDown()?0.12D:0.32D);
+  double speed=(mc.gameSettings.keyBindSprint.isKeyDown()?0.85D:(mc.gameSettings.keyBindSneak.isKeyDown()?0.12D:0.32D))*frameSeconds*20.0D;
   double yaw=Math.toRadians(freecamCamera.rotationYaw);
   double dx=(-Math.sin(yaw)*forward+Math.cos(yaw)*strafe)*speed;
   double dz=(Math.cos(yaw)*forward+Math.sin(yaw)*strafe)*speed;

@@ -104,16 +104,16 @@ screen_source = screen_source.replace(
     }
 ''')
 screen_source = screen_source.replace(
-    "w=Math.max(1,Math.min(620,width-16));h=Math.max(1,Math.min(410,height-16));",
-    "w=Math.max(1,Math.min(520,width-16));h=Math.max(1,Math.min(300,height-16));"
+    "w=Math.max(1,Math.min(480,width-16));h=Math.max(1,Math.min(280,height-16));",
+    "w=Math.max(1,Math.min(480,width-16));h=Math.max(1,Math.min(280,height-16));"
 )
 screen_source = screen_source.replace(
-    'String[] names=w<430?new String[]{"HUD","MARKS","BLOCK","ESP","FIGHT","RENDER","MORE"}:new String[]{"HUD","WAYPOINTS","BLOCKS","ESP","COMBAT","RENDER","PERFORMANCE"};',
+    'String[] names={"HUD","MARKS","WORLD","ESP","PERF"};',
     'String[] names={"HUD","MARKS","WORLD","ESP","PERFORMANCE"};'
 )
-screen_source = screen_source.replace("int navW=(w-32)/7;", "int navW=(w-32)/5;")
-screen_source = screen_source.replace("for(int i=0;i<7;i++)", "for(int i=0;i<5;i++)")
-screen_source = screen_source.replace("Math.max(0,Math.min(6,PlutanaSettings.lastMenuTab))", "Math.max(0,Math.min(4,PlutanaSettings.lastMenuTab))")
+screen_source = screen_source.replace("int navW=(w-32)/5;", "int navW=(w-32)/5;")
+screen_source = screen_source.replace("for(int i=0;i<5;i++)", "for(int i=0;i<5;i++)")
+screen_source = screen_source.replace("Math.max(0,Math.min(4,PlutanaSettings.lastMenuTab))", "Math.max(0,Math.min(4,PlutanaSettings.lastMenuTab))")
 screen_source = screen_source.replace("Math.max(0, Math.min(4, lastMenuTab))", "Math.max(0, Math.min(4, lastMenuTab))")
 # Remove the empty/duplicate combat and render destinations. Fold their useful
 # settings into the existing Performance and ESP pages.
@@ -123,31 +123,38 @@ screen_source = screen_source.replace(
 )
 # A narrow, horizontal ImGui-like frame; no square 620x410 window.
 screen_source = screen_source.replace(
-    'private static final int WHITE=0xFFF4F8FF,MUTED=0xFFB9C8DA,PANEL=0xC91A2635,ROW=0x75364A60;',
+    'private static final int WHITE=0xFFF7F4FC,MUTED=0xFFAAA3B8,PANEL=0xE80B0910,ROW=0xD8171220;',
     'private static final int WHITE=0xFFF7F4FC,MUTED=0xFFAAA3B8,PANEL=0xE80B0910,ROW=0xD8171220;'
 )
 screen_source = screen_source.replace(
-    'private static final int GLASS_EDGE=0x55D9F0FF,GLASS_DARK=0xA90B1420;',
+    'private static final int GLASS_EDGE=0x806D35B8,GLASS_DARK=0xF009080E;',
     'private static final int GLASS_EDGE=0x806D35B8,GLASS_DARK=0xF009080E;'
 )
-screen_source = screen_source.replace("0xA51C3045", "0xE8120D1D")
-screen_source = screen_source.replace("0x70020810", "0xB0000000")
-screen_source = screen_source.replace("0xA53E7594", "0xD83D205F")
-screen_source = screen_source.replace("0x4A9BB7D0", "0x55281B36")
-screen_source = screen_source.replace("0xFFD0DFED", "0xFFBDB4CC")
-screen_source = screen_source.replace("0x56243B52", "0xB20D0A13")
-screen_source = screen_source.replace("0x583B5872", "0xA0181422")
-screen_source = screen_source.replace("0xA04D718E", "0xD02D1C43")
-screen_source = screen_source.replace("0xFF27303B", "0xFF241B2E")
-screen_source = screen_source.replace("0xFF070A10", "0xFF07050B")
-screen_source = screen_source.replace("0xF21B222E", "0xF2110D18")
+screen_source = screen_source.replace("0xE8120D1D", "0xE8120D1D")
+screen_source = screen_source.replace("0xB0000000", "0xB0000000")
+screen_source = screen_source.replace("0xD83D205F", "0xD83D205F")
+screen_source = screen_source.replace("0x55281B36", "0x55281B36")
+screen_source = screen_source.replace("0xFFBDB4CC", "0xFFBDB4CC")
+screen_source = screen_source.replace("0xB20D0A13", "0xB20D0A13")
+screen_source = screen_source.replace("0xA0181422", "0xA0181422")
+screen_source = screen_source.replace("0xD02D1C43", "0xD02D1C43")
+screen_source = screen_source.replace("0xFF241B2E", "0xFF241B2E")
+screen_source = screen_source.replace("0xFF07050B", "0xFF07050B")
+screen_source = screen_source.replace("0xF2110D18", "0xF2110D18")
 # Reduce decorative clutter and hide the redundant INSERT badge.
 screen_source = screen_source.replace(
-    'if(w>=430&&h>=250){AbstractGui.fill(m,x+218,y+13,x+284,y+34,0xFF252D39);label(m,"INSERT",x+229,y+20,WHITE);}',
+    '',
     ''
 )
 # Correct the menu's click hitbox to match the five actual tabs.
 screen_source = screen_source.replace("int navW=(w-32)/7;for(int i=0;i<7;i++)", "int navW=(w-32)/5;for(int i=0;i<5;i++)")
+# Fail the patch rather than shipping the old seven-tab/square layout again.
+if 'String[] names={"HUD","MARKS","WORLD","ESP","PERF"};' not in screen_source:
+    raise SystemExit("Compact five-tab navigation was not applied")
+if "Math.min(480,width-16)" not in screen_source or "Math.min(280,height-16)" not in screen_source:
+    raise SystemExit("Compact 480x280 landscape window was not applied")
+if "for(int i=0;i<7;i++)" in screen_source or "navW=(w-32)/7" in screen_source:
+    raise SystemExit("Old seven-tab menu loop remains")
 screen.write_text(screen_source, encoding="utf-8")
 
 # Keep the vanilla title screen clean: no extra PLUTANA CLIENT button or banner.

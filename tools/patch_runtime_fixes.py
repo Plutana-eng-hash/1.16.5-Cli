@@ -282,9 +282,13 @@ for old_text,new_text in replacements_ui.items():
     if old_text in s:
         s=s.replace(old_text,new_text,1)
 if "roundRect(m,contentL+6,ry,contentR-10,ry+42,6" not in s:
-    s,n=re.subn(r'AbstractGui\.fill\(m,contentL\+6,ry,contentR-10,ry\+42,(hot\?[^;]+)\);',
-                r'roundRect(m,contentL+6,ry,contentR-10,ry+42,6,\1);',s,count=1)
-    if n!=1: raise SystemExit("Could not round the generated setting-card backgrounds")
+    # MCP source variants have changed card insets and ternary palette values.
+    # Match the setting-row geometry, not a brittle exact color expression.
+    card_pattern = r'AbstractGui\.fill\(m,(contentL\+\d+),ry,(contentR-\d+),ry\+42,([^;]+)\);'
+    def round_card(match):
+        return 'roundRect(m,' + match.group(1) + ',ry,' + match.group(2) + ',ry+42,6,' + match.group(3) + ');'
+    s,n=re.subn(card_pattern,round_card,s,count=1)
+    if n!=1: raise SystemExit("Could not identify the generated setting-card background geometry")
 # Remove the redundant in-menu shortcut banner; the Insert key remains the actual shortcut.
 s = s.replace('  label(m,"PLUTANA CLIENT",contentL+5,y+14,WHITE);label(m,"Insert  •  Toggle menu",contentL+5,y+31,MUTED);', '')
 # Compact the overall panel and reclaim the space previously occupied by the banner.

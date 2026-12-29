@@ -224,6 +224,20 @@ if "private void roundRect(MatrixStack" not in s:
     anchor = "private void panel(MatrixStack m,"
     if s.count(anchor) != 1: raise SystemExit("Could not add rounded toggle helper")
     s = s.replace(anchor, helper + " " + anchor, 1)
+if "private int settingAccent(String name)" not in s:
+    anchor = "private void panel(MatrixStack m,"
+    if s.count(anchor) != 1: raise SystemExit("Could not add category toggle palette")
+    accent = """private int settingAccent(String name){
+ String n=name==null?"":name.toLowerCase(java.util.Locale.ROOT);
+ if(n.contains("player"))return 0xFF55A7FF;
+ if(n.contains("mob"))return 0xFF54C98A;
+ if(n.contains("chest")||n.contains("container"))return 0xFFE5AE52;
+ if(n.contains("ore")||n.contains("spawner")||n.contains("portal"))return 0xFFFF8B62;
+ if(n.contains("tracer")||n.contains("item"))return 0xFF48C7D8;
+ return 0xFF9B72E8;
+}
+"""
+    s = s.replace(anchor, accent + " " + anchor, 1)
 old = 'if(r.type==0){if(hasChildren(r))label(m,expandedRows.contains(r.n)?"v":">",contentR-84,ry+16,MUTED);int sx=contentR-58;AbstractGui.fill(m,sx,ry+11,sx+39,ry+31,r.on?0xFF9565E8:0xFF292333);AbstractGui.fill(m,r.on?sx+21:sx+3,ry+13,r.on?sx+35:sx+17,ry+29,0xFFF4FAFF);}'
 new = 'if(r.type==0){if(hasChildren(r))label(m,expandedRows.contains(r.n)?"v":">",contentR-84,ry+16,MUTED);int sx=contentR-58;roundRect(m,sx,ry+12,sx+40,ry+30,9,r.on?0xFF9565E8:0xFF292333);roundRect(m,r.on?sx+22:sx+2,ry+14,r.on?sx+38:sx+18,ry+28,7,0xFFF8F6FF);}'
 if old in s: s = s.replace(old, new, 1)

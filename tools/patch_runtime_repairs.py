@@ -159,6 +159,22 @@ if len(turn_calls)!=1:
 turn_end=turn_calls[0].end()
 if "PlutanaHooks.tickFreecam(this);" not in minecraft_src:
     minecraft_src=minecraft_src[:turn_end]+"\n        PlutanaHooks.tickFreecam(this);"+minecraft_src[turn_end:]
+
+# Detached Freecam must never send a stale crosshair target to the server.
+# Vanilla clickMouse() normally attacks the objectMouseOver entity directly;
+# while the camera is detached, skip that attack input entirely.
+attack_guard="PLUTANA_FREECAM_ATTACK_GUARD"
+if attack_guard not in minecraft_src:
+    attack_candidates=[]
+    for attack_method in re.finditer(r"(?:(?:private|protected|public)\\s+)?void\\s+[A-Za-z_$][\\w$]*\\s*\\([^)]*\\)",minecraft_src):
+        attack_open,attack_close=span(minecraft_src,attack_method,"Minecraft click attack")
+        attack_body=minecraft_src[attack_open+1:attack_close]
+        if "attackEntity(" in attack_body and "objectMouseOver" in attack_body:
+            attack_candidates.append((attack_open,attack_close))
+    if len(attack_candidates)!=1:
+        raise SystemExit("Expected one Minecraft clickMouse attack path for Freecam guard; found "+str(len(attack_candidates)))
+    attack_open,attack_close=attack_candidates[0]
+    minecraft_src=minecraft_src[:attack_open+1]+"\\n        /* "+attack_guard+" */ if (com.plutana.client.PlutanaSettings.renderFreecam) return;\\n"+minecraft_src[attack_open+1:]
 minecraft_path.write_text(minecraft_src,encoding="utf-8")
 
 

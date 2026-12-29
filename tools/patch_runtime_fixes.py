@@ -133,10 +133,21 @@ for m in reversed(render):
         e = e[:op+1] + code + e[op+1:]
 renderer.write_text(e, encoding="utf-8")
 
+# Expose the entity ESP master switch and its three actual render modes. Without
+# these controls the renderer's default entityEsp=false / espMode=0 made the
+# existing box and skeleton code unreachable from the menu.
 # Remove the obsolete CameraNoClip menu row; Freecam remains independently
 # available. Also use truthful wording for the local-player radar finder.
 screen = unique("PlutanaScreen")
 s = screen.read_text(encoding="utf-8")
+esp_anchor = '   t("Players","Highlight nearby player entities"'
+if esp_anchor not in s:
+    raise SystemExit("ESP player toggle anchor missing")
+esp_controls = '''   t("Entity ESP","Enable player and mob box or skeleton rendering",PlutanaSettings.entityEsp,()->PlutanaSettings.entityEsp=!PlutanaSettings.entityEsp);
+   dropdown("ESP mode","Choose bounding boxes or bone-style skeleton lines",new String[]{"Glow","Boxes","Bones"},PlutanaSettings.espMode,()->{PlutanaSettings.espMode=(PlutanaSettings.espMode+1)%3;});
+'''
+if "t(\"Entity ESP\"" not in s:
+    s = s.replace(esp_anchor, esp_controls + esp_anchor, 1)
 s, removed = re.subn(r'(?m)^\s*t\("CameraNoClip"[^;]*;\s*\n?', '', s)
 if removed == 0 and 't("CameraNoClip"' in s:
     raise SystemExit("Could not remove CameraNoClip row cleanly")

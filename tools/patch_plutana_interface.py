@@ -45,7 +45,7 @@ screen.write_text(s, encoding="utf-8")
 
 settings = locate("PlutanaSettings")
 p = settings.read_text(encoding="utf-8")
-p = p.replace("public static int accentColorIndex = 5;", "public static int accentColorIndex = 3;")
+p = p.replace("public static int accentColorIndex = 5;", "public static int accentColorIndex = 0;")
 p = p.replace('p.getProperty("visuals.accentColor", "3")', 'p.getProperty("visuals.accentColor", "0")')
 p = p.replace("{{80,190,255},{180,110,255},{255,190,70},{100,230,150},{255,255,255},{255,100,130}}",
               "{{180,105,255},{205,145,255},{145,90,220},{245,245,250},{135,120,155},{225,205,245}}")

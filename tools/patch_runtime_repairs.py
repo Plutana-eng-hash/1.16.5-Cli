@@ -154,6 +154,7 @@ network.write_text(n,encoding="utf-8")
 
 # Enforce the exact requested visual palette and remove tab glyphs.
 screen_src=screen_path.read_text(encoding="utf-8")
+screen_src=screen_src.replace("Mark distant players detected from world events","Show nearby loaded players on the radar")
 screen_src=screen_src.replace("PANEL=0xC91A2635,ROW=0x75364A60","PANEL=0xF00A0A0F,ROW=0xFF17151F")
 screen_src=screen_src.replace("GLASS_EDGE=0x55D9F0FF,GLASS_DARK=0xA90B1420","GLASS_EDGE=0x557B52B8,GLASS_DARK=0xE009090D")
 screen_src=screen_src.replace('String[] marks={"■","●","◆","●","★","◉","▣"};','String[] marks={"","","","","","",""};')

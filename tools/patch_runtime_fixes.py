@@ -272,7 +272,11 @@ replacements_ui = {
  'AbstractGui.fill(m,contentL,top,contentR,bottom,0x6D172638);':'roundRect(m,contentL,top,contentR,bottom,7,0x6D172638);',
  'AbstractGui.fill(m,contentL+6,ry,contentR-10,ry+42,hot?0xB02B1B3A:0x99130F1B);':'roundRect(m,contentL+6,ry,contentR-10,ry+42,6,hot?0xB02B1B3A:0x99130F1B);',
  'AbstractGui.fill(m,sx,ry+9,contentR-18,ry+33,0xFF292333);':'roundRect(m,sx,ry+9,contentR-18,ry+33,5,0xFF292333);',
- 'AbstractGui.fill(m,contentR-5,top+3,contentR-2,bottom-3,0xFF1C2B39);AbstractGui.fill(m,contentR-6,ty,contentR-1,ty+thumb,ac);':'roundRect(m,contentR-5,top+3,contentR-2,bottom-3,2,0xFF1C2B39);roundRect(m,contentR-6,ty,contentR-1,ty+thumb,2,ac);'
+ 'AbstractGui.fill(m,contentR-5,top+3,contentR-2,bottom-3,0xFF1C2B39);AbstractGui.fill(m,contentR-6,ty,contentR-1,ty+thumb,ac);':'roundRect(m,contentR-5,top+3,contentR-2,bottom-3,2,0xFF1C2B39);roundRect(m,contentR-6,ty,contentR-1,ty+thumb,2,ac);',
+ 'AbstractGui.fill(m,rail,y+2,rail+railW,y+h-2,0xE00B0911);':'roundRect(m,rail,y+2,rail+railW,y+h-2,7,0xE00B0911);',
+ 'AbstractGui.fill(m,x+2,y+2,x+w-2,header,0xD00D0A16);':'roundRect(m,x+2,y+2,x+w-2,header,7,0xD00D0A16);',
+ 'AbstractGui.fill(m,x+2,y+2,x+5,header,ac);':'roundRect(m,x+2,y+2,x+5,header,2,ac);',
+ 'AbstractGui.fill(m,contentL,top,contentR,top+1,0x42FFFFFF);':'roundRect(m,contentL+2,top,contentR-2,top+2,2,0x42FFFFFF);'
 }
 for old_text,new_text in replacements_ui.items():
     if old_text in s:

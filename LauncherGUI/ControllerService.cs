@@ -12,7 +12,7 @@ internal sealed class ControllerService : IDisposable
     private readonly object gate = new();
     private IntPtr controller;
     private int activeIndex = -1;
-    private bool enabled, w, a, s, d, attack, use;
+    private bool enabled = true, w, a, s, d, attack, use;
     private uint previousButtons;
     private readonly Dictionary<string, bool> mappedHeld = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, int> bindings = new(StringComparer.OrdinalIgnoreCase)
@@ -283,8 +283,19 @@ internal sealed class ControllerService : IDisposable
         GetWindowThreadProcessId(hwnd, out uint pid);
         try
         {
-            string name = Process.GetProcessById((int)pid).ProcessName;
-            return name.Equals("javaw", StringComparison.OrdinalIgnoreCase) || name.Equals("java", StringComparison.OrdinalIgnoreCase);
+            using Process process = Process.GetProcessById((int)pid);
+            string name = process.ProcessName;
+            // The standalone launcher starts java.exe (not necessarily javaw.exe).
+            // Some distributions wrap the game window, so also accept a clearly
+            // identified Minecraft window rather than silently dropping all input.
+            if (name.Equals("java", StringComparison.OrdinalIgnoreCase)
+                || name.Equals("javaw", StringComparison.OrdinalIgnoreCase)
+                || name.Equals("minecraft", StringComparison.OrdinalIgnoreCase)
+                || name.Equals("lwjgl", StringComparison.OrdinalIgnoreCase))
+                return true;
+            var title = new System.Text.StringBuilder(256);
+            GetWindowText(hwnd, title, title.Capacity);
+            return title.ToString().Contains("Minecraft", StringComparison.OrdinalIgnoreCase);
         }
         catch { return false; }
     }
@@ -321,7 +332,7 @@ internal sealed class ControllerService : IDisposable
     }
     private static void SendMouseMove(int x, int y)
     {
-        var input = new INPUT { type = 0, U = new InputUnion { mi = new MOUSEINPUT { dx = x, dy = y, dwFlags = 0x0001 } } };
+        var input = new INPUT { type = 0, U = new InputUnion { mi = new MOUSEINPUT { dx = x, dy = y, dwFlags = 0x0001 | 0x2000 } } };
         SendInput(1, new[] { input }, Marshal.SizeOf<INPUT>());
     }
     private static void MouseWheel(int amount)
@@ -362,5 +373,6 @@ internal sealed class ControllerService : IDisposable
     [DllImport("SDL2.dll", CallingConvention=CallingConvention.Cdecl)] private static extern IntPtr SDL_GetError();
     [DllImport("user32.dll")] private static extern uint SendInput(uint n, INPUT[] inputs, int size);
     [DllImport("user32.dll")] private static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetWindowText(IntPtr hwnd, System.Text.StringBuilder text, int maxCount);
     [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint pid);
 }

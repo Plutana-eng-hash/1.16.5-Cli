@@ -150,7 +150,7 @@ u=screen_path.read_text(encoding="utf-8")
 tab_matches = list(re.finditer(r'String\[\]\s+names\s*=\s*[^;]+;', u))
 if len(tab_matches) != 1:
     raise SystemExit("ESP tab names: expected one tab-name declaration, found " + str(len(tab_matches)))
-tab_decl = 'String[] names=w<560?new String[]{"HUD","MARKS","BLOCK","ESP","COMBAT","RENDER","MORE"}:new String[]{"HUD","WAYPOINTS","BLOCKS","ESP","COMBAT","RENDER","PERFORMANCE"};'
+tab_decl = 'String[] names=w<560?new String[]{"HUD","Marks","Block","ESP","Combat","Render","More"}:new String[]{"HUD","Waypoints","Blocks","ESP","Combat","Render","Performance"};'
 u = u[:tab_matches[0].start()] + tab_decl + u[tab_matches[0].end():]
 u = re.sub(r"\\n\s*(?=String\[\]\s+marks\s*=)", "\n  ", u, count=1)
 u=once(u,
@@ -185,6 +185,25 @@ u=once(u,
    t("Cave Viewer","Enable cave visibility with persistent night vision",PlutanaSettings.caveViewer,()->PlutanaSettings.caveViewer=!PlutanaSettings.caveViewer);""",
 'ESP tab controls')
 
+
+# Give other main toggles their own expandable option groups as well.
+extra=[
+('t("Beacon light columns","Show glowing particle beams at visible waypoints",PlutanaSettings.waypointBeacons,()->PlutanaSettings.waypointBeacons=!PlutanaSettings.waypointBeacons);',
+ 'ot("Waypoint HUD","Beacon light columns","Show glowing particle beams at visible waypoints",PlutanaSettings.waypointBeacons,()->PlutanaSettings.waypointBeacons=!PlutanaSettings.waypointBeacons);'),
+('t("Include glass","Also reveal glass, stained glass and glass panes",PlutanaSettings.xrayGlass,()->{PlutanaSettings.xrayGlass=!PlutanaSettings.xrayGlass;if(minecraft.worldRenderer!=null)minecraft.worldRenderer.loadRenderers();});',
+ 'ot("X-ray","Include glass","Also reveal glass, stained glass and glass panes",PlutanaSettings.xrayGlass,()->{PlutanaSettings.xrayGlass=!PlutanaSettings.xrayGlass;if(minecraft.worldRenderer!=null)minecraft.worldRenderer.loadRenderers();});'),
+('dropdown("Highlight animation","Choose how the targeted block outline animates",new String[]{"Static","Pulse","Rainbow"},PlutanaSettings.outlineAnimation,()->{PlutanaSettings.outlineAnimation=(PlutanaSettings.outlineAnimation+1)%3;});',
+ 'od("Block outline","Highlight animation","Choose how the targeted block outline animates",new String[]{"Static","Pulse","Rainbow"},PlutanaSettings.outlineAnimation,()->{PlutanaSettings.outlineAnimation=(PlutanaSettings.outlineAnimation+1)%3;});'),
+('a("Choose outline color","Open the block outline color wheel",()->{pickerOutline=true;pickerWaypoint=false;int[] c=PlutanaSettings.outline();pendingAccent=(c[0]<<16)|(c[1]<<8)|c[2];pickerOpen=true;});',
+ 'oa("Block outline","Choose outline color","Open the block outline color wheel",()->{pickerOutline=true;pickerWaypoint=false;int[] c=PlutanaSettings.outline();pendingAccent=(c[0]<<16)|(c[1]<<8)|c[2];pickerOpen=true;});')
+]
+for old_text,new_text in extra:
+    if old_text not in u: raise SystemExit("Expandable menu: missing related option: "+old_text[:70])
+    u=u.replace(old_text,new_text)
+# The title bar uses compact title-case branding; the version subtitle is omitted.
+u=u.replace('label(m,"PLUTANA",x+40,y+12,WHITE);label(m,"CLIENT  •  1.16.5",x+40,y+28,MUTED);',
+            'label(m,"Plutana",x+40,y+18,WHITE);')
+
 # Turn the flat ESP list into expandable module rows. Each child remains a real
 # setting row, but is only visible while its owning module is expanded.
 row_pattern = 'private static class Row {String n,d;int y,value,min,max,type;boolean toggle,on;String[] options;Runnable run;Row(String n,String d,boolean t,boolean o,Runnable r){this.n=n;this.d=d;toggle=t;on=o;run=r;type=t?0:1;}}'
@@ -200,6 +219,7 @@ methods_anchor = 'private void a(String n,String d,Runnable r){rows.add(new Row(
 methods_added = methods_anchor + '''
  private void ot(String parent,String n,String d,boolean v,Runnable r){Row q=new Row(n,d,true,v,r);q.parent=parent;rows.add(q);}
  private void oa(String parent,String n,String d,Runnable r){Row q=new Row(n,d,false,false,r);q.parent=parent;rows.add(q);}
+ private void od(String parent,String n,String d,String[] options,int value,Runnable r){Row q=new Row(n,d,false,false,r);q.parent=parent;q.type=2;q.options=options;q.value=value;rows.add(q);}
  private boolean hasChildren(Row row){for(Row q:rows)if(row.n.equals(q.parent))return true;return false;}
  private boolean rowVisible(Row row){String p=row.parent;int guard=0;while(p!=null&&guard++<rows.size()){if(!expandedRows.contains(p))return false;Row owner=null;for(Row q:rows)if(q.n.equals(p)){owner=q;break;}if(owner==null)return false;p=owner.parent;}return true;}
  private List<Row> visibleRows(){List<Row> out=new ArrayList<Row>();for(Row q:rows)if(rowVisible(q))out.add(q);return out;}
@@ -207,7 +227,7 @@ methods_added = methods_anchor + '''
 if u.count(methods_anchor) != 1:
     raise SystemExit("Expandable menu: row helper anchor mismatch")
 u = u.replace(methods_anchor, methods_added)
-u = u.replace('rows.size()*49-(bottom-top-12)', 'visibleRows().size()*49-(bottom-top-12)')
+u = u.replace('rows.size()*49-(bottom-top-12)', 'visibleRows().size()*42-(bottom-top-12)')
 u = u.replace('for(Row r:rows){r.y=ry;', 'for(Row r:visibleRows()){r.y=ry;')
 u = u.replace('for(Row r:rows)if(my>=r.y&&my<=r.y+42){', 'for(Row r:visibleRows())if(my>=r.y&&my<=r.y+42){')
 click_old = 'if(r.type==3){sliderMode=rows.indexOf(r);updateMenuSlider(r,mx,contentR);return true;}if(r.type==2){'

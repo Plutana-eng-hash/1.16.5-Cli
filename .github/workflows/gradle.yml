@@ -2,7 +2,7 @@ name: Build Standalone Plutana Minecraft 1.16.5 Client
 
 on:
   push:
-    branches: [main]
+    branches: [main, fix/native-controller-support]
   pull_request:
   workflow_dispatch:
 

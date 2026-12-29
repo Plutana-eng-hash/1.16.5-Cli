@@ -52,25 +52,20 @@ new='''   a("＋  Add waypoint here","Create a named marker at your current posi
 if old not in u: raise SystemExit("Waypoint UI anchor not found")
 u=u.replace(old,new,1)
 # Waypoint management input and save button; reserve bottom area for these controls.
-old='''@Override protected void init(){w=Math.max(1,Math.min(480,width-16));h=Math.max(1,Math.min(280,height-16));x=(width-w)/2;y=(height-h)/2;top=y+(h<250?108:129);bottom=y+h-24;build();}'''
-new='''@Override protected void init(){w=Math.max(1,Math.min(480,width-16));h=Math.max(1,Math.min(280,height-16));x=(width-w)/2;y=(height-h)/2;top=y+(h<250?108:129);bottom=y+h-(tab==1?58:24);build();if(tab==1){waypointNameInput=new TextFieldWidget(font,x+16,y+h-43,Math.max(90,w-142),20,new StringTextComponent("Waypoint name"));waypointNameInput.setMaxStringLength(32);PlutanaSettings.Waypoint selected=PlutanaSettings.selected();waypointNameInput.setText(selected==null?"":selected.name);addButton(waypointNameInput);addButton(new Button(x+w-118,y+h-44,102,22,new StringTextComponent("SAVE NAME"),b->{PlutanaSettings.Waypoint wp=PlutanaSettings.selected();if(wp!=null&&waypointNameInput!=null&&!waypointNameInput.getText().trim().isEmpty())wp.name=waypointNameInput.getText().trim();PlutanaSettings.save();build();}));}else waypointNameInput=null;}'''
-new='''@Override protected void init(){w=Math.max(1,Math.min(480,width-16));h=Math.max(1,Math.min(280,height-16));x=(width-w)/2;y=(height-h)/2;top=y+(h<250?108:129);bottom=y+h-(tab==1?58:24);build();if(tab==1){waypointNameInput=new TextFieldWidget(font,x+16,y+h-43,Math.max(90,w-142),20,new StringTextComponent("Waypoint name"));waypointNameInput.setMaxStringLength(32);PlutanaSettings.Waypoint selected=PlutanaSettings.selected();waypointNameInput.setText(selected==null?"":selected.name);addButton(waypointNameInput);addButton(new Button(x+w-118,y+h-44,102,22,new StringTextComponent("SAVE NAME"),b->{PlutanaSettings.Waypoint wp=PlutanaSettings.selected();if(wp!=null&&waypointNameInput!=null&&!waypointNameInput.getText().trim().isEmpty())wp.name=waypointNameInput.getText().trim();PlutanaSettings.save();build();}));}else waypointNameInput=null;}'''
+old='''@Override protected void init(){w=Math.max(1,Math.min(620,width-16));h=Math.max(1,Math.min(410,height-16));x=(width-w)/2;y=(height-h)/2;top=y+(h<250?108:129);bottom=y+h-24;build();}'''
+new='''@Override protected void init(){w=Math.max(1,Math.min(620,width-16));h=Math.max(1,Math.min(410,height-16));x=(width-w)/2;y=(height-h)/2;top=y+(h<250?108:129);bottom=y+h-(tab==1?58:24);build();if(tab==1){waypointNameInput=new TextFieldWidget(font,x+16,y+h-43,Math.max(90,w-142),20,new StringTextComponent("Waypoint name"));waypointNameInput.setMaxStringLength(32);PlutanaSettings.Waypoint selected=PlutanaSettings.selected();waypointNameInput.setText(selected==null?"":selected.name);addButton(waypointNameInput);addButton(new Button(x+w-118,y+h-44,102,22,new StringTextComponent("SAVE NAME"),b->{PlutanaSettings.Waypoint wp=PlutanaSettings.selected();if(wp!=null&&waypointNameInput!=null&&!waypointNameInput.getText().trim().isEmpty())wp.name=waypointNameInput.getText().trim();PlutanaSettings.save();build();}));}else waypointNameInput=null;}'''
+new='''@Override protected void init(){w=Math.max(1,Math.min(620,width-16));h=Math.max(1,Math.min(410,height-16));x=(width-w)/2;y=(height-h)/2;top=y+(h<250?108:129);bottom=y+h-(tab==1?58:24);build();if(tab==1){waypointNameInput=new TextFieldWidget(font,x+16,y+h-43,Math.max(90,w-142),20,new StringTextComponent("Waypoint name"));waypointNameInput.setMaxStringLength(32);PlutanaSettings.Waypoint selected=PlutanaSettings.selected();waypointNameInput.setText(selected==null?"":selected.name);addButton(waypointNameInput);addButton(new Button(x+w-118,y+h-44,102,22,new StringTextComponent("SAVE NAME"),b->{PlutanaSettings.Waypoint wp=PlutanaSettings.selected();if(wp!=null&&waypointNameInput!=null&&!waypointNameInput.getText().trim().isEmpty())wp.name=waypointNameInput.getText().trim();PlutanaSettings.save();build();}));}else waypointNameInput=null;}'''
 if old not in u: raise SystemExit("Screen init anchor missing")
 u=u.replace(old,new,1)
 u=u.replace("int contentTop=y+(h<250?78:91),contentBottom=y+h-16;","int contentTop=y+(h<250?78:91),contentBottom=y+h-(tab==1?50:16);",1)
-# Add fill/opacity controls immediately before the unique outline animation action.
-# This is resilient to the surrounding tab grouping and wording changes.
-anchor = 'a("Outline animation: "+new String[]{"Static","Pulse","Rainbow"}[PlutanaSettings.outlineAnimation]'
-if anchor not in u:
-    anchor = 'a("Highlight animation: "+new String[]{"Static","Pulse","Rainbow"}[PlutanaSettings.outlineAnimation]'
-if anchor in u and "Filled highlight" not in u:
-    additions = """t("Filled highlight","Fill the selected block shape with a transparent color",PlutanaSettings.outlineFillEnabled,()->PlutanaSettings.outlineFillEnabled=!PlutanaSettings.outlineFillEnabled);
+# Add fill and opacity controls while the World tab is still in its original feature layout.
+old='''   a("Highlight animation: "+new String[]{"Static","Pulse","Rainbow"}[PlutanaSettings.outlineAnimation],"Cycle animated targeted-block outline styles",()->{PlutanaSettings.outlineAnimation=(PlutanaSettings.outlineAnimation+1)%3;});'''
+new='''   t("Filled highlight","Fill the selected block shape with a transparent color",PlutanaSettings.outlineFillEnabled,()->PlutanaSettings.outlineFillEnabled=!PlutanaSettings.outlineFillEnabled);
    a("Fill transparency: "+(100-PlutanaSettings.outlineFillAlpha)+"%","Cycle the fill opacity",()->{int[] v={15,25,35,45,55,65,75,85,90};int i=0;while(i<v.length&&v[i]!=PlutanaSettings.outlineFillAlpha)i++;PlutanaSettings.outlineFillAlpha=v[(i+1)%v.length];});
    a("Line opacity: "+PlutanaSettings.outlineLineAlpha+"%","Cycle the outline opacity",()->{int[] v={25,40,55,70,85,100};int i=0;while(i<v.length&&v[i]!=PlutanaSettings.outlineLineAlpha)i++;PlutanaSettings.outlineLineAlpha=v[(i+1)%v.length];});
-   """
-    u = u.replace(anchor, additions + anchor, 1)
-else:
-    print("WARNING: optional fill/opacity menu anchor missing; keeping the default outline controls.")
+   a("Highlight animation: "+new String[]{"Static","Pulse","Rainbow"}[PlutanaSettings.outlineAnimation],"Cycle animated targeted-block outline styles",()->{PlutanaSettings.outlineAnimation=(PlutanaSettings.outlineAnimation+1)%3;});'''
+if old not in u: raise SystemExit("Block highlight controls anchor missing")
+u=u.replace(old,new,1)
 # fix footer content bottom in mouse click hit test to keep widgets clickable
 u=u.replace("int left=x+16,leftW=w-32,mid=left,midW=leftW,ct=y+91,cb=y+h-38;","int left=x+16,leftW=w-32,mid=left,midW=leftW,ct=y+91,cb=y+h-(tab==1?58:38);",1)
 # Ensure tab switching rebuilds widget tree via screen re-init, otherwise controls remain stale

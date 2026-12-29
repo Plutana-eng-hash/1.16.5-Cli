@@ -35,9 +35,13 @@ for i in range(start, len(source)):
 if end < 0:
     raise SystemExit("Could not find end of MainMenuScreen.render")
 body = source[start + 1:end]
-bg = re.search(r"(?:this\s*\.\s*)?renderBackground\s*\(\s*" + re.escape(name) + r"\s*\)\s*;", body)
-if not bg:
-    raise SystemExit("Could not find the vanilla background draw inside MainMenuScreen.render")
+# Prefer to replace the panorama immediately after its background call. MCP mappings
+# differ slightly between 1.16.5 snapshots, so accept common background/panorama names.
+bg = re.search(
+    r"(?:this\\s*\\.\\s*)?(?:renderBackground|renderPanorama|renderSkybox)\\s*\\(\\s*" +
+    re.escape(name) + r"(?:\\s*,[^)]*)?\\)\\s*;",
+    body
+)
 insert = """
         // plutanaDirtMenuBackground: replace the panorama, but keep menu text and buttons.
         net.minecraft.client.Minecraft.getInstance().getTextureManager().bindTexture(
@@ -45,7 +49,16 @@ insert = """
         net.minecraft.client.gui.AbstractGui.blit(""" + name + """, 0, 0, this.width, this.height,
             0.0F, 0.0F, 16, 16, 16, 16);
 """
-body = body[:bg.end()] + insert + body[bg.end():]
+if bg:
+    insert_at = bg.end()
+else:
+    # This snapshot delegates background drawing to the superclass. Draw dirt
+    # immediately before super.render so menu widgets remain in front.
+    super_render = re.search(r"super\\s*\\.\\s*render\\s*\\(", body)
+    if not super_render:
+        raise SystemExit("Could not locate panorama/background or super.render insertion point in MainMenuScreen.render")
+    insert_at = super_render.start()
+body = body[:insert_at] + insert + body[insert_at:]
 source = source[:start + 1] + body + source[end:]
 path.write_text(source, encoding="utf-8")
 print("Replaced the main-menu panorama with Minecraft's dirt block texture.")

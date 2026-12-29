@@ -67,7 +67,7 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: mcp-base-cache
-          key: plutana-mcp-1.16.5-a5379686-source-v1
+          key: plutana-mcp-1.16.5-hexeption-1.16-source-v1
 
       - name: Cache Gradle downloads and build state
         uses: actions/cache@v4

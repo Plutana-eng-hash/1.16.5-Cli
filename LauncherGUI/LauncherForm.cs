@@ -635,7 +635,7 @@ public sealed class LauncherForm : Form
         if (IsDisposed) return;
         var devices = ControllerService.GetConnectedDevices();
         controllerDevice.Text = devices.Count == 0
-            ? "No gamepad detected. Connect the controller by USB or Bluetooth, then select RESCAN."
+            ? ControllerService.InitializationStatus + " If using Bluetooth, remove and pair the controller again; then RESCAN."
             : "CONNECTED  •  " + string.Join("  •  ", devices);
         controllerDevice.ForeColor = devices.Count == 0 ? Color.FromArgb(220, 175, 115) : Color.FromArgb(120, 215, 155);
     }

@@ -152,6 +152,7 @@ if len(tab_matches) != 1:
     raise SystemExit("ESP tab names: expected one tab-name declaration, found " + str(len(tab_matches)))
 tab_decl = 'String[] names=w<560?new String[]{"HUD","Marks","Block","ESP","Combat","More"}:new String[]{"HUD","Waypoints","Blocks","ESP","Combat","Performance"};'
 u = u[:tab_matches[0].start()] + tab_decl + u[tab_matches[0].end():]
+u=u.replace('t("Entity ESP","Enable entity highlighting",PlutanaSettings.entityEsp,()->PlutanaSettings.entityEsp=!PlutanaSettings.entityEsp);','')
 u = re.sub(r"\\n\s*(?=String\[\]\s+marks\s*=)", "\n  ", u, count=1)
 u=once(u,
 """   t("Players","Include player entities",PlutanaSettings.espPlayers,()->PlutanaSettings.espPlayers=!PlutanaSettings.espPlayers);

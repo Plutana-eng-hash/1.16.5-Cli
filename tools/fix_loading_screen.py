@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Install the animated Background.gif loading screen with no text panel or backdrop."""
+"""Install a reliable atlas-backed animated loading screen with no text panel."""
 from pathlib import Path
 
 ROOT = Path("src/main/java")
@@ -12,58 +12,22 @@ import com.mojang.blaze3d.matrix.MatrixStack;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.AbstractGui;
 import net.minecraft.util.ResourceLocation;
-import net.minecraft.client.renderer.texture.DynamicTexture;
-import net.minecraft.client.renderer.texture.NativeImage;
-import java.io.InputStream;
-import java.io.IOException;
 
-/** Full-screen animated Background.gif atlas; only the progress fill is drawn over it. */
+/** Atlas-backed animated loading screen. Uses the normal resource manager (no dynamic GL texture). */
 public final class PlutanaLoadingScreen {
     private static final ResourceLocation ATLAS =
-            new ResourceLocation("plutana_client", "textures/gui/loading_background_atlas.png");
-    private static final int FRAME_WIDTH = 384;
-    private static final int FRAME_HEIGHT = 192;
-    private static final int COLUMNS = 6;
-    private static final int FRAME_COUNT = 111;
+        new ResourceLocation("plutana_client", "textures/gui/loading_background_atlas.png");
+    private static final ResourceLocation FALLBACK =
+        new ResourceLocation("plutana_client", "textures/gui/loading_forest.png");
+    private static final int FRAME_WIDTH = 384, FRAME_HEIGHT = 192;
+    private static final int COLUMNS = 6, ROWS = 19, FRAME_COUNT = 111;
+    private static final int ATLAS_WIDTH = FRAME_WIDTH * COLUMNS;
+    private static final int ATLAS_HEIGHT = FRAME_HEIGHT * ROWS;
     private static final long FRAME_NANOS = 30000000L;
-    private static DynamicTexture texture;
-    private static int atlasWidth, atlasHeight;
-    private static long animationStart = 0L;
+    private static long animationStart;
 
     private PlutanaLoadingScreen() {}
 
-    private static void ensureAtlas(Minecraft mc) {
-        if (texture != null) return;
-        try (InputStream stream = PlutanaLoadingScreen.class.getResourceAsStream(
-                "/assets/plutana_client/textures/gui/loading_background_atlas.png")) {
-            if (stream == null) throw new IOException("Background.gif atlas is missing");
-            NativeImage image = NativeImage.read(stream);
-            atlasWidth = image.getWidth();
-            atlasHeight = image.getHeight();
-            if (atlasWidth != FRAME_WIDTH * COLUMNS ||
-                atlasHeight != FRAME_HEIGHT * ((FRAME_COUNT + COLUMNS - 1) / COLUMNS)) {
-                image.close();
-                throw new IOException("Background.gif atlas dimensions do not match its frame layout");
-            }
-            texture = new DynamicTexture(image);
-            mc.getTextureManager().loadTexture(ATLAS, texture);
-            animationStart = System.nanoTime();
-        } catch (Throwable failure) {
-            texture = null;
-        }
-    }
-
-    private static void renderFallback(Minecraft mc, MatrixStack matrices, int width, int height) {
-        try {
-            ResourceLocation fallback = new ResourceLocation("plutana_client", "textures/gui/loading_forest.png");
-            mc.getTextureManager().bindTexture(fallback);
-            AbstractGui.blit(matrices, 0, 0, width, height, 0.0F, 0.0F, 512, 288, 512, 288);
-        } catch (Throwable ignored) {
-            AbstractGui.fill(matrices, 0, 0, width, height, 0xFF09070E);
-        }
-    }
-
-    /** Read Minecraft's smoothed progress without depending on mapped field names. */
     public static float progressFromScreen(Object screen) {
         if (screen == null) return 0.0F;
         float value = 0.0F;
@@ -73,7 +37,8 @@ public final class PlutanaLoadingScreen {
                 try {
                     field.setAccessible(true);
                     float candidate = field.getFloat(screen);
-                    if (!Float.isNaN(candidate) && !Float.isInfinite(candidate)) value = Math.max(value, candidate);
+                    if (!Float.isNaN(candidate) && !Float.isInfinite(candidate))
+                        value = Math.max(value, candidate);
                 } catch (Throwable ignored) {}
             }
         }
@@ -85,24 +50,31 @@ public final class PlutanaLoadingScreen {
         if (mc == null || mc.getMainWindow() == null) return;
         int width = mc.getMainWindow().getScaledWidth();
         int height = mc.getMainWindow().getScaledHeight();
+        boolean drawn = false;
         try {
-            ensureAtlas(mc);
-            if (texture != null) {
-                long elapsed = Math.max(0L, System.nanoTime() - animationStart);
-                int frame = (int)((elapsed / FRAME_NANOS) % FRAME_COUNT);
-                int u = (frame % COLUMNS) * FRAME_WIDTH;
-                int v = (frame / COLUMNS) * FRAME_HEIGHT;
-                mc.getTextureManager().bindTexture(ATLAS);
-                AbstractGui.blit(matrices, 0, 0, width, height, (float)u, (float)v,
-                    FRAME_WIDTH, FRAME_HEIGHT, atlasWidth, atlasHeight);
-            } else {
-                renderFallback(mc, matrices, width, height);
+            // Bind the packaged PNG through Minecraft's resource manager. This avoids
+            // the unregistered DynamicTexture path that could leave a black screen.
+            mc.getTextureManager().bindTexture(ATLAS);
+            if (animationStart == 0L) animationStart = System.nanoTime();
+            int frame = (int)(((System.nanoTime() - animationStart) / FRAME_NANOS) % FRAME_COUNT);
+            int u = (frame % COLUMNS) * FRAME_WIDTH;
+            int v = (frame / COLUMNS) * FRAME_HEIGHT;
+            AbstractGui.blit(matrices, 0, 0, width, height, (float)u, (float)v,
+                FRAME_WIDTH, FRAME_HEIGHT, ATLAS_WIDTH, ATLAS_HEIGHT);
+            drawn = true;
+        } catch (Throwable atlasFailure) {
+            System.err.println("[Plutana] Loading atlas unavailable: " + atlasFailure);
+        }
+        if (!drawn) {
+            try {
+                mc.getTextureManager().bindTexture(FALLBACK);
+                AbstractGui.blit(matrices, 0, 0, width, height, 0.0F, 0.0F, 512, 288, 512, 288);
+            } catch (Throwable fallbackFailure) {
+                AbstractGui.fill(matrices, 0, 0, width, height, 0xFF08060D);
             }
-        } catch (Throwable missingTexture) {
-            renderFallback(mc, matrices, width, height);
         }
 
-        // No text backing, panel, progress track, tint, or extra labels.
+        // No text backdrop, panel, progress track, tint, or extra labels.
         int barWidth = Math.min(240, Math.max(120, width - 48));
         int left = (width - barWidth) / 2;
         int top = Math.max(8, height - 28);
@@ -112,4 +84,4 @@ public final class PlutanaLoadingScreen {
 }
 '''
 (pkg / "PlutanaLoadingScreen.java").write_text(java, encoding="utf-8")
-print("Installed animated Background.gif loading screen with no text background.")
+print("Installed resource-manager animated loading background with safe visible fallback.")

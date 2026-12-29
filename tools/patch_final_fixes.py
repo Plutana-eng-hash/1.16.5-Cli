@@ -116,8 +116,8 @@ if helper not in screen:
         raise SystemExit("Could not add section helper to PlutanaScreen")
     screen = screen.replace(anchor, helper + anchor, 1)
 
-old_loop = "for(Row r:rows){r.y=ry;if(ry+(r.type==4?28:36)>=top&&ry<=bottom){"
-new_loop = ("for(Row r:rows){r.y=ry;"
+old_loop = "for(Row r:visibleRows()){r.y=ry;if(ry+(r.type==4?28:36)>=top&&ry<=bottom){"
+new_loop = ("for(Row r:visibleRows()){r.y=ry;"
             "if(r.type==4){if(ry+24>=top&&ry<=bottom){"
             "label(m,r.n,contentL+10,ry+3,ac);"
             "label(m,fit(r.d,listW-24),contentL+10,ry+15,MUTED);"

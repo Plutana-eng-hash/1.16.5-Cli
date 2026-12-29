@@ -36,6 +36,9 @@ public sealed class LauncherForm : Form
     private readonly CheckBox invertLookY = new() { Text = "Invert right stick Y", AutoSize = true, ForeColor = White, BackColor = Surface };
     private readonly Label controllerDevice = new() { AutoSize = true, ForeColor = Muted, Text = "Scanning connected devices..." };
     private Label? controllerMapping;
+    private readonly FlowLayoutPanel controllerBindingsPanel = new() { FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoScroll = true, BackColor = Surface, Width = 730, Height = 410 };
+    private readonly Label controllerCaptureStatus = new() { AutoSize = true, ForeColor = Color.FromArgb(190, 150, 255), Text = "Select CHANGE, then press a controller button." };
+    private readonly Dictionary<string, Button> controllerBindingButtons = new(StringComparer.OrdinalIgnoreCase);
     private readonly ControllerService controllerService = new();
     private readonly System.Windows.Forms.Timer controllerRefresh = new() { Interval = 1500 };
     private readonly FlowLayoutPanel downloadList = new() { Dock = DockStyle.Top, Height = 174, FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoScroll = true, BackColor = Surface };
@@ -250,7 +253,7 @@ public sealed class LauncherForm : Form
     private void BuildController()
     {
         Heading("CONTROLLER", 0);
-        var desc = MakeLabel("Native gamepad input for Xbox, PlayStation DualShock 4 and DualSense controllers. Keep the launcher open while playing.", 9.5f, false, Muted);
+        var desc = MakeLabel("Customize every controller button. Select CHANGE, then press the physical button you want to assign.", 9.5f, false, Muted);
         desc.Location = new Point(2, 38); pageHost.Controls.Add(desc);
 
         var deviceCard = Card(0, 76, 780, 108); pageHost.Controls.Add(deviceCard);
@@ -273,37 +276,61 @@ public sealed class LauncherForm : Form
         controllerTrigger.Location = new Point(22, 184); controllerTrigger.BackColor = Surface; controls.Controls.Add(controllerTrigger);
         invertLookY.Location = new Point(350, 190); controls.Controls.Add(invertLookY);
 
-        var mapping = Card(0, 476, 780, 150); pageHost.Controls.Add(mapping);
-        var mapTitle = MakeLabel("BUTTON MAPPING", 8, true, Muted); mapTitle.Location = new Point(22, 16); mapping.Controls.Add(mapTitle);
-        controllerMapping = MakeLabel("", 9, false, White);
-        controllerMapping.Location = new Point(22, 44); controllerMapping.MaximumSize = new Size(720, 0); mapping.Controls.Add(controllerMapping);
-        var note = MakeLabel("Controller names and button layouts are read from the connected device. Trigger inputs are isolated from right-stick mouse look.", 8.2f, false, Muted);
-        note.MaximumSize = new Size(760, 0); note.Location = new Point(2, 644); pageHost.Controls.Add(note);
+        var mapping = Card(0, 476, 780, 520); pageHost.Controls.Add(mapping);
+        var mapTitle = MakeLabel("CUSTOM BUTTON MAPPING", 8, true, Muted); mapTitle.Location = new Point(22, 16); mapping.Controls.Add(mapTitle);
+        var reset = MakeButton("RESET DEFAULTS", Surface2, White, 142, 32);
+        reset.Location = new Point(610, 10);
+        reset.Click += (_, _) =>
+        {
+            controllerService.CancelCapture();
+            controllerService.ResetBindings();
+            controllerCaptureStatus.Text = "Default Minecraft layout restored.";
+            RefreshBindingRows();
+            SaveSettings();
+        };
+        mapping.Controls.Add(reset);
+        controllerCaptureStatus.Location = new Point(22, 43); mapping.Controls.Add(controllerCaptureStatus);
+        controllerBindingsPanel.Location = new Point(22, 72);
+        mapping.Controls.Add(controllerBindingsPanel);
+        var note = MakeLabel("Extra actions include sprint, swap hands, chat, pause, perspective and pick block. Stick movement and L2/R2 remain independent.", 8.2f, false, Muted);
+        note.MaximumSize = new Size(760, 0); note.Location = new Point(2, 1008); pageHost.Controls.Add(note);
+        RefreshBindingRows();
         RefreshControllerStatus();
     }
 
-    private void RefreshControllerStatus()
+    private void RefreshBindingRows()
     {
-        var devices = ControllerService.GetConnectedDevices();
-        controllerDevice.Text = devices.Count == 0
-            ? "No supported gamepad detected. Connect an Xbox or PlayStation controller and scan again."
-            : string.Join("  |  ", devices);
-        bool playStation = devices.Any(name => name.Contains("DualSense", StringComparison.OrdinalIgnoreCase)
-            || name.Contains("DualShock", StringComparison.OrdinalIgnoreCase)
-            || name.Contains("PlayStation", StringComparison.OrdinalIgnoreCase)
-            || name.Contains("PS4", StringComparison.OrdinalIgnoreCase)
-            || name.Contains("PS5", StringComparison.OrdinalIgnoreCase));
-        if (controllerMapping != null)
+        controllerBindingsPanel.SuspendLayout();
+        controllerBindingsPanel.Controls.Clear();
+        controllerBindingButtons.Clear();
+        foreach (var binding in controllerService.Bindings.OrderBy(x => Array.IndexOf(ControllerActionOrder, x.Key)))
         {
-            controllerMapping.Text = playStation
-                ? "Left stick: Move     Right stick: Camera\nCross: Jump     Circle: Sneak     Square: Inventory     Triangle: Drop\nL2: Use item     R2: Attack     L1 / R1: Previous / next hotbar slot"
-                : "Left stick: Move     Right stick: Camera\nA: Jump     B: Sneak     X: Inventory     Y: Drop\nLT: Use item     RT: Attack     LB / RB: Previous / next hotbar slot";
+            var row = new Panel { Width = 690, Height = 38, BackColor = Surface2, Margin = new Padding(0, 0, 0, 5) };
+            var label = MakeLabel(binding.Key, 8.5f, true, White);
+            label.Location = new Point(12, 9); label.Width = 350; row.Controls.Add(label);
+            var current = MakeLabel(ControllerService.GetButtonName(binding.Value), 8, false, Muted);
+            current.Location = new Point(370, 10); current.Width = 180; row.Controls.Add(current);
+            var change = MakeButton("CHANGE", Surface, Color.FromArgb(205, 180, 255), 100, 28);
+            change.Location = new Point(575, 5);
+            change.Click += (_, _) =>
+            {
+                controllerService.BeginCapture(binding.Key);
+                controllerCaptureStatus.Text = "Press a button for: " + binding.Key + "  (wait for the current button to be released first)";
+                foreach (var button in controllerBindingButtons.Values) button.Text = "CHANGE";
+                change.Text = "PRESS...";
+            };
+            row.Controls.Add(change);
+            controllerBindingButtons[binding.Key] = change;
+            controllerBindingsPanel.Controls.Add(row);
         }
-        controllerService.Deadzone = controllerDeadzone.Value / 100.0f;
-        controllerService.LookSensitivity = controllerLook.Value / 10.0f;
-        controllerService.TriggerThreshold = controllerTrigger.Value / 100.0f;
-        controllerService.InvertLookY = invertLookY.Checked;
+        controllerBindingsPanel.ResumeLayout();
     }
+
+    private static readonly string[] ControllerActionOrder =
+    {
+        "Jump", "Sneak", "Inventory", "Drop", "Previous hotbar slot", "Next hotbar slot",
+        "Sprint", "Swap hands", "Chat", "Pause menu", "Previous perspective", "Pick block"
+    };
 
     private void BuildConsole()
     {
@@ -558,6 +585,11 @@ public sealed class LauncherForm : Form
             if (root.TryGetProperty("controllerLook", out var cl)) controllerLook.Value = Math.Clamp(cl.GetInt32(), controllerLook.Minimum, controllerLook.Maximum);
             if (root.TryGetProperty("controllerTrigger", out var ct)) controllerTrigger.Value = Math.Clamp(ct.GetInt32(), controllerTrigger.Minimum, controllerTrigger.Maximum);
             if (root.TryGetProperty("invertLookY", out var iy)) invertLookY.Checked = iy.GetBoolean();
+            if (root.TryGetProperty("controllerBindings", out var cb) && cb.ValueKind == JsonValueKind.Object)
+            {
+                foreach (var item in cb.EnumerateObject())
+                    if (item.Value.TryGetInt32(out int button)) controllerService.SetBinding(item.Name, button);
+            }
             controllerService.Enabled = controllerEnabled.Checked;
         }
         catch { gameDirectory.Text = Path.Combine(AppContext.BaseDirectory, ".minecraft"); }
@@ -569,7 +601,7 @@ public sealed class LauncherForm : Form
         {
             Directory.CreateDirectory(Path.GetDirectoryName(settingsPath)!);
             gameDirectory.Text = Path.Combine(AppContext.BaseDirectory, ".minecraft");
-            var data = new { username = username.Text.Trim(), skinLookup, memory = memory.Value, gameDirectory = gameDirectory.Text, javaPath = javaPath.Text, portableJava = portableJava.Checked, controllerEnabled = controllerEnabled.Checked, controllerDeadzone = controllerDeadzone.Value, controllerLook = controllerLook.Value, controllerTrigger = controllerTrigger.Value, invertLookY = invertLookY.Checked };
+            var data = new { username = username.Text.Trim(), skinLookup, memory = memory.Value, gameDirectory = gameDirectory.Text, javaPath = javaPath.Text, portableJava = portableJava.Checked, controllerEnabled = controllerEnabled.Checked, controllerDeadzone = controllerDeadzone.Value, controllerLook = controllerLook.Value, controllerTrigger = controllerTrigger.Value, invertLookY = invertLookY.Checked, controllerBindings = controllerService.Bindings };
             File.WriteAllText(settingsPath, JsonSerializer.Serialize(data, new JsonSerializerOptions { WriteIndented = true }));
         }
         catch (Exception ex) { Program.Log("Settings save failed: " + ex.Message); }

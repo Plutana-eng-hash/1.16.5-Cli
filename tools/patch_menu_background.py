@@ -9,6 +9,14 @@ if len(menus) != 1:
     raise SystemExit(f"Expected exactly one MainMenuScreen.java, found {len(menus)}")
 path = menus[0]
 source = path.read_text(encoding="utf-8")
+# MCP's generated 1.16.5 MainMenuScreen declares buttonResetDemo using Button.
+# Some patch paths rewrite the import block, so enforce this dependency here.
+button_import = "import net.minecraft.client.gui.widget.button.Button;"
+if button_import not in source:
+    package = re.search(r"^package\s+[^;]+;", source, re.M)
+    if not package:
+        raise SystemExit("MainMenuScreen has no package declaration; cannot restore Button import")
+    source = source[:package.end()] + "\n\n" + button_import + source[package.end():]
 if "plutanaDirtMenuBackground" in source:
     print("Dirt main-menu background is already installed.")
     raise SystemExit(0)

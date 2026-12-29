@@ -39,8 +39,12 @@ checks = [
     (screen, "private void od(String parent", "nested dropdown helper"),
     (screen, "private List<Row> visibleRows()", "expanded-row visibility model"),
     (screen, "expandedRows.contains(r.n)", "visible expand/collapse state"),
-    (screen, 'ot("Player ESP","Player ESP"', "player ESP module group"),
+    (screen, 't("Player ESP","Highlight nearby player entities"', "player ESP module group"),
     (screen, 'ot("Player ESP","Player Tracers"', "player tracer sub-options"),
+    (screen, 't("Mob ESP","Highlight nearby living mobs"', "mob ESP module group"),
+    (screen, 't("Chest ESP","Highlight storage blocks and containers"', "chest ESP module group"),
+    (screen, 't("Item ESP","Highlight dropped item entities"', "item ESP module group"),
+    (screen, 't("Trajectory ESP","Predict projectile paths to block impact"', "trajectory ESP master toggle"),
     (screen, 'ot("Player ESP","Skeleton ESP"', "player skeleton ESP toggle"),
     (screen, 'od("Player ESP","Player box"', "2D/3D player box selector"),
     (screen, 'od("Player ESP","Player color"', "player ESP color selector"),
@@ -194,6 +198,11 @@ if "getDeclaredFields()" in loading:
     raise SystemExit("Loading screen must not guess progress by scanning arbitrary float fields")
 if "else if(tab==6){" in screen:
     raise SystemExit("Unreachable tab 6 content remains after six-tab navigation")
+for self_parent in ('ot("Player ESP","Player ESP"', 'ot("Mob ESP","Mob ESP"', 'ot("Chest ESP","Chest ESP"', 'ot("Item ESP","Item ESP"', 'ot("Trajectory ESP","Trajectory ESP"'):
+    if self_parent in screen:
+        raise SystemExit("Expandable parent is incorrectly nested inside itself: " + self_parent)
+if 't("Trajectories","Draw projectile flight paths"' in screen:
+    raise SystemExit("Duplicate flat trajectory toggle remains outside its expandable module")
 if "ESP style:" in screen:
     raise SystemExit("Menu advertises an ESP rendering style that is not implemented")
 for source, token, description in (

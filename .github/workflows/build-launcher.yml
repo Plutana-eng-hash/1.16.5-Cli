@@ -25,6 +25,10 @@ on:
     workflows: ["Build Standalone Plutana Minecraft 1.16.5 Client"]
     types: [completed]
 
+concurrency:
+  group: plutana-launcher-installer-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: write
 

@@ -210,6 +210,9 @@ api = """
         else if("clearWeather".equals(id))hotkeyClearWeather=key;
     }
 """
+idx=s.rfind("}")
+if idx<0: raise SystemExit("PlutanaSettings class close missing")
+s=s[:idx]+api+s[idx:]
 settings_path.write_text(s,encoding="utf-8")
 
 # Visible ESP tab: all entity/block/item ESP and rendering options are in this tab.

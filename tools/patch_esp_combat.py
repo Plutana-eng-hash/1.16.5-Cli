@@ -124,17 +124,20 @@ new_combat = """  } else if(tab==4){
     t("BaseFinder","Find player-built structures and unnatural block clusters",PlutanaSettings.renderBaseFinder,()->PlutanaSettings.renderBaseFinder=!PlutanaSettings.renderBaseFinder);
     t("CameraNoClip","Allow the third-person camera to pass through blocks",PlutanaSettings.renderCameraNoClip,()->PlutanaSettings.renderCameraNoClip=!PlutanaSettings.renderCameraNoClip);
     t("Freecam","Detach camera movement from the player",PlutanaSettings.renderFreecam,()->PlutanaSettings.renderFreecam=!PlutanaSettings.renderFreecam);
+    ok("Freecam","Toggle key","Press a key to toggle Freecam","freecam");
     t("HealthTags","Show health values above living entities",PlutanaSettings.renderHealthTags,()->PlutanaSettings.renderHealthTags=!PlutanaSettings.renderHealthTags);
     t("NameProtect","Hide or replace your own displayed username",PlutanaSettings.renderNameProtect,()->PlutanaSettings.renderNameProtect=!PlutanaSettings.renderNameProtect);
     t("NameTags","Enhanced entity name labels",PlutanaSettings.renderNameTags,()->PlutanaSettings.renderNameTags=!PlutanaSettings.renderNameTags);
     t("NoHurtcam","Disable camera shake when taking damage",PlutanaSettings.renderNoHurtcam,()->PlutanaSettings.renderNoHurtcam=!PlutanaSettings.renderNoHurtcam);
     t("NoOverlay","Hide fire, water, pumpkin and portal overlays",PlutanaSettings.renderNoOverlay,()->PlutanaSettings.renderNoOverlay=!PlutanaSettings.renderNoOverlay);
-    t("NoWeather","Hide rain and snow rendering",PlutanaSettings.renderNoWeather,()->PlutanaSettings.renderNoWeather=!PlutanaSettings.renderNoWeather);
+    t("Clear Weather","Hide rain, snow, thunder and weather darkening locally",PlutanaSettings.renderNoWeather,()->PlutanaSettings.renderNoWeather=!PlutanaSettings.renderNoWeather);
+    ok("Clear Weather","Toggle key","Press a key to toggle Clear Weather","clearWeather");
     t("PlayerFinder","Mark distant players detected from world events",PlutanaSettings.renderPlayerFinder,()->PlutanaSettings.renderPlayerFinder=!PlutanaSettings.renderPlayerFinder);
     t("Prophunt ESP","Highlight disguised/prophunt entities where identifiable",PlutanaSettings.renderProphuntEsp,()->PlutanaSettings.renderProphuntEsp=!PlutanaSettings.renderProphuntEsp);
     t("Radar","Show nearby entities on a compact radar",PlutanaSettings.renderRadar,()->PlutanaSettings.renderRadar=!PlutanaSettings.renderRadar);
-    t("RemoteView","View the perspective of a selected remote entity",PlutanaSettings.renderRemoteView,()->PlutanaSettings.renderRemoteView=!PlutanaSettings.renderRemoteView);
-    t("Search","Find selected blocks within loaded chunks",PlutanaSettings.renderSearch,()->PlutanaSettings.renderSearch=!PlutanaSettings.renderSearch);
+    t("Remote View","View the perspective of a selected remote entity",PlutanaSettings.renderRemoteView,()->PlutanaSettings.renderRemoteView=!PlutanaSettings.renderRemoteView);
+    ok("Remote View","Toggle key","Press a key to toggle Remote View","remoteView");
+
     t("Trajectories","Draw projectile flight paths",PlutanaSettings.renderTrajectories,()->PlutanaSettings.renderTrajectories=!PlutanaSettings.renderTrajectories);
     t("TrueSight","Include invisible entities in entity visuals",PlutanaSettings.renderTrueSight,()->PlutanaSettings.renderTrueSight=!PlutanaSettings.renderTrueSight);
   } else if(tab==6){

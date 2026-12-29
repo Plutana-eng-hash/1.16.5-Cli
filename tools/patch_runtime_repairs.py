@@ -114,7 +114,7 @@ hooks_path.write_text(h,encoding="utf-8")
 mouse_path=unique("MouseHelper")
 mouse_src=mouse_path.read_text(encoding="utf-8")
 if "PLUTANA_FREECAM_MOUSE_LOOK" not in mouse_src:
-    method = re.search(r"(?:public|protected|private)\\s+void\\s+turnPlayer\\s*\\(\\s*\\)", mouse_src)
+    method = re.search(r"(?:public|protected|private)\s+void\s+turnPlayer\s*\(\s*\)", mouse_src)
     method_src = mouse_src
     offset = 0
     if method:
@@ -123,10 +123,10 @@ if "PLUTANA_FREECAM_MOUSE_LOOK" not in mouse_src:
         offset = op
     # MCP decompilers may wrap member access across lines, so allow whitespace
     # around dots and identify the Minecraft receiver from the player.turn chain.
-    turn_call = re.search(r"((?:this\\s*\\.\\s*)?[A-Za-z_$][\\w$]*(?:\\s*\\.\\s*[A-Za-z_$][\\w$]*)*)\\s*\\.\\s*turn\\s*\\(([^;]+)\\)\\s*;", method_src, re.S)
-    if turn_call and re.search(r"\\.\\s*player\\s*$", turn_call.group(1)):
+    turn_call = re.search(r"((?:this\s*\.\s*)?[A-Za-z_$][\w$]*(?:\s*\.\s*[A-Za-z_$][\w$]*)*)\s*\.\s*turn\s*\(([^;]+)\)\s*;", method_src, re.S)
+    if turn_call and re.search(r"\.\s*player\s*$", turn_call.group(1)):
         receiver = turn_call.group(1)
-        client_expr = re.sub(r"\\.\\s*player\\s*$", "", receiver)
+        client_expr = re.sub(r"\.\s*player\s*$", "", receiver)
         turn_args = turn_call.group(2)
         redirected = ("/* PLUTANA_FREECAM_MOUSE_LOOK */ if ("+client_expr+".getRenderViewEntity()!=null && "+client_expr+".getRenderViewEntity()!= "+client_expr+".player) "
                       +client_expr+".getRenderViewEntity().turn("+turn_args+"); else "+client_expr+".player.turn("+turn_args+");")

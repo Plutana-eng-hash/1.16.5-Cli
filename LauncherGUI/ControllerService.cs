@@ -12,8 +12,39 @@ internal sealed class ControllerService : IDisposable
     private readonly object gate = new();
     private IntPtr controller;
     private int activeIndex = -1;
-    private bool enabled, w, a, s, d, jump, sneak, inventory, drop, attack, use;
+    private bool enabled, w, a, s, d, attack, use;
     private ushort previousButtons;
+    private readonly Dictionary<string, bool> mappedHeld = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, int> bindings = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["Jump"] = 0, ["Sneak"] = 1, ["Inventory"] = 2, ["Drop"] = 3,
+        ["Previous hotbar slot"] = 9, ["Next hotbar slot"] = 10,
+        ["Sprint"] = 7, ["Swap hands"] = 8, ["Chat"] = 4,
+        ["Pause menu"] = 6, ["Previous perspective"] = 15, ["Pick block"] = 16
+    };
+    private string? captureAction;
+    private bool captureArmed;
+    public event Action<string, int>? BindingCaptured;
+    public string? CaptureAction { get { lock (gate) return captureAction; } }
+    public IReadOnlyDictionary<string, int> Bindings { get { lock (gate) return new Dictionary<string, int>(bindings); } }
+    private sealed record MappedAction(string Name, string Kind, ushort Code);
+    private static readonly MappedAction[] MappedActions =
+    {
+        new("Jump", "key", 0x20), new("Sneak", "key", 0x10), new("Inventory", "key", 0x45),
+        new("Drop", "key", 0x51), new("Previous hotbar slot", "wheel", 120),
+        new("Next hotbar slot", "wheel", -120), new("Sprint", "key", 0x10),
+        new("Swap hands", "key", 0x46), new("Chat", "key", 0x54),
+        new("Pause menu", "key", 0x1B), new("Previous perspective", "key", 0x74),
+        new("Pick block", "mouse", 2)
+    };
+    private static readonly string[] ButtonNames =
+    {
+        "A / Cross", "B / Circle", "X / Square", "Y / Triangle", "Back / Create",
+        "Guide / PS", "Start / Options", "Left stick click", "Right stick click",
+        "Left bumper / L1", "Right bumper / R1", "D-pad Up", "D-pad Right",
+        "D-pad Down", "D-pad Left", "Misc button", "Paddle 1", "Paddle 2",
+        "Paddle 3", "Paddle 4", "Touchpad / Misc 2"
+    };
     private static readonly object SdlGate = new();
     private static bool sdlReady;
     private static bool sdlFailed;
@@ -148,7 +179,77 @@ internal sealed class ControllerService : IDisposable
         }
     }
 
-    private bool Button(int index) => SDL_GameControllerGetButton(controller, index) != 0;
+    private bool Button(int index) => index >= 0 && index <= 20 && SDL_GameControllerGetButton(controller, index) != 0;
+
+    public void BeginCapture(string action)
+    {
+        lock (gate) { captureAction = action; captureArmed = false; }
+    }
+    public void CancelCapture()
+    {
+        lock (gate) captureAction = null;
+    }
+    public void SetBinding(string action, int button)
+    {
+        if (!bindings.ContainsKey(action) || button < 0 || button > 20) return;
+        lock (gate) { bindings[action] = button; mappedHeld[action] = false; }
+    }
+    public void ResetBindings()
+    {
+        lock (gate)
+        {
+            bindings["Jump"] = 0; bindings["Sneak"] = 1; bindings["Inventory"] = 2; bindings["Drop"] = 3;
+            bindings["Previous hotbar slot"] = 9; bindings["Next hotbar slot"] = 10;
+            bindings["Sprint"] = 7; bindings["Swap hands"] = 8; bindings["Chat"] = 4;
+            bindings["Pause menu"] = 6; bindings["Previous perspective"] = 15; bindings["Pick block"] = 16;
+            mappedHeld.Clear();
+        }
+    }
+    public static string GetButtonName(int button) => button >= 0 && button < ButtonNames.Length ? ButtonNames[button] : "Unassigned";
+
+    private ushort ReadButtonMask()
+    {
+        ushort mask = 0;
+        for (int i = 0; i <= 15; i++) if (Button(i)) mask |= (ushort)(1 << i);
+        return mask;
+    }
+
+    private void PollCapture()
+    {
+        if (captureAction == null) return;
+        bool anyDown = false;
+        int pressed = -1;
+        for (int i = 0; i <= 20; i++)
+        {
+            if (!Button(i)) continue;
+            anyDown = true;
+            if ((previousButtons & (1 << i)) == 0) pressed = i;
+        }
+        if (!anyDown) captureArmed = true;
+        else if (captureArmed && pressed >= 0)
+        {
+            string action = captureAction;
+            bindings[action] = pressed;
+            mappedHeld[action] = false;
+            captureAction = null;
+            captureArmed = false;
+            BindingCaptured?.Invoke(action, pressed);
+        }
+    }
+
+    private void PollMappedActions()
+    {
+        foreach (var action in MappedActions)
+        {
+            if (!bindings.TryGetValue(action.Name, out int button)) continue;
+            bool down = Button(button);
+            mappedHeld.TryGetValue(action.Name, out bool old);
+            if (action.Kind == "key" && old != down) SendKey(action.Code, down);
+            else if (action.Kind == "mouse" && old != down) SendMouseButton(action.Code, down);
+            else if (action.Kind == "wheel" && down && !old) MouseWheel(action.Code);
+            mappedHeld[action.Name] = down;
+        }
+    }
     private void OpenFirstController()
     {
         int count = SDL_NumJoysticks();
@@ -193,7 +294,13 @@ internal sealed class ControllerService : IDisposable
     private void ReleaseAll()
     {
         ApplyKey(ref w, false, 0x57); ApplyKey(ref a, false, 0x41); ApplyKey(ref s, false, 0x53); ApplyKey(ref d, false, 0x44);
-        ApplyKey(ref jump, false, 0x20); ApplyKey(ref sneak, false, 0x10); ApplyKey(ref inventory, false, 0x45); ApplyKey(ref drop, false, 0x51);
+        foreach (var action in MappedActions)
+        {
+            if (!mappedHeld.TryGetValue(action.Name, out bool down) || !down) continue;
+            if (action.Kind == "key") SendKey(action.Code, false);
+            else if (action.Kind == "mouse") SendMouseButton(action.Code, false);
+            mappedHeld[action.Name] = false;
+        }
         ApplyMouse(ref attack, false, 0); ApplyMouse(ref use, false, 1); previousButtons = 0;
     }
     private static void SendKey(ushort vk, bool down)

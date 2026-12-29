@@ -29,7 +29,7 @@ public sealed class LauncherForm : Form
     private readonly TextBox gameDirectory = new() { Width = 360 };
     private readonly TextBox javaPath = new() { Width = 360 };
     private readonly CheckBox portableJava = new() { Text = "Use portable Java 8 when available", Checked = true, AutoSize = true };
-    private readonly CheckBox controllerEnabled = new() { Text = "Enable controller input", AutoSize = true, ForeColor = White, BackColor = Surface };
+    private readonly CheckBox controllerEnabled = new() { Text = "Enable controller input", Checked = true, AutoSize = true, ForeColor = White, BackColor = Surface };
     private readonly TrackBar controllerDeadzone = new() { Minimum = 5, Maximum = 45, Value = 18, TickFrequency = 5, Width = 260 };
     private readonly TrackBar controllerLook = new() { Minimum = 2, Maximum = 30, Value = 12, TickFrequency = 2, Width = 260 };
     private readonly TrackBar controllerTrigger = new() { Minimum = 5, Maximum = 90, Value = 35, TickFrequency = 5, Width = 260 };

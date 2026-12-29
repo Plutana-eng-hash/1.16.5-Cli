@@ -54,6 +54,7 @@ internal sealed class ControllerService : IDisposable
     private static readonly object SdlGate = new();
     private static bool sdlReady;
     private static bool sdlFailed;
+    public static string InitializationStatus { get; private set; } = "SDL controller runtime has not initialized.";
 
     private const uint SDL_INIT_JOYSTICK = 0x00000200;
     private const uint SDL_INIT_GAMECONTROLLER = 0x00002000;
@@ -98,11 +99,13 @@ internal sealed class ControllerService : IDisposable
                 if (File.Exists(mappings)) SDL_GameControllerAddMappingsFromFile(mappings);
                 SDL_GameControllerEventState(1);
                 sdlReady = true;
+                InitializationStatus = "Controller input initialized. Waiting for a gamepad.";
+                Program.Log("SDL controller runtime initialized from " + AppContext.BaseDirectory);
                 return true;
             }
-            catch (DllNotFoundException) { sdlFailed = true; return false; }
-            catch (EntryPointNotFoundException) { sdlFailed = true; return false; }
-            catch (Exception ex) { Program.Log("Controller input initialization failed: " + ex.Message); sdlFailed = true; return false; }
+            catch (DllNotFoundException ex) { InitializationStatus = "SDL2 runtime could not load: " + ex.Message; Program.Log(InitializationStatus); sdlFailed = true; return false; }
+            catch (EntryPointNotFoundException ex) { InitializationStatus = "SDL2 runtime is incompatible: " + ex.Message; Program.Log(InitializationStatus); sdlFailed = true; return false; }
+            catch (Exception ex) { InitializationStatus = "Controller initialization failed: " + ex.Message; Program.Log(InitializationStatus); sdlFailed = true; return false; }
         }
     }
 
@@ -114,6 +117,8 @@ internal sealed class ControllerService : IDisposable
         {
             SDL_PumpEvents();
             int count = SDL_NumJoysticks();
+            if (count < 0) { InitializationStatus = "SDL could not enumerate controllers: " + (Marshal.PtrToStringUTF8(SDL_GetError()) ?? "unknown SDL error"); return devices; }
+            InitializationStatus = count == 0 ? "SDL is running, but Windows reports no gamepads to SDL." : $"SDL detected {count} gamepad device(s).";
             for (int i = 0; i < count; i++)
             {
                 IntPtr namePtr = SDL_IsGameController(i) != 0
@@ -309,6 +314,7 @@ internal sealed class ControllerService : IDisposable
                 usingRawJoystick = true;
                 ActiveDeviceName = (Marshal.PtrToStringUTF8(SDL_JoystickName(joystick)) ?? "Generic gamepad") + " (raw input)";
             }
+            InitializationStatus = "Connected: " + ActiveDeviceName;
             Program.Log("Controller connected: " + ActiveDeviceName);
             return;
         }

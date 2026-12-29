@@ -77,6 +77,36 @@ public final class PlutanaLoadingScreen {
         }
     }
 
+    /** Draw percentage with fixed pixel glyphs, independent of font atlas glyph coverage. */
+    private static void drawPercent(MatrixStack matrices, int x, int y, int value) {
+        String text = Math.max(0, Math.min(100, value)) + "%";
+        int cursor = x;
+        for (int i = 0; i < text.length(); i++) {
+            char ch = text.charAt(i);
+            int[] rows;
+            switch (ch) {
+                case '0': rows = new int[]{7,5,5,5,7}; break;
+                case '1': rows = new int[]{2,6,2,2,7}; break;
+                case '2': rows = new int[]{7,1,7,4,7}; break;
+                case '3': rows = new int[]{7,1,7,1,7}; break;
+                case '4': rows = new int[]{5,5,7,1,1}; break;
+                case '5': rows = new int[]{7,4,7,1,7}; break;
+                case '6': rows = new int[]{7,4,7,5,7}; break;
+                case '7': rows = new int[]{7,1,1,1,1}; break;
+                case '8': rows = new int[]{7,5,7,5,7}; break;
+                case '9': rows = new int[]{7,5,7,1,7}; break;
+                case '%': rows = new int[]{5,1,2,4,5}; break;
+                default: rows = new int[]{0,0,0,0,0};
+            }
+            for (int row = 0; row < 5; row++)
+                for (int col = 0; col < 3; col++)
+                    if ((rows[row] & (1 << (2 - col))) != 0)
+                        AbstractGui.fill(matrices, cursor + col * 2, y + row * 2,
+                                cursor + col * 2 + 2, y + row * 2 + 2, 0xFFFFFFFF);
+            cursor += 8;
+        }
+    }
+
     public static void render(MatrixStack matrices, float progress) {
         Minecraft mc = Minecraft.getInstance();
         if (mc == null || mc.getMainWindow() == null) return;
@@ -103,8 +133,7 @@ public final class PlutanaLoadingScreen {
         AbstractGui.fill(matrices, left, top, left + barWidth, top + 1, 0x55FFFFFF);
         int filled = Math.max(0, Math.min(barWidth, Math.round(barWidth * safeProgress)));
         if (filled > 0) AbstractGui.fill(matrices, left, top, left + filled, top + 4, 0xFFFFFFFF);
-        String percent = Math.round(safeProgress * 100.0F) + "%";
-        mc.fontRenderer.drawStringWithShadow(matrices, percent, left + barWidth + 7, top - 4, 0xFFFFFFFF);
+        drawPercent(matrices, left + barWidth + 7, top - 4, Math.round(safeProgress * 100.0F));
     }
 }
 '''

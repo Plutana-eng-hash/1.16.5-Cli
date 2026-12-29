@@ -114,7 +114,7 @@ h=h[:m.start()]+replacement+h[cl+1:]
 # Ensure there is no stale camera entity when Freecam is toggled off by a screen
 # transition; normal tick cleanup above restores the real player camera.
 if "public static void tickFreecam(Minecraft mc)" not in h:
-    fm=re.search(r"private\\s+static\\s+void\\s+updateFreecam\\s*\\(\\s*Minecraft\\s+\\w+\\s*\\)",h)
+    fm=re.search("private static void updateFreecam",h)
     if not fm: raise SystemExit("Could not locate Freecam update method")
     _,fe=span(h,fm,"updateFreecam")
     hotkey_code = """

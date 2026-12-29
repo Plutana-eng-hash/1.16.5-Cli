@@ -59,12 +59,12 @@ if old not in u: raise SystemExit("Screen init anchor missing")
 u=u.replace(old,new,1)
 u=u.replace("int contentTop=y+(h<250?78:91),contentBottom=y+h-16;","int contentTop=y+(h<250?78:91),contentBottom=y+h-(tab==1?50:16);",1)
 # Add fill and alpha controls inside the existing collapsible World section.
-old='''     t("Block outline","Highlight the block under your crosshair",PlutanaSettings.blockOutlineEnabled,()->PlutanaSettings.blockOutlineEnabled=!PlutanaSettings.blockOutlineEnabled);
+old='''   t("Block outline","Highlight the block under your crosshair",PlutanaSettings.blockOutlineEnabled,()->PlutanaSettings.blockOutlineEnabled=!PlutanaSettings.blockOutlineEnabled);
    t("X-ray","Reveal selected ores through terrain",PlutanaSettings.xrayEnabled,()->{PlutanaSettings.xrayEnabled=!PlutanaSettings.xrayEnabled;if(minecraft.worldRenderer!=null)minecraft.worldRenderer.loadRenderers();});
    t("Include glass","Also reveal glass and glass panes",PlutanaSettings.xrayGlass,()->{PlutanaSettings.xrayGlass=!PlutanaSettings.xrayGlass;if(minecraft.worldRenderer!=null)minecraft.worldRenderer.loadRenderers();});
    a("Outline animation: "+new String[]{"Static","Pulse","Rainbow"}[PlutanaSettings.outlineAnimation],"Cycle outline styles",()->{PlutanaSettings.outlineAnimation=(PlutanaSettings.outlineAnimation+1)%3;});
    a("Outline color","Choose a custom block outline color",()->{pickerOutline=true;pickerWaypoint=false;int[] c=PlutanaSettings.outline();pendingAccent=(c[0]<<16)|(c[1]<<8)|c[2];pickerOpen=true;});'''
-new='''     t("Block outline","Highlight the block under your crosshair",PlutanaSettings.blockOutlineEnabled,()->PlutanaSettings.blockOutlineEnabled=!PlutanaSettings.blockOutlineEnabled);
+new='''   t("Block outline","Highlight the block under your crosshair",PlutanaSettings.blockOutlineEnabled,()->PlutanaSettings.blockOutlineEnabled=!PlutanaSettings.blockOutlineEnabled);
    t("X-ray","Reveal selected ores through terrain",PlutanaSettings.xrayEnabled,()->{PlutanaSettings.xrayEnabled=!PlutanaSettings.xrayEnabled;if(minecraft.worldRenderer!=null)minecraft.worldRenderer.loadRenderers();});
    t("Include glass","Also reveal glass and glass panes",PlutanaSettings.xrayGlass,()->{PlutanaSettings.xrayGlass=!PlutanaSettings.xrayGlass;if(minecraft.worldRenderer!=null)minecraft.worldRenderer.loadRenderers();});
    t("Filled highlight","Fill the selected block shape with a transparent color",PlutanaSettings.outlineFillEnabled,()->PlutanaSettings.outlineFillEnabled=!PlutanaSettings.outlineFillEnabled);

@@ -24,6 +24,9 @@ loading_patch = Path("../tools/fix_loading_screen.py").read_text(encoding="utf-8
 reload_screen = require(unique("ResourceLoadProgressGui"), "Minecraft resource reload screen")
 camera = require(unique("ActiveRenderInfo"), "third-person camera collision method")
 world_renderer = require(unique("WorldRenderer"), "world ESP render integration")
+entity_renderer = require(unique("EntityRenderer"), "vanilla entity name-tag renderer")
+entity = require(unique("Entity"), "vanilla entity display-name implementation")
+game_renderer = require(unique("GameRenderer"), "vanilla hurt-camera renderer")
 
 checks = [
     (screen, "public final class PlutanaScreen", "menu class declaration"),
@@ -58,7 +61,14 @@ checks = [
     (hooks, 'new RenderState.DepthTestState("always", 519)', "through-wall ESP depth test"),
     (hooks, "new RenderState.WriteMaskState(true, false)", "ESP depth-buffer write protection"),
     (screen, 't("Freecam"', "Freecam toggle remains available"),
+    (entity_renderer, "PlutanaSettings.renderHealthTags", "HealthTags name-label path"),
+    (entity_renderer, "PlutanaSettings.renderNameTags", "NameTags name-label path"),
+    (entity, "PlutanaSettings.renderNameProtect", "NameProtect local display-name path"),
+    (game_renderer, "PlutanaSettings.renderNoHurtcam", "NoHurtcam render guard"),
+    (world_renderer, "PlutanaSettings.renderNoWeather", "NoWeather render guard"),
     (hooks, "freecamCamera.lastTickPosX=oldX", "Freecam previous-tick interpolation reset"),
+    (hooks, "boolean drawObjects=", "independent block/chest ESP render gate"),
+    (hooks, "scanEspBlocks(mc)", "active incremental chest/block ESP scan"),
     (hooks, "mc.getRenderViewEntity()!=freecamCamera", "Freecam render-view ownership guard"),
     (hooks, "scanEspBlocks", "block ESP scanner"),
     (hooks, "blockScanCursor+4096", "bounded incremental block scanning"),
@@ -108,4 +118,4 @@ if "getDeclaredFields()" in loading:
 if "ESP style:" in screen or "Skeleton" in screen:
     raise SystemExit("Menu advertises an ESP rendering style that is not implemented")
 
-print("Patch validation passed: Freecam ownership/interpolation, no Camera No Clip toggle, icon-free purple menu, name tags, ESP, persisted settings, and loading screen.")
+print("Patch validation passed: Freecam ownership/interpolation, HealthTags/NameTags/NameProtect, NoHurtcam/NoWeather, independent chest ESP, no Camera No Clip toggle, icon-free purple menu, persisted settings, and loading screen.")

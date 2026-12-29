@@ -259,6 +259,24 @@ new = 'if(r.type==0){if(hasChildren(r))label(m,expandedRows.contains(r.n)?"v":">
 if old in s: s = s.replace(old, new, 1)
 elif "roundRect(m,sx,ry+12" not in s:
     raise SystemExit("Toggle drawing anchor not found; rounded toggles not applied")
+# Apply the same coverage-smoothed geometry to the outer frame and menu cards.
+panel_old = 'private void panel(MatrixStack m,int x1,int y1,int x2,int y2,int color){AbstractGui.fill(m,x1,y1,x2,y2,color);AbstractGui.fill(m,x1,y1,x2,y1+1,0x35FFFFFF);}'
+panel_new = 'private void panel(MatrixStack m,int x1,int y1,int x2,int y2,int color){roundRect(m,x1,y1,x2,y2,9,color);roundRect(m,x1+2,y1+1,x2-2,y1+3,2,0x35FFFFFF);}'
+if panel_old in s:
+    s = s.replace(panel_old,panel_new,1)
+elif panel_new not in s:
+    raise SystemExit("Menu outer-panel renderer anchor not found")
+replacements_ui = {
+ 'AbstractGui.fill(m,x+1,y+1,x+w-1,y+2,0x55C9A8F5);':'roundRect(m,x+2,y+1,x+w-2,y+3,7,0x55C9A8F5);',
+ 'AbstractGui.fill(m,bx,ny,bx+108,ny+32,0xB04D2678);':'roundRect(m,bx,ny,bx+108,ny+32,6,0xB04D2678);',
+ 'AbstractGui.fill(m,contentL,top,contentR,bottom,0x6D172638);':'roundRect(m,contentL,top,contentR,bottom,7,0x6D172638);',
+ 'AbstractGui.fill(m,contentL+6,ry,contentR-10,ry+42,hot?0xB02B1B3A:0x99130F1B);':'roundRect(m,contentL+6,ry,contentR-10,ry+42,6,hot?0xB02B1B3A:0x99130F1B);',
+ 'AbstractGui.fill(m,sx,ry+9,contentR-18,ry+33,0xFF292333);':'roundRect(m,sx,ry+9,contentR-18,ry+33,5,0xFF292333);',
+ 'AbstractGui.fill(m,contentR-5,top+3,contentR-2,bottom-3,0xFF1C2B39);AbstractGui.fill(m,contentR-6,ty,contentR-1,ty+thumb,ac);':'roundRect(m,contentR-5,top+3,contentR-2,bottom-3,2,0xFF1C2B39);roundRect(m,contentR-6,ty,contentR-1,ty+thumb,2,ac);'
+}
+for old_text,new_text in replacements_ui.items():
+    if old_text in s:
+        s=s.replace(old_text,new_text,1)
 # Remove the redundant in-menu shortcut banner; the Insert key remains the actual shortcut.
 s = s.replace('  label(m,"PLUTANA CLIENT",contentL+5,y+14,WHITE);label(m,"Insert  •  Toggle menu",contentL+5,y+31,MUTED);', '')
 # Compact the overall panel and reclaim the space previously occupied by the banner.

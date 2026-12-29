@@ -1,35 +1,73 @@
 name: Build Plutana Client Package (Windows x64)
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'Launcher/**'
-      - 'LauncherGUI/**'
-      - 'index.html'
-      - 'menu-preview.svg'
-      - 'menu-versions.svg'
-      - 'menu-settings.svg'
-      - 'menu-hud.svg'
-      - '.github/workflows/build-launcher.yml'
-  pull_request:
-    paths:
-      - 'Launcher/**'
-      - 'LauncherGUI/**'
-      - 'index.html'
-      - '.github/workflows/build-launcher.yml'
+  workflow_call:
+    inputs:
+      client_run_id:
+        description: "Client workflow run that produced the newest JAR and JSON"
+        required: false
+        type: string
   workflow_dispatch:
 
 permissions:
   contents: write
+  actions: read
 
 jobs:
   launcher:
     runs-on: windows-latest
     timeout-minutes: 45
     steps:
-      - name: Check out launcher source
+      - name: Check out launcher source from this client build
         uses: actions/checkout@v4
+
+      - name: Find the newest successful Minecraft client build
+        id: newest-client
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPOSITORY: ${{ github.repository }}
+          REQUESTED_RUN_ID: ${{ inputs.client_run_id }}
+        run: |
+          if ($env:REQUESTED_RUN_ID) {
+            "run_id=$env:REQUESTED_RUN_ID" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+            Write-Host "Using client artifact from the calling build run $env:REQUESTED_RUN_ID"
+            exit 0
+          }
+          $headers = @{
+            Authorization = "Bearer $env:GH_TOKEN"
+            Accept = "application/vnd.github+json"
+            "X-GitHub-Api-Version" = "2022-11-28"
+          }
+          $uri = "https://api.github.com/repos/$env:GH_REPOSITORY/actions/workflows/gradle.yml/runs?branch=main&status=success&per_page=50"
+          $response = Invoke-RestMethod -Uri $uri -Headers $headers
+          $selected = $null
+          foreach ($run in $response.workflow_runs) {
+            $artifactUri = "https://api.github.com/repos/$env:GH_REPOSITORY/actions/runs/$($run.id)/artifacts?per_page=100"
+            $artifactResponse = Invoke-RestMethod -Uri $artifactUri -Headers $headers
+            $artifact = $artifactResponse.artifacts | Where-Object {
+              $_.name -eq "Plutana-1.16.5-Standalone-Client" -and !$_.expired
+            } | Select-Object -First 1
+            if ($artifact) {
+              $selected = $run
+              break
+            }
+          }
+          if (!$selected) {
+            throw "No successful main-branch client build with an unexpired standalone JAR+JSON artifact was found."
+          }
+          "run_id=$($selected.id)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "run_url=$($selected.html_url)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          Write-Host "Using newest successful client build $($selected.run_number): $($selected.html_url)"
+
+      - name: Download newest successful standalone client artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: Plutana-1.16.5-Standalone-Client
+          run-id: ${{ steps.newest-client.outputs.run_id }}
+          github-token: ${{ github.token }}
+          repository: ${{ github.repository }}
+          path: client-artifact
 
       - name: Set up Go
         uses: actions/setup-go@v5
@@ -58,25 +96,24 @@ jobs:
           if (!(Test-Path dist/Plutana-Client/Plutana-Launcher.exe)) { throw "Launcher EXE was not created" }
           if ((Get-Item dist/Plutana-Client/Plutana-Launcher.exe).Length -lt 100000) { throw "Launcher EXE is unexpectedly small" }
 
-      - name: Package matching Minecraft client files
+      - name: Package newest successful Minecraft client files
         shell: pwsh
         run: |
           $root = (Resolve-Path "dist/Plutana-Client").Path
-          $release = "https://github.com/Plutana-eng-hash/1.16.5-Cli/releases/download/plutana-client-1.16.5-standalone"
+          $clientZip = "client-artifact/Plutana-1.16.5.zip"
+          if (!(Test-Path $clientZip)) { throw "Matching client artifact ZIP is missing: $clientZip" }
+          $clientFiles = Join-Path $env:RUNNER_TEMP "plutana-client-files"
+          Expand-Archive -Path $clientZip -DestinationPath $clientFiles -Force
+          $jarSource = Join-Path $clientFiles "Plutana-1.16.5.jar"
+          $jsonSource = Join-Path $clientFiles "Plutana-1.16.5.json"
+          if (!(Test-Path $jarSource) -or !(Test-Path $jsonSource)) { throw "Client artifact must contain the matching JAR and JSON" }
           $versionDir = Join-Path $root "versions/Plutana-1.16.5"
           New-Item -ItemType Directory -Force $versionDir | Out-Null
-          Invoke-WebRequest "$release/Plutana-1.16.5.jar" -OutFile (Join-Path $versionDir "Plutana-1.16.5.jar")
-          Invoke-WebRequest "$release/Plutana-1.16.5.json" -OutFile (Join-Path $versionDir "Plutana-1.16.5.json")
+          Copy-Item $jarSource (Join-Path $versionDir "Plutana-1.16.5.jar") -Force
+          Copy-Item $jsonSource (Join-Path $versionDir "Plutana-1.16.5.json") -Force
           if ((Get-Item (Join-Path $versionDir "Plutana-1.16.5.jar")).Length -lt 1000000) { throw "Client JAR download is incomplete" }
           $manifest = Get-Content (Join-Path $versionDir "Plutana-1.16.5.json") -Raw | ConvertFrom-Json
           if ($manifest.id -ne "Plutana-1.16.5") { throw "Client JSON does not match the expected Plutana version" }
-          if (!(Test-Path "index.html")) { throw "index.html is missing" }
-          Copy-Item "index.html" (Join-Path $root "index.html")
-          if (!(Test-Path "menu-preview.svg")) { throw "menu-preview.svg is missing" }
-          foreach ($image in @("menu-preview.svg","menu-versions.svg","menu-settings.svg","menu-hud.svg")) {
-            if (!(Test-Path $image)) { throw "$image is missing" }
-            Copy-Item $image (Join-Path $root $image)
-          }
           New-Item -ItemType Directory -Force (Join-Path $root ".minecraft") | Out-Null
           New-Item -ItemType Directory -Force (Join-Path $root "portable-java") | Out-Null
           Set-Content (Join-Path $root "README.txt") @"
@@ -92,7 +129,6 @@ jobs:
             portable-java\
             .minecraft\
 
-          index.html is the simple Plutana Client page.
           Minecraft data and launcher logs are stored beside the EXE.
           "@
 
@@ -109,21 +145,54 @@ jobs:
           if (!$java) { throw "Portable Java 8 extraction did not contain bin/java.exe" }
           Write-Host "Portable Java found: $($java.FullName)"
 
-      - name: Verify package without running the EXE
+      - name: Remove website content and non-runtime build extras
         shell: pwsh
         run: |
           $root = (Resolve-Path "dist/Plutana-Client").Path
-          $required = @("Plutana-Launcher.exe","versions/Plutana-1.16.5/Plutana-1.16.5.jar","versions/Plutana-1.16.5/Plutana-1.16.5.json","index.html","menu-preview.svg","menu-versions.svg","menu-settings.svg","menu-hud.svg","README.txt")
+          $webDirs = @("wwwroot","website","web","site","public")
+          foreach ($name in $webDirs) {
+            $path = Join-Path $root $name
+            if (Test-Path $path) { Remove-Item $path -Recurse -Force }
+          }
+          Get-ChildItem $root -Recurse -File | Where-Object {
+            $_.Extension.ToLowerInvariant() -in @(".html",".htm",".css",".js",".mjs",".map",".webmanifest",".xml",".pdb",".svg",".zip")
+          } | Remove-Item -Force
+          $webFiles = Get-ChildItem $root -Recurse -File | Where-Object {
+            $_.Extension.ToLowerInvariant() -in @(".html",".htm",".css",".js",".mjs",".map",".webmanifest",".xml",".pdb",".svg",".zip")
+          }
+          if ($webFiles) { throw "Website/build extras remain: $($webFiles.FullName -join ', ')" }
+          foreach ($name in $webDirs) {
+            if (Test-Path (Join-Path $root $name)) { throw "Website directory remains in EXE package: $name" }
+          }
+          Write-Host "Removed website files, nested archives, XML docs, debug symbols, and standalone SVG files."
+
+      - name: Verify package and create one flat ZIP without website files
+        shell: pwsh
+        run: |
+          $root = (Resolve-Path "dist/Plutana-Client").Path
+          $required = @("Plutana-Launcher.exe","versions/Plutana-1.16.5/Plutana-1.16.5.jar","versions/Plutana-1.16.5/Plutana-1.16.5.json","README.txt")
           foreach ($name in $required) { if (!(Test-Path (Join-Path $root $name))) { throw "Missing package file: $name" } }
           $manifest = Get-Content (Join-Path $root "versions/Plutana-1.16.5/Plutana-1.16.5.json") -Raw | ConvertFrom-Json
           if ($manifest.id -ne "Plutana-1.16.5") { throw "Version folder JSON ID does not match its JAR" }
           $java = Get-ChildItem (Join-Path $root "portable-java") -Filter java.exe -Recurse | Select-Object -First 1
           if (!$java) { throw "Portable Java runtime is missing" }
-          $zip = "dist/Plutana-Client-Windows-x64.zip"
-          Compress-Archive -Path (Join-Path $root "*") -DestinationPath $zip -Force
-          Write-Host "Package created. The launcher EXE was not started during this build."
+          $zip = Join-Path (Resolve-Path "dist").Path "Plutana-Client-Windows-x64.zip"
+          if (Test-Path $zip) { Remove-Item $zip -Force }
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          [System.IO.Compression.ZipFile]::CreateFromDirectory($root, $zip, [System.IO.Compression.CompressionLevel]::Optimal, $false)
+          $archive = [System.IO.Compression.ZipFile]::OpenRead($zip)
+          try {
+            $entries = @($archive.Entries | ForEach-Object { $_.FullName })
+            if ($entries | Where-Object { $_ -match '(^|/)[^/]+\.zip$' }) { throw "Nested ZIP archive detected in final package" }
+            if ($entries | Where-Object { $_ -match '\.(html?|css|m?js|map|webmanifest)$' }) { throw "Website file detected in final package" }
+            foreach ($name in $required) {
+              $entryName = $name.Replace("\","/")
+              if ($entries -notcontains $entryName) { throw "Final ZIP is missing $name" }
+            }
+          } finally { $archive.Dispose() }
+          Write-Host "Created one flat Windows package ZIP. No website files or nested ZIPs. The launcher EXE was not started during this build."
 
-      - name: Upload complete portable client folder
+      - name: Upload one Windows package ZIP
         uses: actions/upload-artifact@v4
         with:
           name: Plutana-Client-Windows-x64
@@ -139,10 +208,11 @@ jobs:
           name: Plutana Client (Windows x64)
           body: |
             Complete portable Plutana Client 1.16.5 package.
-            Extract the ZIP, then manually run Plutana-Launcher.exe.
+            Extract this one ZIP, then manually run Plutana-Launcher.exe.
             The build never auto-starts the launcher or Minecraft.
-            Includes the matching client JAR and JSON, portable Java 8, index.html, the launcher menu preview gallery images, and local .minecraft folder.
-            Keep the folder contents together.
+            Includes the launcher, matching client JAR and JSON, portable Java 8, and local .minecraft folder.
+            Website files and nested ZIP archives are excluded.
+            Keep the extracted folder contents together.
           files: dist/Plutana-Client-Windows-x64.zip
           overwrite_files: true
           make_latest: false

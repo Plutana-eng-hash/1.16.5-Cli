@@ -3,6 +3,8 @@ using System.Reflection;
 using System.Text.Json;
 using System.Text;
 using System.Text.RegularExpressions;
+using System.Collections.Concurrent;
+using Microsoft.Web.WebView2.WinForms;
 
 namespace PlutanaLauncher;
 
@@ -24,7 +26,17 @@ public sealed class LauncherForm : Form
     private readonly PictureBox avatar = new() { Width = 92, Height = 92, SizeMode = PictureBoxSizeMode.Zoom, BackColor = Surface2 };
     private readonly ComboBox versionPicker = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 360 };
     private readonly Label versionDetails = new() { AutoSize = true, ForeColor = Muted };
-    private readonly TrackBar memory = new() { Minimum = 2, Maximum = 12, Value = 4, TickFrequency = 1, Width = 280 };
+    private readonly TrackBar memory = new() { Minimum = 1, Maximum = 32, Value = 4, TickFrequency = 1, Width = 280 };
+    private readonly ComboBox performancePreset = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 220 };
+    private readonly TrackBar renderDistance = new() { Minimum = 2, Maximum = 32, Value = 12, TickFrequency = 2, Width = 280 };
+    private readonly Label renderDistanceValue = new() { AutoSize = true, ForeColor = White };
+    private readonly TrackBar maxFps = new() { Minimum = 30, Maximum = 260, Value = 120, TickFrequency = 30, Width = 280 };
+    private readonly Label maxFpsValue = new() { AutoSize = true, ForeColor = White };
+    private readonly ComboBox graphicsMode = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 180 };
+    private readonly ComboBox particlesMode = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 180 };
+    private readonly CheckBox smoothLighting = new() { Text = "Smooth lighting", Checked = true, AutoSize = true, ForeColor = White, BackColor = Surface };
+    private readonly CheckBox enableVsync = new() { Text = "Vertical sync", Checked = true, AutoSize = true, ForeColor = White, BackColor = Surface };
+    private readonly CheckBox startFullscreen = new() { Text = "Start in fullscreen", AutoSize = true, ForeColor = White, BackColor = Surface };
     private readonly Label memoryValue = new() { AutoSize = true, ForeColor = White };
     private readonly TextBox gameDirectory = new() { Width = 360 };
     private readonly TextBox javaPath = new() { Width = 360 };
@@ -37,9 +49,25 @@ public sealed class LauncherForm : Form
     private readonly CheckBox invertLookY = new() { Text = "Invert right stick Y", AutoSize = true, ForeColor = White, BackColor = Surface };
     private readonly Label controllerDevice = new() { AutoSize = true, ForeColor = Muted, Text = "Searching for controllers..." };
     private readonly ControllerService controllerService = new();
+    private WebView2? controller3DViewer;
+    private const string Controller3DUrl = "https://online-controller-tester.vercel.app/";
     private readonly System.Windows.Forms.Timer controllerRefresh = new() { Interval = 1500 };
-    private readonly FlowLayoutPanel downloadList = new() { Dock = DockStyle.Top, Height = 174, FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoScroll = true, BackColor = Surface };
-    private readonly Dictionary<string, (Panel Row, Panel Fill, Label State)> downloadRows = new(StringComparer.OrdinalIgnoreCase);
+    private readonly FlowLayoutPanel downloadList = new() { Location = new Point(14, 126), Size = new Size(720, 142), FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoScroll = true, BackColor = Surface };
+    private readonly ToolTip downloadHover = new() { AutoPopDelay = 12000, InitialDelay = 350, ReshowDelay = 100, ShowAlways = true };
+    private readonly ConcurrentQueue<string> pendingDownloadEvents = new();
+    private readonly System.Windows.Forms.Timer downloadUiTimer = new() { Interval = 120 };
+    private readonly Dictionary<string, (Panel Row, Panel Fill, Label State, Label Name)> downloadRows = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, (long Done, long Total, string State, DateTime Updated)> downloadProgress = new(StringComparer.OrdinalIgnoreCase);
+    private readonly List<string> activeDownloadOrder = new();
+    private readonly List<string> completedRowOrder = new();
+    private int completedDownloadCount;
+    private int failedDownloadCount;
+    private readonly Label currentInstallName = MakeLabel("WAITING FOR INSTALLATION", 11, true, White);
+    private readonly Label currentInstallState = MakeLabel("IDLE", 8, true, Muted);
+    private readonly Label currentInstallDetails = MakeLabel("Installation tasks will appear here.", 8, false, Muted);
+    private readonly Panel currentInstallTrack = new() { Location = new Point(18, 53), Size = new Size(684, 12), BackColor = Color.FromArgb(48, 48, 48) };
+    private readonly Panel currentInstallFill = new() { Location = Point.Empty, Size = new Size(0, 12), BackColor = Color.FromArgb(255, 205, 55) };
+    private readonly Panel currentInstallPanel = new() { Location = new Point(14, 14), Size = new Size(720, 100), BackColor = Surface };
     private readonly RichTextBox log = new() { ReadOnly = true, BackColor = Color.FromArgb(7, 7, 7), ForeColor = Color.FromArgb(220, 220, 220), BorderStyle = BorderStyle.None, Font = new Font("Consolas", 9.5f), Dock = DockStyle.Fill };
     private readonly string settingsPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Plutana", "launcher.json");
     private readonly List<VersionEntry> versions = new();
@@ -47,6 +75,7 @@ public sealed class LauncherForm : Form
     private string corePath = "";
     private string currentPage = "Home";
     private string skinLookup = "Player";
+    private bool applyingPerformancePreset;
 
     private sealed class VersionEntry
     {
@@ -72,14 +101,20 @@ public sealed class LauncherForm : Form
         MaximizeBox = false;
         BuildShell();
         controllerHotkey.Items.AddRange(new object[] { "F6", "F7", "F8", "F9", "F10", "F11", "F12" });
+        performancePreset.Items.AddRange(new object[] { "Low-end", "Balanced", "High-end", "Custom" });
+        graphicsMode.Items.AddRange(new object[] { "Fast", "Fancy" });
+        particlesMode.Items.AddRange(new object[] { "Minimal", "Decreased", "All" });
         LoadSettings();
+        WireSettingsEvents();
         if (controllerHotkey.SelectedItem == null) controllerHotkey.SelectedItem = "F8";
         LoadVersions();
         ShowPage("Home");
         Shown += (_, _) => { Program.Log("Launcher window shown."); UpdateAvatar(username.Text); };
-        FormClosing += (_, _) => { SaveSettings(); controllerRefresh.Stop(); controllerService.Dispose(); };
+        FormClosing += (_, _) => { SaveSettings(); controllerRefresh.Stop(); downloadUiTimer.Stop(); controllerService.Dispose(); };
         controllerRefresh.Tick += (_, _) => RefreshControllerStatus();
         controllerRefresh.Start();
+        downloadUiTimer.Tick += (_, _) => DrainDownloadEvents();
+        downloadUiTimer.Start();
     }
 
     private void BuildShell()
@@ -224,18 +259,46 @@ public sealed class LauncherForm : Form
         var apply = MakeButton("PREVIEW SKIN", White, Color.Black, 140, 36); apply.Location = new Point(342, 200); apply.Click += (_, _) => { skinLookup = skinName.Text.Trim(); UpdateAvatar(skinLookup); }; card.Controls.Add(apply);
         var usePlayer = MakeButton("USE MY NAME", Surface2, White, 130, 36); usePlayer.Location = new Point(492, 200); usePlayer.Click += (_, _) => { skinLookup = username.Text.Trim(); skinName.Text = skinLookup; UpdateAvatar(skinLookup); }; card.Controls.Add(usePlayer);
         var save = MakeButton("SAVE PROFILE", White, Color.Black, 150, 40); save.Location = new Point(28, 274); save.Click += (_, _) => { if (!IsValidPlayerName(username.Text)) { MessageBox.Show(this, "Use a Minecraft-compatible name (3–16 letters, numbers or underscores)."); return; } SaveSettings(); RefreshHomePlayerName(); UpdateAvatar(username.Text); SetStatus("PROFILE SAVED"); }; card.Controls.Add(save);
-        var api = MakeLabel("Avatar and skin previews provided free by MCHeads. Offline name changes work locally; applying a custom in-game skin requires skin support in the client or an authenticated skin service.", 8.2f, false, Muted);
+        var api = MakeLabel("This is currently a skin/avatar preview, not an in-game skin uploader. Java Edition offline profiles cannot publish custom skins to vanilla multiplayer; that requires Microsoft/Minecraft account authentication or a client/server skin implementation. Skin preview uses MCHeads.", 8.2f, false, Muted);
         api.MaximumSize = new Size(710, 0); api.Location = new Point(28, 330); card.Controls.Add(api);
+    }
+
+    private void WireSettingsEvents()
+    {
+        performancePreset.SelectedIndexChanged += (_, _) => ApplyPerformancePreset(performancePreset.SelectedItem?.ToString() ?? "Custom");
+        memory.ValueChanged += (_, _) => { memoryValue.Text = memory.Value + " GB"; MarkCustomPreset(); };
+        renderDistance.ValueChanged += (_, _) => { renderDistanceValue.Text = renderDistance.Value + " chunks"; MarkCustomPreset(); };
+        maxFps.ValueChanged += (_, _) => { maxFpsValue.Text = maxFps.Value + " FPS"; MarkCustomPreset(); };
+        graphicsMode.SelectedIndexChanged += (_, _) => MarkCustomPreset();
+        particlesMode.SelectedIndexChanged += (_, _) => MarkCustomPreset();
+        smoothLighting.CheckedChanged += (_, _) => MarkCustomPreset();
+        enableVsync.CheckedChanged += (_, _) => MarkCustomPreset();
+        startFullscreen.CheckedChanged += (_, _) => MarkCustomPreset();
     }
 
     private void BuildSettings()
     {
         Heading("SETTINGS", 0);
-        var card = Card(0, 68, 780, 490); pageHost.Controls.Add(card);
-        int y = 24;
-        AddFieldLabel(card, "MEMORY ALLOCATION", ref y);
-        memory.Location = new Point(22, y); memory.BackColor = Surface; memory.ValueChanged += (_, _) => memoryValue.Text = memory.Value + " GB"; card.Controls.Add(memory);
-        memoryValue.Location = new Point(320, y + 12); card.Controls.Add(memoryValue); y += 64;
+        var card = Card(0, 68, 780, 850); pageHost.Controls.Add(card);
+        int y = 20;
+        AddFieldLabel(card, "PERFORMANCE PRESET", ref y);
+        performancePreset.Location = new Point(22, y); StyleCombo(performancePreset); card.Controls.Add(performancePreset); y += 52;
+        AddFieldLabel(card, "JAVA MEMORY ALLOCATION", ref y);
+        memory.Location = new Point(22, y); memory.BackColor = Surface; card.Controls.Add(memory);
+        memoryValue.Location = new Point(320, y + 12); card.Controls.Add(memoryValue); y += 62;
+        AddFieldLabel(card, "RENDER DISTANCE", ref y);
+        renderDistance.Location = new Point(22, y); renderDistance.BackColor = Surface; card.Controls.Add(renderDistance);
+        renderDistanceValue.Location = new Point(320, y + 12); card.Controls.Add(renderDistanceValue); y += 62;
+        AddFieldLabel(card, "MAXIMUM FPS", ref y);
+        maxFps.Location = new Point(22, y); maxFps.BackColor = Surface; card.Controls.Add(maxFps);
+        maxFpsValue.Location = new Point(320, y + 12); card.Controls.Add(maxFpsValue); y += 62;
+        AddFieldLabel(card, "GRAPHICS QUALITY", ref y);
+        graphicsMode.Location = new Point(22, y); StyleCombo(graphicsMode); card.Controls.Add(graphicsMode);
+        AddFieldLabel(card, "PARTICLE QUALITY", ref y);
+        particlesMode.Location = new Point(250, y - 22); StyleCombo(particlesMode); card.Controls.Add(particlesMode); y += 48;
+        smoothLighting.Location = new Point(22, y); card.Controls.Add(smoothLighting);
+        enableVsync.Location = new Point(250, y); card.Controls.Add(enableVsync); y += 36;
+        startFullscreen.Location = new Point(22, y); card.Controls.Add(startFullscreen); y += 52;
         AddFieldLabel(card, "GAME DIRECTORY", ref y);
         gameDirectory.Location = new Point(22, y); StyleTextBox(gameDirectory); card.Controls.Add(gameDirectory);
         var browseGame = MakeButton("BROWSE", Surface2, White, 100, 30); browseGame.Location = new Point(398, y - 2); browseGame.Click += (_, _) => BrowseFolder(gameDirectory); card.Controls.Add(browseGame); y += 56;
@@ -244,8 +307,64 @@ public sealed class LauncherForm : Form
         javaPath.Location = new Point(22, y); StyleTextBox(javaPath); card.Controls.Add(javaPath);
         var browseJava = MakeButton("JAVA.EXE", Surface2, White, 100, 30); browseJava.Location = new Point(398, y - 2); browseJava.Click += (_, _) => BrowseJava(); card.Controls.Add(browseJava); y += 54;
         var install = MakeButton("INSTALL PORTABLE JAVA 8", Surface2, White, 220, 38); install.Location = new Point(22, y); install.Click += async (_, _) => await RunCore("--install-java"); card.Controls.Add(install);
-        var save = MakeButton("SAVE SETTINGS", White, Color.Black, 160, 38); save.Location = new Point(258, y); save.Click += (_, _) => { SaveSettings(); SetStatus("SETTINGS SAVED"); }; card.Controls.Add(save);
-        memoryValue.Text = memory.Value + " GB";
+        var save = MakeButton("SAVE SETTINGS", White, Color.Black, 160, 38); save.Location = new Point(258, y); save.Click += (_, _) => { SaveSettings(); ApplyMinecraftOptions(); SetStatus("SETTINGS SAVED"); }; card.Controls.Add(save);
+        memoryValue.Text = memory.Value + " GB"; renderDistanceValue.Text = renderDistance.Value + " chunks"; maxFpsValue.Text = maxFps.Value + " FPS";
+        if (performancePreset.SelectedIndex < 0) performancePreset.SelectedItem = "Balanced";
+        if (graphicsMode.SelectedIndex < 0) graphicsMode.SelectedItem = "Fancy";
+        if (particlesMode.SelectedIndex < 0) particlesMode.SelectedItem = "All";
+    }
+
+    private void MarkCustomPreset()
+    {
+        if (!applyingPerformancePreset && performancePreset.IsHandleCreated && performancePreset.SelectedItem?.ToString() != "Custom")
+            performancePreset.SelectedItem = "Custom";
+    }
+
+    private void ApplyPerformancePreset(string preset)
+    {
+        if (preset == "Custom") return;
+        bool low = preset == "Low-end", high = preset == "High-end";
+        applyingPerformancePreset = true;
+        try
+        {
+            // Keep the heap conservative: larger allocations do not automatically improve FPS.
+            memory.Value = low ? 1 : high ? 4 : 3;
+            renderDistance.Value = low ? 6 : high ? 20 : 12;
+            maxFps.Value = low ? 60 : high ? 240 : 120;
+            graphicsMode.SelectedItem = low ? "Fast" : "Fancy";
+            particlesMode.SelectedItem = low ? "Minimal" : high ? "All" : "Decreased";
+            smoothLighting.Checked = !low;
+            enableVsync.Checked = !high;
+            if (preset == "Low-end") startFullscreen.Checked = false;
+        }
+        finally { applyingPerformancePreset = false; }
+    }
+
+    private void ApplyMinecraftOptions()
+    {
+        try
+        {
+            var dir = Path.Combine(AppContext.BaseDirectory, ".minecraft");
+            Directory.CreateDirectory(dir);
+            var path = Path.Combine(dir, "options.txt");
+            var values = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            if (File.Exists(path))
+                foreach (var line in File.ReadAllLines(path))
+                {
+                    int split = line.IndexOf(':');
+                    if (split > 0) values[line[..split]] = line[(split + 1)..];
+                }
+            values["renderDistance"] = renderDistance.Value.ToString();
+            values["maxFps"] = maxFps.Value.ToString();
+            values["graphics"] = graphicsMode.SelectedItem?.ToString() == "Fast" ? "0" : "1";
+            values["particles"] = particlesMode.SelectedItem?.ToString() switch { "Minimal" => "2", "Decreased" => "1", _ => "0" };
+            values["smoothLighting"] = smoothLighting.Checked ? "true" : "false";
+            values["enableVsync"] = enableVsync.Checked ? "true" : "false";
+            values["fullscreen"] = startFullscreen.Checked ? "true" : "false";
+            File.WriteAllLines(path, values.Select(x => x.Key + ":" + x.Value));
+            Program.Log("Applied Minecraft graphics options to " + path);
+        }
+        catch (Exception ex) { Program.Log("Could not apply Minecraft options: " + ex); }
     }
 
 
@@ -279,9 +398,85 @@ public sealed class LauncherForm : Form
         var mapTitle = MakeLabel("DEFAULT JAVA MAPPING", 8, true, Muted); mapTitle.Location = new Point(22, 16); mapping.Controls.Add(mapTitle);
         var mapText = MakeLabel("Left stick: WASD     Right stick: camera\nA: Jump     B: Sneak     X: Inventory     Y: Drop\nLT: Use item     RT: Attack     LB / RB: Previous / next hotbar slot", 9, false, White);
         mapText.Location = new Point(22, 44); mapping.Controls.Add(mapText);
-        var note = MakeLabel("XInput drives live controls. Windows legacy joystick enumeration supplements device detection.", 8.2f, false, Muted);
+        var note = MakeLabel("XInput drives live controls. Legacy joystick axes now use each device's reported minimum and maximum values.", 8.2f, false, Muted);
         note.Location = new Point(2, 698); pageHost.Controls.Add(note);
+
+        // Embedded interactive 3D controller tester. It selects the matching Xbox
+        // or DualSense model and animates sticks, triggers, and buttons from Gamepad API.
+        var viewerCard = Card(0, 724, 780, 438); pageHost.Controls.Add(viewerCard);
+        var viewerTitle = MakeLabel("LIVE 3D CONTROLLER", 8, true, Muted);
+        viewerTitle.Location = new Point(18, 16); viewerCard.Controls.Add(viewerTitle);
+        var viewerHint = MakeLabel("Press a controller button once to activate input. Drag to orbit; scroll to zoom.", 8.2f, false, Muted);
+        viewerHint.Location = new Point(18, 38); viewerCard.Controls.Add(viewerHint);
+        var openViewer = MakeButton("OPEN FULL VIEW", Surface2, White, 142, 30);
+        openViewer.Location = new Point(620, 12);
+        openViewer.Click += (_, _) => OpenController3DViewer();
+        viewerCard.Controls.Add(openViewer);
+        var viewerFallback = MakeLabel("Loading the 3D controller viewer…", 9, false, Muted);
+        viewerFallback.Location = new Point(22, 210);
+        viewerFallback.MaximumSize = new Size(700, 0);
+        viewerCard.Controls.Add(viewerFallback);
+        controller3DViewer = new WebView2
+        {
+            Location = new Point(14, 66),
+            Size = new Size(752, 354),
+            BackColor = Surface,
+            Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right
+        };
+        viewerCard.Controls.Add(controller3DViewer);
+        _ = InitializeController3DViewer(controller3DViewer, viewerFallback);
+
+        var calibrationHint = MakeLabel("Leave both sticks untouched, then calibrate to remove resting drift.", 8.2f, false, Muted);
+        calibrationHint.Location = new Point(22, 282); controls.Controls.Add(calibrationHint);
+        var calibrate = MakeButton("CALIBRATE STICK CENTER", Surface2, White, 220, 32);
+        calibrate.Location = new Point(530, 274);
+        calibrate.Click += async (_, _) =>
+        {
+            calibrate.Enabled = false;
+            controllerDevice.Text = "Keep both sticks untouched while sampling…";
+            bool ok = await controllerService.CalibrateStickCentersAsync();
+            if (ok)
+            {
+                SaveSettings();
+                controllerDevice.Text = "Stick centers calibrated and saved.";
+                SetStatus("STICKS CALIBRATED");
+            }
+            else
+            {
+                controllerDevice.Text = "No controller input found; calibration was not saved.";
+                SetStatus("CONTROLLER NOT FOUND");
+            }
+            calibrate.Enabled = true;
+        };
+        controls.Controls.Add(calibrate);
         RefreshControllerStatus();
+    }
+
+    private async Task InitializeController3DViewer(WebView2 viewer, Label fallback)
+    {
+        try
+        {
+            await viewer.EnsureCoreWebView2Async();
+            if (viewer.IsDisposed || IsDisposed) return;
+            viewer.CoreWebView2.Settings.IsStatusBarEnabled = false;
+            viewer.CoreWebView2.Settings.AreDefaultContextMenusEnabled = false;
+            viewer.Source = new Uri(Controller3DUrl);
+            fallback.Visible = false;
+        }
+        catch (Exception ex)
+        {
+            Program.Log("3D controller viewer could not initialize: " + ex);
+            if (viewer.IsDisposed || fallback.IsDisposed || IsDisposed) return;
+            viewer.Visible = false;
+            fallback.Text = "The embedded 3D view needs Microsoft Edge WebView2 Runtime and an internet connection. Use OPEN FULL VIEW to open the Xbox / PlayStation 3D tester in your browser.";
+            fallback.Visible = true;
+        }
+    }
+
+    private static void OpenController3DViewer()
+    {
+        try { Process.Start(new ProcessStartInfo(Controller3DUrl) { UseShellExecute = true }); }
+        catch (Exception ex) { MessageBox.Show("Could not open the 3D controller viewer: " + ex.Message); }
     }
     private void RefreshControllerStatus()
     {
@@ -323,12 +518,24 @@ public sealed class LauncherForm : Form
 
     private void BuildConsole()
     {
-        Heading("CONSOLE", 0);
-        var frame = Card(0, 58, 780, 500); frame.Padding = new Padding(14); pageHost.Controls.Add(frame);
-        downloadList.Controls.Clear(); downloadRows.Clear();
+        Heading("INSTALLATION", 0);
+        var subtitle = MakeLabel("Live installation progress · active downloads first · completed tasks below", 9, false, Muted);
+        subtitle.Location = new Point(2, 36); pageHost.Controls.Add(subtitle);
+        var frame = Card(0, 62, 780, 510); frame.Padding = new Padding(14); pageHost.Controls.Add(frame);
+        foreach (Control oldRow in downloadList.Controls) oldRow.Dispose();
+        downloadList.Controls.Clear(); downloadRows.Clear(); downloadProgress.Clear(); activeDownloadOrder.Clear(); completedRowOrder.Clear();
+        completedDownloadCount = 0; failedDownloadCount = 0;
+        currentInstallPanel.Controls.Clear();
+        currentInstallName.Location = new Point(18, 12); currentInstallState.Location = new Point(570, 14); currentInstallState.Width = 130; currentInstallState.TextAlign = ContentAlignment.TopRight;
+        currentInstallDetails.Location = new Point(18, 72);
+        currentInstallTrack.Controls.Clear(); currentInstallFill.Size = new Size(0, 12); currentInstallTrack.Controls.Add(currentInstallFill);
+        currentInstallPanel.Controls.Add(currentInstallName); currentInstallPanel.Controls.Add(currentInstallState);
+        currentInstallPanel.Controls.Add(currentInstallTrack); currentInstallPanel.Controls.Add(currentInstallDetails);
         frame.Controls.Add(log);
+        log.Dock = DockStyle.None; log.Location = new Point(14, 282); log.Size = new Size(720, 198); log.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
         frame.Controls.Add(downloadList);
-        var clear = MakeButton("CLEAR", Surface2, White, 90, 32); clear.Location = new Point(0, 572); clear.Click += (_, _) => log.Clear(); pageHost.Controls.Add(clear);
+        frame.Controls.Add(currentInstallPanel);
+        var clear = MakeButton("CLEAR LOG", Surface2, White, 110, 32); clear.Location = new Point(0, 582); clear.Click += (_, _) => log.Clear(); pageHost.Controls.Add(clear);
     }
 
     private void AddFieldLabel(Panel p, string text, ref int y)
@@ -399,6 +606,7 @@ public sealed class LauncherForm : Form
     private async Task LaunchClient()
     {
         SaveSettings();
+        ApplyMinecraftOptions();
         var selected = SelectedVersion;
         if (selected == null)
         {
@@ -442,10 +650,11 @@ public sealed class LauncherForm : Form
             if (!p.Start()) throw new InvalidOperationException("Could not start launcher engine.");
             Program.Log("Launcher core process started. PID: " + p.Id);
             activeProcess = p;
-            p.BeginOutputReadLine(); p.BeginErrorReadLine();
             launchButton.Enabled = false;
             SetStatus(argument == "--launch" ? "PREPARING GAME" : "INSTALLING JAVA");
             ShowPage("Console");
+            // Build the progress UI before accepting the first asynchronous output events.
+            p.BeginOutputReadLine(); p.BeginErrorReadLine();
             await Task.CompletedTask;
         }
         catch (Exception ex)
@@ -516,12 +725,22 @@ public sealed class LauncherForm : Form
         if (InvokeRequired) { BeginInvoke(new Action(() => AppendLog(line))); return; }
         if (line.StartsWith("PLUTANA_FILE|", StringComparison.Ordinal))
         {
-            UpdateDownloadProgress(line);
+            pendingDownloadEvents.Enqueue(line);
             return;
         }
         Program.Log(line);
         log.AppendText(line + Environment.NewLine); log.SelectionStart = log.TextLength; log.ScrollToCaret();
     }
+    private void DrainDownloadEvents()
+    {
+        var processed = 0;
+        while (processed < 48 && pendingDownloadEvents.TryDequeue(out var line))
+        {
+            UpdateDownloadProgress(line);
+            processed++;
+        }
+    }
+
     private void UpdateDownloadProgress(string line)
     {
         try
@@ -537,23 +756,95 @@ public sealed class LauncherForm : Form
             long.TryParse(parts[3], out var done); long.TryParse(parts[4], out var total);
             if (!downloadRows.TryGetValue(key, out var row))
             {
-                var item = new Panel { Width = 690, Height = 48, BackColor = Surface };
-                var name = MakeLabel(file, 8.5f, true, White); name.Location = new Point(2, 0); name.Width = 535; name.Height = 19;
-                var stateLabel = MakeLabel("WAITING", 7.5f, true, Color.FromArgb(255, 205, 55)); stateLabel.Location = new Point(545, 1); stateLabel.Width = 135; stateLabel.TextAlign = ContentAlignment.TopRight;
-                var track = new Panel { Location = new Point(2, 25), Size = new Size(678, 9), BackColor = Color.FromArgb(48, 48, 48) };
-                var fill = new Panel { Location = Point.Empty, Size = new Size(0, 9), BackColor = Color.FromArgb(255, 205, 55) };
-                track.Controls.Add(fill); item.Controls.Add(name); item.Controls.Add(stateLabel); item.Controls.Add(track);
-                downloadList.Controls.Add(item);
-                row = (item, fill, stateLabel); downloadRows[key] = row;
+                var item = new Panel { Width = 690, Height = 44, BackColor = Surface, Cursor = Cursors.Hand };
+                var name = MakeLabel(file, 8.5f, true, White); name.Location = new Point(2, 0); name.Width = 535; name.Height = 17;
+                var pathLabel = MakeLabel(key, 6.8f, false, Muted); pathLabel.Location = new Point(2, 17); pathLabel.Width = 675; pathLabel.Height = 12; pathLabel.AutoEllipsis = true;
+                var stateLabel = MakeLabel("WAITING", 7.5f, true, Muted); stateLabel.Location = new Point(545, 1); stateLabel.Width = 135; stateLabel.TextAlign = ContentAlignment.TopRight;
+                var track = new Panel { Location = new Point(2, 32), Size = new Size(678, 7), BackColor = Color.FromArgb(48, 48, 48) };
+                var fill = new Panel { Location = Point.Empty, Size = new Size(0, 7), BackColor = Color.FromArgb(255, 205, 55) };
+                track.Controls.Add(fill); item.Controls.Add(name); item.Controls.Add(pathLabel); item.Controls.Add(stateLabel); item.Controls.Add(track);
+                var initialHoverText = "FILE: " + file + Environment.NewLine + "LOCATION: " + key + Environment.NewLine + "STATUS: queued";
+                downloadHover.SetToolTip(item, initialHoverText); downloadHover.SetToolTip(name, initialHoverText); downloadHover.SetToolTip(pathLabel, initialHoverText);
+                row = (item, fill, stateLabel, name); downloadRows[key] = row; downloadList.Controls.Add(item);
+            }
+            if (state is "start" or "progress")
+            {
+                downloadProgress[key] = (done, total, state, DateTime.UtcNow);
+                activeDownloadOrder.Remove(key);
+                activeDownloadOrder.Add(key);
+                completedRowOrder.Remove(key);
+                downloadList.Controls.SetChildIndex(row.Row, 0);
+            }
+            else
+            {
+                if (row.State.Text is not ("DONE" or "FAILED"))
+                {
+                    if (state == "done") completedDownloadCount++;
+                    if (state == "failed") failedDownloadCount++;
+                }
+                downloadProgress.Remove(key);
+                activeDownloadOrder.Remove(key);
+                completedRowOrder.Remove(key);
+                completedRowOrder.Add(key);
+                downloadList.Controls.SetChildIndex(row.Row, Math.Max(0, downloadList.Controls.Count - 1));
+                // Hundreds of tiny asset files can be installed; retain only the latest completed rows.
+                while (completedRowOrder.Count > 12)
+                {
+                    var oldKey = completedRowOrder[0];
+                    completedRowOrder.RemoveAt(0);
+                    if (downloadRows.TryGetValue(oldKey, out var oldRow))
+                    {
+                        downloadList.Controls.Remove(oldRow.Row);
+                        oldRow.Row.Dispose();
+                        downloadRows.Remove(oldKey);
+                    }
+                }
             }
             var percent = total > 0 ? (int)Math.Clamp(done * 100L / total, 0, 100) : 0;
             var color = state switch { "done" => Color.FromArgb(55, 190, 95), "failed" => Color.FromArgb(225, 65, 65), _ => Color.FromArgb(255, 205, 55) };
             row.Fill.BackColor = color;
             row.Fill.Width = state == "done" ? 678 : (int)(678 * percent / 100.0);
             row.State.ForeColor = color;
-            row.State.Text = state switch { "done" => "DONE", "failed" => "FAILED", _ => total > 0 ? $"DOWNLOADING  {percent}%" : "DOWNLOADING" };
+            row.State.Text = state switch { "done" => "DONE", "failed" => "FAILED", _ => total > 0 ? $"DOWNLOADING  {percent}%" : "QUEUED" };
+            var hoverText = "FILE: " + file + Environment.NewLine + "LOCATION: " + key + Environment.NewLine + "STATUS: " + row.State.Text + (total > 0 ? Environment.NewLine + FormatBytes(done) + " / " + FormatBytes(total) : "");
+            downloadHover.SetToolTip(row.Row, hoverText); downloadHover.SetToolTip(row.Name, hoverText);
+
+            if (activeDownloadOrder.Count > 0)
+            {
+                var activeKey = activeDownloadOrder[^1];
+                var active = downloadProgress[activeKey];
+                var activeFile = Path.GetFileName(activeKey.Replace('/', Path.DirectorySeparatorChar));
+                currentInstallName.Text = activeFile;
+                var activePercent = active.Total > 0 ? (int)Math.Clamp(active.Done * 100L / active.Total, 0, 100) : 0;
+                currentInstallFill.Width = active.Total > 0 ? (int)(684 * activePercent / 100.0) : 0;
+                currentInstallState.ForeColor = Color.FromArgb(255, 205, 55);
+                currentInstallState.Text = active.Total > 0 ? $"INSTALLING  {activePercent}%" : "PREPARING";
+                var activeNames = string.Join("  ·  ", activeDownloadOrder.Take(3).Select(k => Path.GetFileName(k.Replace('/', Path.DirectorySeparatorChar))));
+                if (activeDownloadOrder.Count > 3) activeNames += $"  +{activeDownloadOrder.Count - 3} more";
+                currentInstallDetails.Text = active.Total > 0 ? $"{FormatBytes(active.Done)} / {FormatBytes(active.Total)}    ·    {activeNames}" : activeNames;
+            }
+            else
+            {
+                var latest = downloadProgress.OrderByDescending(x => x.Value.Updated).FirstOrDefault();
+                if (!string.IsNullOrEmpty(latest.Key))
+                {
+                    currentInstallName.Text = Path.GetFileName(latest.Key.Replace('/', Path.DirectorySeparatorChar));
+                    currentInstallFill.Width = latest.Value.State == "done" ? 684 : 0;
+                    currentInstallState.ForeColor = failedDownloadCount > 0 ? Color.FromArgb(225, 65, 65) : Color.FromArgb(55, 190, 95);
+                    currentInstallState.Text = failedDownloadCount > 0 ? "ATTENTION" : "COMPLETE";
+                    currentInstallDetails.Text = $"{completedDownloadCount} completed · {failedDownloadCount} failed";
+                }
+            }
+
+            // Active rows are promoted as they update; completed rows are moved to the bottom.
         }
         catch (Exception ex) { Program.Log("Could not update download progress: " + ex.Message); }
+    }
+
+    private static string FormatBytes(long bytes)
+    {
+        if (bytes < 1024 * 1024) return $"{bytes / 1024.0:0} KB";
+        return $"{bytes / (1024.0 * 1024.0):0.0} MB";
     }
 
     private void LoadSettings()
@@ -564,6 +855,14 @@ public sealed class LauncherForm : Form
             using var doc = JsonDocument.Parse(File.ReadAllText(settingsPath)); var root = doc.RootElement;
             if (root.TryGetProperty("username", out var u)) username.Text = u.GetString() ?? "Player";
             if (root.TryGetProperty("skinLookup", out var s)) skinLookup = s.GetString() ?? username.Text;
+            if (root.TryGetProperty("performancePreset", out var pp)) performancePreset.SelectedItem = pp.GetString() ?? "Balanced";
+            if (root.TryGetProperty("renderDistance", out var rd)) renderDistance.Value = Math.Clamp(rd.GetInt32(), renderDistance.Minimum, renderDistance.Maximum);
+            if (root.TryGetProperty("maxFps", out var mf)) maxFps.Value = Math.Clamp(mf.GetInt32(), maxFps.Minimum, maxFps.Maximum);
+            if (root.TryGetProperty("graphicsMode", out var gm)) graphicsMode.SelectedItem = gm.GetString() ?? "Fancy";
+            if (root.TryGetProperty("particlesMode", out var pm)) particlesMode.SelectedItem = pm.GetString() ?? "All";
+            if (root.TryGetProperty("smoothLighting", out var sl)) smoothLighting.Checked = sl.GetBoolean();
+            if (root.TryGetProperty("enableVsync", out var vs)) enableVsync.Checked = vs.GetBoolean();
+            if (root.TryGetProperty("startFullscreen", out var fs)) startFullscreen.Checked = fs.GetBoolean();
             if (root.TryGetProperty("memory", out var m)) memory.Value = Math.Clamp(m.GetInt32(), memory.Minimum, memory.Maximum);
             // Ignore old custom paths: portable mode always uses the local .minecraft folder.
             gameDirectory.Text = Path.Combine(AppContext.BaseDirectory, ".minecraft");
@@ -575,6 +874,10 @@ public sealed class LauncherForm : Form
             if (root.TryGetProperty("controllerLook", out var cl)) controllerLook.Value = Math.Clamp(cl.GetInt32(), controllerLook.Minimum, controllerLook.Maximum);
             if (root.TryGetProperty("controllerTrigger", out var ct)) controllerTrigger.Value = Math.Clamp(ct.GetInt32(), controllerTrigger.Minimum, controllerTrigger.Maximum);
             if (root.TryGetProperty("invertLookY", out var iy)) invertLookY.Checked = iy.GetBoolean();
+            if (root.TryGetProperty("controllerLeftCenterX", out var lcx)) controllerService.LeftCenterX = lcx.GetSingle();
+            if (root.TryGetProperty("controllerLeftCenterY", out var lcy)) controllerService.LeftCenterY = lcy.GetSingle();
+            if (root.TryGetProperty("controllerRightCenterX", out var rcx)) controllerService.RightCenterX = rcx.GetSingle();
+            if (root.TryGetProperty("controllerRightCenterY", out var rcy)) controllerService.RightCenterY = rcy.GetSingle();
             controllerService.Enabled = controllerEnabled.Checked;
         }
         catch { gameDirectory.Text = Path.Combine(AppContext.BaseDirectory, ".minecraft"); }
@@ -586,7 +889,7 @@ public sealed class LauncherForm : Form
         {
             Directory.CreateDirectory(Path.GetDirectoryName(settingsPath)!);
             gameDirectory.Text = Path.Combine(AppContext.BaseDirectory, ".minecraft");
-            var data = new { username = username.Text.Trim(), skinLookup, memory = memory.Value, gameDirectory = gameDirectory.Text, javaPath = javaPath.Text, portableJava = portableJava.Checked, controllerEnabled = controllerEnabled.Checked, controllerHotkey = controllerHotkey.SelectedItem?.ToString() ?? "F8", controllerDeadzone = controllerDeadzone.Value, controllerLook = controllerLook.Value, controllerTrigger = controllerTrigger.Value, invertLookY = invertLookY.Checked };
+            var data = new { username = username.Text.Trim(), skinLookup, memory = memory.Value, performancePreset = performancePreset.SelectedItem?.ToString() ?? "Balanced", renderDistance = renderDistance.Value, maxFps = maxFps.Value, graphicsMode = graphicsMode.SelectedItem?.ToString() ?? "Fancy", particlesMode = particlesMode.SelectedItem?.ToString() ?? "All", smoothLighting = smoothLighting.Checked, enableVsync = enableVsync.Checked, startFullscreen = startFullscreen.Checked, gameDirectory = gameDirectory.Text, javaPath = javaPath.Text, portableJava = portableJava.Checked, controllerEnabled = controllerEnabled.Checked, controllerHotkey = controllerHotkey.SelectedItem?.ToString() ?? "F8", controllerDeadzone = controllerDeadzone.Value, controllerLook = controllerLook.Value, controllerTrigger = controllerTrigger.Value, invertLookY = invertLookY.Checked, controllerLeftCenterX = controllerService.LeftCenterX, controllerLeftCenterY = controllerService.LeftCenterY, controllerRightCenterX = controllerService.RightCenterX, controllerRightCenterY = controllerService.RightCenterY };
             File.WriteAllText(settingsPath, JsonSerializer.Serialize(data, new JsonSerializerOptions { WriteIndented = true }));
         }
         catch (Exception ex) { Program.Log("Settings save failed: " + ex.Message); }

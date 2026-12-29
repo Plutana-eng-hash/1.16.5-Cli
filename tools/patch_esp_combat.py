@@ -56,13 +56,20 @@ def method_bounds(src, match):
 
 settings_path = pkg / "PlutanaSettings.java"
 settings = settings_path.read_text(encoding="utf-8")
-settings = settings.replace(
-    "public static int espMode = 0; // 0 glow, 1 boxes, 2 skeleton overlay",
-    """public static int espMode = 1; // 0 glow, 1 boxes, 2 skeleton overlay
-    public static boolean combatLock = false, combatPlayers = true, combatMobs = true;
+# Keep the settings declarations independent of the ESP mode default. The
+# upstream ESP patch may already have changed espMode before this script runs.
+combat_fields = """    public static boolean combatLock = false, combatPlayers = true, combatMobs = true;
     public static int combatActivation = 0, combatRange = 6, combatSmooth = 35, combatFov = 45;
-    public static boolean combatAntiKnockback = false, combatTriggerBot = false;"""
-)
+    public static boolean combatAntiKnockback = false, combatTriggerBot = false;
+    public static boolean combatFovCircle = false;
+    public static int combatCircleSize = 45;
+"""
+if "public static boolean combatLock" not in settings:
+    anchor = "    public static boolean entityEsp = false, espPlayers = false, espMobs = false, espItems = false;\n"
+    if anchor not in settings:
+        raise SystemExit("Could not find PlutanaSettings entity ESP declaration for combat settings")
+    settings = settings.replace(anchor, anchor + combat_fields, 1)
+
 settings = settings.replace(
     'espOnlyTarget = Boolean.parseBoolean(p.getProperty("entity.onlyTarget", "false"));',
     """espOnlyTarget = Boolean.parseBoolean(p.getProperty("entity.onlyTarget", "false"));
@@ -72,7 +79,7 @@ settings = settings.replace(
             combatActivation = Math.max(0, Math.min(2, Integer.parseInt(p.getProperty("combat.activation", "0"))));
             combatRange = Math.max(3, Math.min(8, Integer.parseInt(p.getProperty("combat.range", "6"))));
             combatSmooth = Math.max(15, Math.min(75, Integer.parseInt(p.getProperty("combat.smooth", "35"))));
-            combatFov = Math.max(15, Math.min(70, Integer.parseInt(p.getProperty("combat.fov", "45"))));
+            combatFov = Math.max(15, Math.min(70, Integer.parseInt(p.getProperty("combat.fov", "45"))));\n            combatFovCircle = Boolean.parseBoolean(p.getProperty("combat.fovCircle", "false"));\n            combatCircleSize = Math.max(10, Math.min(120, Integer.parseInt(p.getProperty("combat.circleSize", "45"))));
             combatAntiKnockback = Boolean.parseBoolean(p.getProperty("combat.antiKnockback", "false"));
             combatTriggerBot = Boolean.parseBoolean(p.getProperty("combat.triggerBot", "false"));"""
 )
@@ -85,19 +92,21 @@ settings = settings.replace(
         p.setProperty("combat.activation", Integer.toString(combatActivation));
         p.setProperty("combat.range", Integer.toString(combatRange));
         p.setProperty("combat.smooth", Integer.toString(combatSmooth));
-        p.setProperty("combat.fov", Integer.toString(combatFov));
+        p.setProperty("combat.fov", Integer.toString(combatFov));\n        p.setProperty("combat.fovCircle", Boolean.toString(combatFovCircle));\n        p.setProperty("combat.circleSize", Integer.toString(combatCircleSize));
         p.setProperty("combat.antiKnockback", Boolean.toString(combatAntiKnockback));
         p.setProperty("combat.triggerBot", Boolean.toString(combatTriggerBot));"""
 )
 settings = settings.replace('Math.min(4, Integer.parseInt(p.getProperty("menu.lastTab", "0")))',
-                            'Math.min(6, Integer.parseInt(p.getProperty("menu.lastTab", "0")))')
+                            'Math.min(5, Integer.parseInt(p.getProperty("menu.lastTab", "0")))')
 settings_path.write_text(settings, encoding="utf-8")
 
 screen_path = pkg / "PlutanaScreen.java"
 screen = screen_path.read_text(encoding="utf-8")
-screen = screen.replace("Math.min(4,PlutanaSettings.lastMenuTab)", "Math.min(6,PlutanaSettings.lastMenuTab)")
+screen = screen.replace("Math.min(4,PlutanaSettings.lastMenuTab)", "Math.min(5,PlutanaSettings.lastMenuTab)")
 old_perf = """  } else if(tab==4){
-   t("Low-update HUD","Refresh overlay data every five ticks",PlutanaSettings.lowUpdateRate,()->PlutanaSettings.lowUpdateRate=!PlutanaSettings.lowUpdateRate);"""
+   dropdown("Update profile","Choose normal or reduced background update work",new String[]{"Normal","Low impact"},PlutanaSettings.lowUpdateRate?1:0,()->{PlutanaSettings.lowUpdateRate=!PlutanaSettings.lowUpdateRate;});
+   a("Lightweight preset","Reduce background scans, particles and optional overlays",()->{PlutanaSettings.lowUpdateRate=true;PlutanaSettings.watermark=false;PlutanaSettings.keystrokes=false;PlutanaSettings.cpsCounter=false;PlutanaSettings.sessionTimer=false;PlutanaSettings.armorDisplay=false;PlutanaSettings.targetInfo=false;PlutanaSettings.showMemory=false;PlutanaSettings.showFps=false;PlutanaSettings.showCoordinates=false;PlutanaSettings.compassHud=false;PlutanaSettings.targetBlockInfo=false;PlutanaSettings.waypointHud=false;PlutanaSettings.waypointBeacons=false;PlutanaSettings.entityEsp=false;PlutanaSettings.save();});
+   a("Restore HUD preset","Restore the custom overlay set",()->{PlutanaSettings.lowUpdateRate=false;PlutanaSettings.watermark=true;PlutanaSettings.keystrokes=true;PlutanaSettings.cpsCounter=true;PlutanaSettings.sessionTimer=true;PlutanaSettings.armorDisplay=true;PlutanaSettings.targetInfo=true;PlutanaSettings.save();});"""
 new_combat = """  } else if(tab==4){
     t("Mouse lock","Hold the activation input to guide your view toward a nearby target",PlutanaSettings.combatLock,()->PlutanaSettings.combatLock=!PlutanaSettings.combatLock);
     t("Target players","Allow player entities",PlutanaSettings.combatPlayers,()->PlutanaSettings.combatPlayers=!PlutanaSettings.combatPlayers);
@@ -108,22 +117,27 @@ new_combat = """  } else if(tab==4){
     a("Range: "+PlutanaSettings.combatRange+" blocks","Cycle target distance",()->{int[] v={3,4,5,6,7,8};int i=0;while(i<v.length&&v[i]!=PlutanaSettings.combatRange)i++;PlutanaSettings.combatRange=v[(i+1)%v.length];});
     a("Smoothing: "+PlutanaSettings.combatSmooth,"Higher values make mouse movement gentler",()->{int[] v={15,25,35,50,65,75};int i=0;while(i<v.length&&v[i]!=PlutanaSettings.combatSmooth)i++;PlutanaSettings.combatSmooth=v[(i+1)%v.length];});
     a("FOV: "+PlutanaSettings.combatFov+" degrees","Cycle the allowed angle from your crosshair",()->{int[] v={15,30,45,60,70};int i=0;while(i<v.length&&v[i]!=PlutanaSettings.combatFov)i++;PlutanaSettings.combatFov=v[(i+1)%v.length];});
+    t("Show FOV circle","Draw a circle around the screen center showing the selected FOV",PlutanaSettings.combatFovCircle,()->PlutanaSettings.combatFovCircle=!PlutanaSettings.combatFovCircle);
+    a("Circle size: "+PlutanaSettings.combatCircleSize,"Adjust the on-screen circle radius",()->{int[] v={10,15,20,25,30,35,40,45,50,60,75,90,105,120};int i=0;while(i<v.length&&v[i]!=PlutanaSettings.combatCircleSize)i++;PlutanaSettings.combatCircleSize=v[(i+1)%v.length];});
   } else if(tab==5){
     t("AntiBlind","Hide blindness and darkness visual effects",PlutanaSettings.renderAntiBlind,()->PlutanaSettings.renderAntiBlind=!PlutanaSettings.renderAntiBlind);
     t("BaseFinder","Find player-built structures and unnatural block clusters",PlutanaSettings.renderBaseFinder,()->PlutanaSettings.renderBaseFinder=!PlutanaSettings.renderBaseFinder);
     t("CameraNoClip","Allow the third-person camera to pass through blocks",PlutanaSettings.renderCameraNoClip,()->PlutanaSettings.renderCameraNoClip=!PlutanaSettings.renderCameraNoClip);
     t("Freecam","Detach camera movement from the player",PlutanaSettings.renderFreecam,()->PlutanaSettings.renderFreecam=!PlutanaSettings.renderFreecam);
+    ok("Freecam","Toggle key","Press a key to toggle Freecam","freecam");
     t("HealthTags","Show health values above living entities",PlutanaSettings.renderHealthTags,()->PlutanaSettings.renderHealthTags=!PlutanaSettings.renderHealthTags);
     t("NameProtect","Hide or replace your own displayed username",PlutanaSettings.renderNameProtect,()->PlutanaSettings.renderNameProtect=!PlutanaSettings.renderNameProtect);
     t("NameTags","Enhanced entity name labels",PlutanaSettings.renderNameTags,()->PlutanaSettings.renderNameTags=!PlutanaSettings.renderNameTags);
     t("NoHurtcam","Disable camera shake when taking damage",PlutanaSettings.renderNoHurtcam,()->PlutanaSettings.renderNoHurtcam=!PlutanaSettings.renderNoHurtcam);
     t("NoOverlay","Hide fire, water, pumpkin and portal overlays",PlutanaSettings.renderNoOverlay,()->PlutanaSettings.renderNoOverlay=!PlutanaSettings.renderNoOverlay);
-    t("NoWeather","Hide rain and snow rendering",PlutanaSettings.renderNoWeather,()->PlutanaSettings.renderNoWeather=!PlutanaSettings.renderNoWeather);
+    t("Clear Weather","Hide rain, snow, thunder and weather darkening locally",PlutanaSettings.renderNoWeather,()->PlutanaSettings.renderNoWeather=!PlutanaSettings.renderNoWeather);
+    ok("Clear Weather","Toggle key","Press a key to toggle Clear Weather","clearWeather");
     t("PlayerFinder","Mark distant players detected from world events",PlutanaSettings.renderPlayerFinder,()->PlutanaSettings.renderPlayerFinder=!PlutanaSettings.renderPlayerFinder);
     t("Prophunt ESP","Highlight disguised/prophunt entities where identifiable",PlutanaSettings.renderProphuntEsp,()->PlutanaSettings.renderProphuntEsp=!PlutanaSettings.renderProphuntEsp);
     t("Radar","Show nearby entities on a compact radar",PlutanaSettings.renderRadar,()->PlutanaSettings.renderRadar=!PlutanaSettings.renderRadar);
-    t("RemoteView","View the perspective of a selected remote entity",PlutanaSettings.renderRemoteView,()->PlutanaSettings.renderRemoteView=!PlutanaSettings.renderRemoteView);
-    t("Search","Find selected blocks within loaded chunks",PlutanaSettings.renderSearch,()->PlutanaSettings.renderSearch=!PlutanaSettings.renderSearch);
+    t("Remote View","View the perspective of a selected remote entity",PlutanaSettings.renderRemoteView,()->PlutanaSettings.renderRemoteView=!PlutanaSettings.renderRemoteView);
+    ok("Remote View","Toggle key","Press a key to toggle Remote View","remoteView");
+
     t("Trajectories","Draw projectile flight paths",PlutanaSettings.renderTrajectories,()->PlutanaSettings.renderTrajectories=!PlutanaSettings.renderTrajectories);
     t("TrueSight","Include invisible entities in entity visuals",PlutanaSettings.renderTrueSight,()->PlutanaSettings.renderTrueSight=!PlutanaSettings.renderTrueSight);
   } else if(tab==6){
@@ -131,12 +145,29 @@ new_combat = """  } else if(tab==4){
 if old_perf not in screen:
     raise SystemExit("Could not find existing Performance tab to insert Combat tab")
 screen = screen.replace(old_perf, new_combat, 1)
+screen = screen.replace("for(int i=0;i<7;i++)", "for(int i=0;i<6;i++)")
+screen = screen.replace("7*39", "6*34").replace("i*39", "i*34")
+
+# Fold the former Render page into ESP. Keep Combat at index 4 and move
+# Performance to index 5 so there is no empty/duplicate Render tab.
+render_start = screen.find('  } else if(tab==5){')
+render_end = screen.find('  } else if(tab==6){', render_start)
+esp_end = screen.find('  } else if(tab==4){')
+if min(render_start, render_end, esp_end) < 0 or render_start > render_end or render_start < esp_end:
+    raise SystemExit("Could not safely merge Render settings into the ESP page")
+render_body = screen[render_start:render_end]
+render_body = render_body[render_body.find('{')+1:]
+render_body = render_body.rsplit('}', 1)[0].rstrip()
+screen = screen[:render_start] + screen[render_end:]
+
+esp_end = screen.find('  } else if(tab==4){')
+screen = screen[:esp_end] + '\n    section("Visuals and camera","World effects, camera tools and entity labels");' + render_body + '\n' + screen[esp_end:]
 screen = screen.replace(
     'String[] names=w<430?new String[]{"HUD","MARKS","BLOCK","ENTITY","MORE"}:new String[]{"HUD","WAYPOINTS","BLOCKS","ENTITY","PERFORMANCE"};',
-    'String[] names=w<560?new String[]{"HUD","MARKS","BLOCK","ESP","COMBAT","MORE"}:new String[]{"HUD","WAYPOINTS","BLOCKS","ENTITY","COMBAT","PERFORMANCE"};'
+    'String[] names=w<560?new String[]{"HUD","MARKS","BLOCK","ESP","COMBAT","MORE"}:new String[]{"HUD","WAYPOINTS","BLOCKS","ESP","COMBAT","PERFORMANCE"};'
 )
-screen = screen.replace("int navW=(w-32)/5;\n  for(int i=0;i<5;i++)", "int navW=(w-32)/7;\n  for(int i=0;i<7;i++)")
-screen = screen.replace("int navW=(w-32)/5;for(int i=0;i<5;i++)", "int navW=(w-32)/7;for(int i=0;i<7;i++)")
+screen = screen.replace("int navW=(w-32)/5;\n  for(int i=0;i<5;i++)", "int navW=(w-32)/6;\n  for(int i=0;i<6;i++)")
+screen = screen.replace("int navW=(w-32)/5;for(int i=0;i<5;i++)", "int navW=(w-32)/6;for(int i=0;i<6;i++)")
 screen_path.write_text(screen, encoding="utf-8")
 
 hooks_path = pkg / "PlutanaHooks.java"
@@ -179,12 +210,44 @@ combat_method = r'''
 '''
 if "private static void updateCombat(" not in hooks:
     marker = " private static void updateNightLighting(Minecraft mc){"
-    extra_combat_method = "\n private static void updateExtraCombat(Minecraft mc){\n  if(mc==null||mc.player==null||mc.world==null||mc.currentScreen!=null)return;\n  if(PlutanaSettings.combatAntiKnockback&&mc.player.hurtTime>0){\n   net.minecraft.util.math.vector.Vector3d motion=mc.player.getMotion();\n   mc.player.setMotion(0.0D,motion.y,0.0D);\n  }\n  if(PlutanaSettings.combatTriggerBot&&mc.objectMouseOver instanceof net.minecraft.util.math.EntityRayTraceResult&&mc.player.getCooledAttackStrength(0.0F)>=1.0F){\n   Entity target=((net.minecraft.util.math.EntityRayTraceResult)mc.objectMouseOver).getEntity();\n   if(target instanceof LivingEntity&&target.isAlive()&&!target.isSpectator()){\n    mc.playerController.attackEntity(mc.player,target);\n    mc.player.swingArm(net.minecraft.util.Hand.MAIN_HAND);\n   }\n  }\n }\n"
+    extra_combat_method = "\n private static void updateExtraCombat(Minecraft mc){\n  if(mc==null||mc.player==null||mc.world==null||mc.currentScreen!=null)return;\n  if(PlutanaSettings.combatAntiKnockback&&mc.player.hurtTime>0){\n   net.minecraft.util.math.vector.Vector3d motion=mc.player.getMotion();\n   mc.player.setMotion(0.0D,motion.y,0.0D);\n  }\n  if(!PlutanaSettings.renderFreecam&&PlutanaSettings.combatTriggerBot&&mc.objectMouseOver instanceof net.minecraft.util.math.EntityRayTraceResult&&mc.player.getCooledAttackStrength(0.0F)>=1.0F){\n   Entity target=((net.minecraft.util.math.EntityRayTraceResult)mc.objectMouseOver).getEntity();\n   if(target instanceof LivingEntity&&target.isAlive()&&!target.isSpectator()&&target.getEntityId()>=0&&mc.world.getEntityByID(target.getEntityId())==target&&mc.player.getDistanceSq(target)<=64.0D){\n    mc.playerController.attackEntity(mc.player,target);\n    mc.player.swingArm(net.minecraft.util.Hand.MAIN_HAND);\n   }\n  }\n }\n"
     if "private static void updateExtraCombat(" not in hooks:
         if marker not in hooks: raise SystemExit("Could not find PlutanaHooks combat insertion point")
         hooks = hooks.replace(marker, extra_combat_method + marker, 1)
     if marker not in hooks: raise SystemExit("Could not find PlutanaHooks updateNightLighting insertion point")
     hooks = hooks.replace(marker, combat_method + marker, 1)
+
+# Draw a screen-space FOV guide circle from the actual HUD render callback.
+if "private static void renderFovCircle(MatrixStack matrices)" not in hooks:
+    circle_method = r"""
+ private static void renderFovCircle(MatrixStack matrices){
+  Minecraft mc=Minecraft.getInstance();
+  if(!PlutanaSettings.combatFovCircle||mc==null||mc.gameSettings.hideGUI)return;
+  int sw=mc.getMainWindow().getScaledWidth(), sh=mc.getMainWindow().getScaledHeight();
+  int radius=Math.max(4,Math.min(240,PlutanaSettings.combatCircleSize));
+  double cx=sw/2.0D, cy=sh/2.0D;
+  net.minecraft.client.renderer.Tessellator tess=net.minecraft.client.renderer.Tessellator.getInstance();
+  net.minecraft.client.renderer.BufferBuilder buffer=tess.getBuffer();
+  RenderSystem.disableTexture();RenderSystem.enableBlend();RenderSystem.defaultBlendFunc();RenderSystem.disableDepthTest();
+  buffer.begin(1, net.minecraft.client.renderer.vertex.DefaultVertexFormats.POSITION_COLOR);
+  for(int i=0;i<96;i++){
+   double a0=Math.PI*2.0D*i/96.0D,a1=Math.PI*2.0D*(i+1)/96.0D;
+   buffer.pos(cx+Math.cos(a0)*radius,cy+Math.sin(a0)*radius,0).color(255,255,255,180).endVertex();
+   buffer.pos(cx+Math.cos(a1)*radius,cy+Math.sin(a1)*radius,0).color(255,255,255,180).endVertex();
+  }
+  tess.draw();
+  RenderSystem.enableDepthTest();RenderSystem.disableBlend();RenderSystem.enableTexture();
+ }
+"""
+    marker = " private static void updateNightLighting(Minecraft mc){"
+    if marker not in hooks: raise SystemExit("Could not find HUD hook insertion point for FOV circle")
+    hooks = hooks.replace(marker, circle_method + marker, 1)
+render_match = re.search(r"public static void render\s*\(\s*MatrixStack\s+(\w+)[^)]*\)", hooks)
+if not render_match:
+    raise SystemExit("Could not locate PlutanaHooks.render(MatrixStack) HUD callback")
+if "renderFovCircle(" not in hooks[render_match.end():render_match.end()+1200]:
+    op, cl = method_bounds(hooks, render_match)
+    hooks = hooks[:cl] + "\n  renderFovCircle(" + render_match.group(1) + ");\n " + hooks[cl:]
 hooks = hooks.replace("  updateNightLighting(mc);\n  long tick=mc.player.ticksExisted;",
                       "  updateNightLighting(mc);\n  updateCombat(mc);\n  updateExtraCombat(mc);\n  long tick=mc.player.ticksExisted;", 1)
 hooks = hooks.replace(
@@ -197,8 +260,11 @@ hooks_path.write_text(hooks, encoding="utf-8")
 
 renderer_path = next(root.rglob("WorldRenderer.java"))
 renderer = add_import(renderer_path.read_text(encoding="utf-8"), "com.plutana.client.PlutanaHooks")
+# MCP-Reborn may rename the render entry point (for example to an SRG
+# method). Resolve the unique render signature by its actual parameter types,
+# not by assuming a particular source-level method name.
 methods = [m for m in re.finditer(
-    r"(?:(?:public|protected|private)\s+)?void\s+(?:renderLevel|render)\s*\([^)]*\)", renderer, re.S)
+    r"(?:(?:public|protected|private)\s+)?(?:final\s+)?void\s+[A-Za-z_$][\w$]*\s*\([^)]*\)", renderer, re.S)
            if "MatrixStack" in m.group(0) and "ActiveRenderInfo" in m.group(0)]
 if len(methods) == 1:
     sig = methods[0]

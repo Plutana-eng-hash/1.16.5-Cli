@@ -15,4 +15,7 @@
   <ItemGroup Condition="'$(EmbeddedCorePath)' != ''">
     <EmbeddedResource Include="$(EmbeddedCorePath)" LogicalName="Plutana.LauncherCore.exe" />
   </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4443.33" />
+  </ItemGroup>
 </Project>

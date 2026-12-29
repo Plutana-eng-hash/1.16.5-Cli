@@ -53,24 +53,32 @@ p = p.replace("{{80,190,255},{180,110,255},{100,220,160},{255,170,80},{245,105,1
               "{{48,205,232},{80,155,255},{100,230,190},{180,145,255},{255,190,90},{245,247,250}}")
 settings.write_text(p, encoding="utf-8")
 
-# Add a small, persistent PLUTANA entry point to the actual vanilla title screen.
+# Keep the vanilla title screen free of a client/menu-toggle button.
+# The custom menu is opened only in-world with INSERT; it must not launch
+# over MainMenuScreen or replace the normal title-screen flow.
 title = locate("MainMenuScreen")
 t = title.read_text(encoding="utf-8")
-t = add_import(t, "net.minecraft.client.gui.widget.button.Button")
-t = add_import(t, "net.minecraft.util.text.StringTextComponent")
-t = add_import(t, "com.plutana.client.PlutanaScreen")
-
+t = re.sub(r"(?m)^import com\.plutana\.client\.PlutanaScreen;\s*\n", "", t)
+title.write_text(t, encoding="utf-8")
+# Remove the legacy "Menu Toggles" entry if an older patch or source revision
+# added it. Remove it from both the visible button list and input children.
 init_pattern = r"(?:public|protected)\s+void\s+init\s*\(\s*\)"
 _, init_open, init_close = method_span(t, init_pattern, "MainMenuScreen.init()")
-body = t[init_open + 1:init_close]
-if "PLUTANA_CLIENT_ENTRY" not in body:
-    button = """
-        // PLUTANA_CLIENT_ENTRY: open the same in-game module menu from the title screen.
-        this.addButton(new Button(this.width - 112, 10, 102, 22,
-            new StringTextComponent("PLUTANA CLIENT"),
-            button -> this.minecraft.displayGuiScreen(new PlutanaScreen(this))));
-        """
-    t = t[:init_close] + button + t[init_close:]
+init_body = t[init_open + 1:init_close]
+remove_toggle = """
+        java.util.function.Predicate<net.minecraft.client.gui.widget.button.Button> isMenuToggle =
+            button -> button.getMessage().getString().trim().equalsIgnoreCase("Menu Toggles");
+        this.buttons.removeIf(widget ->
+            widget instanceof net.minecraft.client.gui.widget.button.Button &&
+            isMenuToggle.test((net.minecraft.client.gui.widget.button.Button) widget));
+        this.children.removeIf(widget ->
+            widget instanceof net.minecraft.client.gui.widget.button.Button &&
+            isMenuToggle.test((net.minecraft.client.gui.widget.button.Button) widget));
+"""
+if 'equalsIgnoreCase("Menu Toggles")' not in init_body:
+    init_body += remove_toggle
+    t = t[:init_open + 1] + init_body + t[init_close:]
+title.write_text(t, encoding="utf-8")
 
 # Add a compact glass identity panel after vanilla's title-screen rendering.
 render_pattern = r"(?:public|protected)\s+void\s+render\s*\(\s*MatrixStack\s+(\w+)\s*,\s*int\s+\w+\s*,\s*int\s+\w+\s*,\s*float\s+\w+\s*\)"
@@ -80,15 +88,15 @@ if not render_match:
 stack = render_match.group(1)
 _, render_open, render_close = method_span(t, render_pattern, "MainMenuScreen.render()")
 body = t[render_open + 1:render_close]
-if "PLUTANA_TITLE_GLASS" not in body:
+if "PLUTANA_TITLE_TEXT" not in body:
     overlay = """
-        // PLUTANA_TITLE_GLASS: restrained title-screen branding, preserving vanilla panorama and buttons.
-        net.minecraft.client.gui.AbstractGui.fill(MATRIX, 12, 12, 174, 58, 0xA91A3045);
-        net.minecraft.client.gui.AbstractGui.fill(MATRIX, 12, 12, 174, 13, 0xFF65CBE0);
-        net.minecraft.client.gui.AbstractGui.fill(MATRIX, 13, 14, 173, 15, 0x36FFFFFF);
-        this.font.drawStringWithShadow(MATRIX, "PLUTANA", 22, 22, 0xFFF5FAFF);
-        this.font.drawStringWithShadow(MATRIX, "CLIENT  /  MINECRAFT 1.16.5", 22, 39, 0xFFC8D8E8);
+        // PLUTANA_TITLE_TEXT: text-only branding; no panel, logo tile, or background overlay.
+        MATRIX.push();
+        MATRIX.translate(18.0D, 18.0D, 0.0D);
+        MATRIX.scale(1.65F, 1.65F, 1.0F);
+        this.font.drawStringWithShadow(MATRIX, "Plutana", 0, 0, 0xFFFFFFFF);
+        MATRIX.pop();
         """.replace("MATRIX", stack)
     t = t[:render_close] + overlay + t[render_close:]
 title.write_text(t, encoding="utf-8")
-print("Applied Plutana blue-glass module palette and branded vanilla title-screen entry point.")
+print("Applied Plutana blue-glass module palette and compact text-only Plutana title without version subtitle; no title background panel is drawn.")

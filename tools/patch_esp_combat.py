@@ -61,7 +61,7 @@ settings = settings.replace(
     """public static int espMode = 1; // 1 = implemented 3D bounding boxes
     public static boolean combatLock = false, combatPlayers = true, combatMobs = true;
     public static int combatActivation = 0, combatRange = 6, combatSmooth = 35, combatFov = 45;
-    public static boolean combatAntiKnockback = false, combatTriggerBot = false;"""
+    public static boolean combatAntiKnockback = false, combatTriggerBot = false;\n    public static boolean combatFovCircle = false;\n    public static int combatCircleSize = 45;"""
 )
 settings = settings.replace(
     'espOnlyTarget = Boolean.parseBoolean(p.getProperty("entity.onlyTarget", "false"));',
@@ -72,7 +72,7 @@ settings = settings.replace(
             combatActivation = Math.max(0, Math.min(2, Integer.parseInt(p.getProperty("combat.activation", "0"))));
             combatRange = Math.max(3, Math.min(8, Integer.parseInt(p.getProperty("combat.range", "6"))));
             combatSmooth = Math.max(15, Math.min(75, Integer.parseInt(p.getProperty("combat.smooth", "35"))));
-            combatFov = Math.max(15, Math.min(70, Integer.parseInt(p.getProperty("combat.fov", "45"))));
+            combatFov = Math.max(15, Math.min(70, Integer.parseInt(p.getProperty("combat.fov", "45"))));\n            combatFovCircle = Boolean.parseBoolean(p.getProperty("combat.fovCircle", "false"));\n            combatCircleSize = Math.max(10, Math.min(120, Integer.parseInt(p.getProperty("combat.circleSize", "45"))));
             combatAntiKnockback = Boolean.parseBoolean(p.getProperty("combat.antiKnockback", "false"));
             combatTriggerBot = Boolean.parseBoolean(p.getProperty("combat.triggerBot", "false"));"""
 )
@@ -85,7 +85,7 @@ settings = settings.replace(
         p.setProperty("combat.activation", Integer.toString(combatActivation));
         p.setProperty("combat.range", Integer.toString(combatRange));
         p.setProperty("combat.smooth", Integer.toString(combatSmooth));
-        p.setProperty("combat.fov", Integer.toString(combatFov));
+        p.setProperty("combat.fov", Integer.toString(combatFov));\n        p.setProperty("combat.fovCircle", Boolean.toString(combatFovCircle));\n        p.setProperty("combat.circleSize", Integer.toString(combatCircleSize));
         p.setProperty("combat.antiKnockback", Boolean.toString(combatAntiKnockback));
         p.setProperty("combat.triggerBot", Boolean.toString(combatTriggerBot));"""
 )
@@ -110,6 +110,8 @@ new_combat = """  } else if(tab==4){
     a("Range: "+PlutanaSettings.combatRange+" blocks","Cycle target distance",()->{int[] v={3,4,5,6,7,8};int i=0;while(i<v.length&&v[i]!=PlutanaSettings.combatRange)i++;PlutanaSettings.combatRange=v[(i+1)%v.length];});
     a("Smoothing: "+PlutanaSettings.combatSmooth,"Higher values make mouse movement gentler",()->{int[] v={15,25,35,50,65,75};int i=0;while(i<v.length&&v[i]!=PlutanaSettings.combatSmooth)i++;PlutanaSettings.combatSmooth=v[(i+1)%v.length];});
     a("FOV: "+PlutanaSettings.combatFov+" degrees","Cycle the allowed angle from your crosshair",()->{int[] v={15,30,45,60,70};int i=0;while(i<v.length&&v[i]!=PlutanaSettings.combatFov)i++;PlutanaSettings.combatFov=v[(i+1)%v.length];});
+    t("Show FOV circle","Draw a circle around the screen center showing the selected FOV",PlutanaSettings.combatFovCircle,()->PlutanaSettings.combatFovCircle=!PlutanaSettings.combatFovCircle);
+    a("Circle size: "+PlutanaSettings.combatCircleSize,"Adjust the on-screen circle radius",()->{int[] v={10,15,20,25,30,35,40,45,50,60,75,90,105,120};int i=0;while(i<v.length&&v[i]!=PlutanaSettings.combatCircleSize)i++;PlutanaSettings.combatCircleSize=v[(i+1)%v.length];});
   } else if(tab==5){
     t("AntiBlind","Hide blindness and darkness visual effects",PlutanaSettings.renderAntiBlind,()->PlutanaSettings.renderAntiBlind=!PlutanaSettings.renderAntiBlind);
     t("BaseFinder","Find player-built structures and unnatural block clusters",PlutanaSettings.renderBaseFinder,()->PlutanaSettings.renderBaseFinder=!PlutanaSettings.renderBaseFinder);
@@ -187,6 +189,38 @@ if "private static void updateCombat(" not in hooks:
         hooks = hooks.replace(marker, extra_combat_method + marker, 1)
     if marker not in hooks: raise SystemExit("Could not find PlutanaHooks updateNightLighting insertion point")
     hooks = hooks.replace(marker, combat_method + marker, 1)
+
+# Draw a screen-space FOV guide circle from the actual HUD render callback.
+if "private static void renderFovCircle(MatrixStack matrices)" not in hooks:
+    circle_method = r"""
+ private static void renderFovCircle(MatrixStack matrices){
+  Minecraft mc=Minecraft.getInstance();
+  if(!PlutanaSettings.combatFovCircle||mc==null||mc.gameSettings.hideGUI)return;
+  int sw=mc.getMainWindow().getScaledWidth(), sh=mc.getMainWindow().getScaledHeight();
+  int radius=Math.max(4,Math.min(240,PlutanaSettings.combatCircleSize));
+  double cx=sw/2.0D, cy=sh/2.0D;
+  net.minecraft.client.renderer.Tessellator tess=net.minecraft.client.renderer.Tessellator.getInstance();
+  net.minecraft.client.renderer.BufferBuilder buffer=tess.getBuffer();
+  RenderSystem.disableTexture();RenderSystem.enableBlend();RenderSystem.defaultBlendFunc();RenderSystem.disableDepthTest();
+  buffer.begin(1, net.minecraft.client.renderer.vertex.DefaultVertexFormats.POSITION_COLOR);
+  for(int i=0;i<96;i++){
+   double a0=Math.PI*2.0D*i/96.0D,a1=Math.PI*2.0D*(i+1)/96.0D;
+   buffer.pos(cx+Math.cos(a0)*radius,cy+Math.sin(a0)*radius,0).color(255,255,255,180).endVertex();
+   buffer.pos(cx+Math.cos(a1)*radius,cy+Math.sin(a1)*radius,0).color(255,255,255,180).endVertex();
+  }
+  tess.draw();
+  RenderSystem.enableDepthTest();RenderSystem.disableBlend();RenderSystem.enableTexture();
+ }
+"""
+    marker = " private static void updateNightLighting(Minecraft mc){"
+    if marker not in hooks: raise SystemExit("Could not find HUD hook insertion point for FOV circle")
+    hooks = hooks.replace(marker, circle_method + marker, 1)
+render_match = re.search(r"public static void render\\s*\\(\\s*MatrixStack\\s+(\\w+)[^)]*\\)", hooks)
+if not render_match:
+    raise SystemExit("Could not locate PlutanaHooks.render(MatrixStack) HUD callback")
+if "renderFovCircle(" not in hooks[render_match.end():render_match.end()+1200]:
+    op, cl = method_bounds(hooks, render_match)
+    hooks = hooks[:cl] + "\\n  renderFovCircle(" + render_match.group(1) + ");\\n " + hooks[cl:]
 hooks = hooks.replace("  updateNightLighting(mc);\n  long tick=mc.player.ticksExisted;",
                       "  updateNightLighting(mc);\n  updateCombat(mc);\n  updateExtraCombat(mc);\n  long tick=mc.player.ticksExisted;", 1)
 hooks = hooks.replace(

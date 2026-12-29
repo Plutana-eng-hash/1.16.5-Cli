@@ -425,8 +425,7 @@ h=once(h,"private static boolean ownsNightVision=false;",
  }
  private static final java.util.List<BlockPos> ESP_BLOCK_CACHE=new java.util.ArrayList<BlockPos>();
   private static final java.util.List<BlockPos> ESP_BLOCK_SCAN_CACHE=new java.util.ArrayList<BlockPos>();""","runtime state")
-h=once(h,"if(PlutanaSettings.nightLighting||PlutanaSettings.caveViewer){",
-        "if(PlutanaSettings.nightLighting){","Night Vision")
+# Night Vision uses the existing nightLighting potion-effect condition.
 h=once(h,"public static void renderEntityEsp(MatrixStack matrices, net.minecraft.client.renderer.ActiveRenderInfo camera){",
 """private static net.minecraft.entity.Entity freecamCamera=null;
  private static net.minecraft.entity.Entity remoteViewTarget=null;

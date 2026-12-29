@@ -412,9 +412,11 @@ h=once(h,"public static void renderEntityEsp(MatrixStack matrices, net.minecraft
   BlockPos playerPos=mc.player.getPosition();
   int dx=blockScanCenter==null?0:playerPos.getX()-blockScanCenter.getX();
   int dz=blockScanCenter==null?0:playerPos.getZ()-blockScanCenter.getZ();
+  boolean worldChanged=blockScanWorld!=mc.world;
+  if(worldChanged)ESP_BLOCK_CACHE.clear();
   boolean moved=blockScanComplete&&dx*dx+dz*dz>=64;
   boolean refresh=blockScanComplete&&lastBlockEspCompleteTick>=0L&&tick-lastBlockEspCompleteTick>=100L;
-  if(blockScanWorld!=mc.world||blockScanCenter==null||moved||!config.equals(blockScanConfig)||refresh){
+  if(worldChanged||blockScanCenter==null||moved||!config.equals(blockScanConfig)||refresh){
    blockScanWorld=mc.world;blockScanCenter=playerPos.toImmutable();blockScanConfig=config;
    blockScanCursor=0;blockScanComplete=false;ESP_BLOCK_SCAN_CACHE.clear();
   }
@@ -530,11 +532,21 @@ h=once(h,
    }
    boolean trapped=state.getBlock() instanceof TrappedChestBlock||\"trapped_chest\".equals(blockName);
    boolean chest=state.getBlock() instanceof AbstractChestBlock||trapped||\"chest\".equals(blockName);
-   boolean holiday=chest&&PlutanaSettings.espHolidayChests&&isHolidayChest(mc,pos);
+   boolean holiday=chest&&isHolidayChest(mc,pos);
    boolean ender=state.getBlock() instanceof EnderChestBlock;
    boolean container=state.getBlock() instanceof BarrelBlock||state.getBlock() instanceof ShulkerBoxBlock;
+   boolean storage=PlutanaSettings.espChests&&((chest&&(!trapped||PlutanaSettings.espTrappedChests)&&(!holiday||PlutanaSettings.espHolidayChests))||
+    (ender&&PlutanaSettings.espEnderChests)||(container&&PlutanaSettings.espOtherContainers));
+   boolean sign=PlutanaSettings.espSigns&&state.getBlock() instanceof AbstractSignBlock;
    boolean ore=PlutanaSettings.espOres&&(blockName.endsWith("_ore")||blockName.equals("ancient_debris"));
    boolean spawner=PlutanaSettings.espSpawners&&blockName.equals("spawner");
+   boolean search=PlutanaSettings.renderSearch&&(blockName.endsWith("_ore")||blockName.equals("ancient_debris")||blockName.equals("spawner")||blockName.contains("chest")||blockName.equals("barrel"));
+   boolean base=PlutanaSettings.renderBaseFinder&&(state.getBlock() instanceof AbstractChestBlock||state.getBlock() instanceof BarrelBlock||
+    state.getBlock() instanceof net.minecraft.block.AbstractFurnaceBlock||state.getBlock() instanceof net.minecraft.block.CraftingTableBlock||
+    state.getBlock() instanceof AbstractSignBlock||state.getBlock() instanceof net.minecraft.block.DoorBlock||state.getBlock() instanceof net.minecraft.block.BedBlock||
+    state.getBlock() instanceof net.minecraft.block.RedstoneWireBlock||state.getBlock() instanceof net.minecraft.block.RepeaterBlock||
+    state.getBlock() instanceof net.minecraft.block.ComparatorBlock);
+   if(!(storage||sign||ore||spawner||portal||search||base))continue;
    float cr=holiday?1.0F:(trapped?1.0F:(ender?0.55F:(container?0.25F:0.25F)));
    float cg=holiday?0.18F:(trapped?0.28F:(ender?0.25F:(container?0.78F:0.78F)));
    float cb=holiday?0.12F:(trapped?0.12F:(ender?1.0F:(container?1.0F:0.20F)));

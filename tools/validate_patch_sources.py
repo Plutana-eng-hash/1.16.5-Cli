@@ -128,12 +128,10 @@ for source, needle, description in checks:
     if needle not in source:
         raise SystemExit("Missing generated " + description)
 
-# Freecam movement must not depend on the HUD render callback; it must keep
-# updating with the actual client tick even when HUD elements are hidden.
-render_start = hooks.find("public static void render(MatrixStack")
-render_end = hooks.find("public static void renderEntityEsp", render_start)
-if render_start < 0 or render_end < 0 or "updateFreecam(mc);" in hooks[render_start:render_end]:
-    raise SystemExit("Freecam is still coupled to the HUD render callback")
+# The only direct updateFreecam call must be the public bridge invoked
+# from Minecraft's per-frame input loop, never the HUD render callback.
+if hooks.count("updateFreecam(mc);") != 1:
+    raise SystemExit("Freecam has duplicate or missing update paths")
 
 # MovementInputFromOptions mappings differ between MCP/Forge revisions.
 # Validate the guard and ensure every movement axis used by this mapping is

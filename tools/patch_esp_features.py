@@ -240,7 +240,7 @@ toggle_draw_new = 'if(r.type==0){if(hasChildren(r))label(m,expandedRows.contains
 if u.count(toggle_draw) != 1:
     raise SystemExit("Expandable menu: toggle renderer anchor mismatch")
 u = u.replace(toggle_draw, toggle_draw_new)
-u = u.replace('label(m,fit(r.n,listW-150),contentL+17,ry+7,WHITE);', 'label(m,fit(r.n,listW-150),contentL+(r.parent==null?17:27),ry+7,WHITE);')
+u = u.replace('label(m,fit(r.n,listW-150),contentL+17,ry+7,WHITE);', 'label(m,fit(r.n,listW-150),contentL+(r.parent==null?17:23),ry+7,WHITE);')
 u = u.replace('label(m,fit(r.d,listW-150),contentL+17,ry+23,MUTED);', 'label(m,fit(r.d,listW-150),contentL+(r.parent==null?17:27),ry+23,MUTED);')
 
 # Promote module toggles to expandable parents and nest their related settings.

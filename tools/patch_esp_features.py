@@ -227,7 +227,7 @@ methods_added = methods_anchor + '''
 if u.count(methods_anchor) != 1:
     raise SystemExit("Expandable menu: row helper anchor mismatch")
 u = u.replace(methods_anchor, methods_added)
-u = u.replace('rows.size()*49-(bottom-top-12)', 'visibleRows().size()*42-(bottom-top-12)')
+u = u.replace('rows.size()*49-(bottom-top-12)', 'visibleRows().stream().mapToInt(q -> q.type==4?28:42).sum()-(bottom-top-12)')
 u = u.replace('for(Row r:rows){r.y=ry;', 'for(Row r:visibleRows()){r.y=ry;')
 u = u.replace('for(Row r:rows)if(my>=r.y&&my<=r.y+42){', 'for(Row r:visibleRows())if(my>=r.y&&my<=r.y+42){')
 click_old = 'if(r.type==3){sliderMode=rows.indexOf(r);updateMenuSlider(r,mx,contentR);return true;}if(r.type==2){'

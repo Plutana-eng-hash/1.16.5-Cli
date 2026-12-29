@@ -61,7 +61,9 @@ s=once(s,"public static boolean entityEsp = false, espPlayers = true, espMobs = 
     public static boolean renderHealthTags=false, renderNameProtect=false, renderNameTags=false, renderNoHurtcam=false;
     public static boolean renderNoOverlay=false, renderNoWeather=false, renderPlayerFinder=false;
     public static boolean renderProphuntEsp=false, renderRadar=false, renderRemoteView=false, renderSearch=false;
-    public static boolean renderTrajectories=false, renderTrueSight=false;""","ESP settings")
+    public static boolean renderTrajectories=false, renderTrueSight=false;
+    public static boolean trajectoryHitPoint=true, espPlayerSkeleton=false;
+    public static int trajectoryColor=0, espPlayerBoxMode=1, espPlayerColor=0;""","ESP settings")
 s=once(s,'espItems = Boolean.parseBoolean(p.getProperty("entity.items", "true"));',
 """espItems = Boolean.parseBoolean(p.getProperty("entity.items", "true"));
             espChests = Boolean.parseBoolean(p.getProperty("entity.chests", "false"));
@@ -99,7 +101,12 @@ s=once(s,'espItems = Boolean.parseBoolean(p.getProperty("entity.items", "true"))
             renderRadar=Boolean.parseBoolean(p.getProperty("render.radar","false"));
             renderRemoteView=Boolean.parseBoolean(p.getProperty("render.remoteView","false"));
             renderSearch=Boolean.parseBoolean(p.getProperty("render.search","false"));
-            renderTrajectories=Boolean.parseBoolean(p.getProperty("render.trajectories","false"));
+             renderTrajectories=Boolean.parseBoolean(p.getProperty("render.trajectories","false"));
+            trajectoryHitPoint=Boolean.parseBoolean(p.getProperty("render.trajectoryHitPoint","true"));
+            trajectoryColor=Math.max(0,Math.min(5,Integer.parseInt(p.getProperty("render.trajectoryColor","0"))));
+            espPlayerSkeleton=Boolean.parseBoolean(p.getProperty("entity.playerSkeleton","false"));
+            espPlayerBoxMode=Math.max(0,Math.min(1,Integer.parseInt(p.getProperty("entity.playerBoxMode","1"))));
+            espPlayerColor=Math.max(0,Math.min(5,Integer.parseInt(p.getProperty("entity.playerColor","0"))));
             renderTrueSight=Boolean.parseBoolean(p.getProperty("render.trueSight","false"));""","ESP settings load")
 s=once(s,'p.setProperty("entity.items", Boolean.toString(espItems));',
 """p.setProperty("entity.items", Boolean.toString(espItems));
@@ -138,6 +145,11 @@ s=once(s,'p.setProperty("entity.items", Boolean.toString(espItems));',
         p.setProperty("render.remoteView",Boolean.toString(renderRemoteView));
         p.setProperty("render.search",Boolean.toString(renderSearch));
         p.setProperty("render.trajectories",Boolean.toString(renderTrajectories));
+        p.setProperty("render.trajectoryHitPoint",Boolean.toString(trajectoryHitPoint));
+        p.setProperty("render.trajectoryColor",Integer.toString(trajectoryColor));
+        p.setProperty("entity.playerSkeleton",Boolean.toString(espPlayerSkeleton));
+        p.setProperty("entity.playerBoxMode",Integer.toString(espPlayerBoxMode));
+        p.setProperty("entity.playerColor",Integer.toString(espPlayerColor));
         p.setProperty("render.trueSight",Boolean.toString(renderTrueSight));""","ESP settings save")
 s=s.replace("entityEsp=false; espPlayers=true; espMobs=true; save();",
             "entityEsp=false; espPlayers=true; espMobs=true; espChests=false; espSigns=false; espItems=false; noFog=false; noLight=false; noGuiBackground=false; caveViewer=false; save();")
@@ -171,6 +183,9 @@ u=once(u,
    ot("Chest ESP","Chest Tracers","Draw snap lines to detected storage",PlutanaSettings.espChestTracers,()->PlutanaSettings.espChestTracers=!PlutanaSettings.espChestTracers);
    
    ot("Player ESP","Player Tracers","Draw snap lines to players",PlutanaSettings.espPlayerTracers,()->PlutanaSettings.espPlayerTracers=!PlutanaSettings.espPlayerTracers);
+   ot("Player ESP","Skeleton ESP","Draw a player skeleton guide",PlutanaSettings.espPlayerSkeleton,()->PlutanaSettings.espPlayerSkeleton=!PlutanaSettings.espPlayerSkeleton);
+   od("Player ESP","Player box","Choose 2D camera-facing or 3D bounds",new String[]{"2D","3D"},PlutanaSettings.espPlayerBoxMode,()->PlutanaSettings.espPlayerBoxMode=(PlutanaSettings.espPlayerBoxMode+1)%2);
+   od("Player ESP","Player color","Choose the player ESP color",new String[]{"White","Red","Cyan","Green","Purple","Yellow"},PlutanaSettings.espPlayerColor,()->PlutanaSettings.espPlayerColor=(PlutanaSettings.espPlayerColor+1)%6);
    ot("Mob ESP","Mob Tracers","Draw snap lines to mobs",PlutanaSettings.espMobTracers,()->PlutanaSettings.espMobTracers=!PlutanaSettings.espMobTracers);
    ot("Item ESP","Item Tracers","Draw snap lines to dropped items",PlutanaSettings.espItemTracers,()->PlutanaSettings.espItemTracers=!PlutanaSettings.espItemTracers);
    t("Ore ESP","Outline nearby ores and ancient debris",PlutanaSettings.espOres,()->PlutanaSettings.espOres=!PlutanaSettings.espOres);
@@ -181,6 +196,9 @@ u=once(u,
    ot("Item ESP","Item ESP","Highlight dropped item entities",PlutanaSettings.espItems,()->{PlutanaSettings.entityEsp=true;PlutanaSettings.espItems=!PlutanaSettings.espItems;});
    ot("Player ESP","Only current target","Limit ESP to the entity under your crosshair",PlutanaSettings.espOnlyTarget,()->PlutanaSettings.espOnlyTarget=!PlutanaSettings.espOnlyTarget);
    t("Target information","Show target name, health and distance",PlutanaSettings.targetInfo,()->PlutanaSettings.targetInfo=!PlutanaSettings.targetInfo);
+   ot("Trajectory ESP","Trajectory ESP","Predict projectile paths to block impact",PlutanaSettings.renderTrajectories,()->PlutanaSettings.renderTrajectories=!PlutanaSettings.renderTrajectories);
+   ot("Trajectory ESP","Hit point","Mark the exact block collision point",PlutanaSettings.trajectoryHitPoint,()->PlutanaSettings.trajectoryHitPoint=!PlutanaSettings.trajectoryHitPoint);
+   od("Trajectory ESP","Line color","Choose trajectory line color",new String[]{"Cyan","White","Red","Green","Purple","Yellow"},PlutanaSettings.trajectoryColor,()->PlutanaSettings.trajectoryColor=(PlutanaSettings.trajectoryColor+1)%6);
    t("No Fog","Disable world and distance fog",PlutanaSettings.noFog,()->PlutanaSettings.noFog=!PlutanaSettings.noFog);
    t("No Light","Use full-bright gamma and disable ambient occlusion",PlutanaSettings.noLight,()->PlutanaSettings.noLight=!PlutanaSettings.noLight);
    t("No GUI Background","Remove the dark background behind menus",PlutanaSettings.noGuiBackground,()->PlutanaSettings.noGuiBackground=!PlutanaSettings.noGuiBackground);
@@ -492,12 +510,61 @@ insert="""  if(PlutanaSettings.renderTrajectories){
      (item instanceof net.minecraft.item.TridentItem?2.5D:1.5D));
     double gravity=item instanceof net.minecraft.item.TridentItem?0.05D:0.03D;
     net.minecraft.util.math.vector.Vector3d look=mc.player.getLookVec().normalize().scale(speed);
-    double px=mc.player.getPosX()-view.x, py=mc.player.getPosY()+mc.player.getEyeHeight()-0.12D-view.y, pz=mc.player.getPosZ()-view.z;
-    double vx=look.x, vy=look.y, vz=look.z;
-    for(int step=0;step<48;step++){
-     double nx=px+vx*0.1D, ny=py+vy*0.1D, nz=pz+vz*0.1D;
-     espLine(matrices,vb,px,py,pz,nx,ny,nz,0.35F,0.85F,1.0F);
-     px=nx;py=ny;pz=nz;vy-=gravity*0.1D;
+    net.minecraft.util.math.vector.Vector3d worldPos=mc.player.getPositionVec().add(0.0D,mc.player.getEyeHeight()-0.12D,0.0D);
+    net.minecraft.util.math.vector.Vector3d velocity=look;
+    float[][] colors={{0.35F,0.85F,1.0F},{1.0F,1.0F,1.0F},{1.0F,0.25F,0.25F},{0.25F,1.0F,0.35F},{0.75F,0.35F,1.0F},{1.0F,0.85F,0.2F}};
+    float[] tc=colors[PlutanaSettings.trajectoryColor];
+    net.minecraft.util.math.vector.Vector3d previous=worldPos;
+    for(int step=0;step<240;step++){
+     net.minecraft.util.math.vector.Vector3d next=previous.add(velocity.scale(0.05D));
+     net.minecraft.util.math.BlockRayTraceResult hit=mc.world.rayTraceBlocks(new net.minecraft.util.math.RayTraceContext(previous,next,
+      net.minecraft.util.math.RayTraceContext.BlockMode.COLLIDER,net.minecraft.util.math.RayTraceContext.FluidMode.NONE,mc.player));
+     net.minecraft.util.math.vector.Vector3d end=hit.getType()==net.minecraft.util.math.RayTraceResult.Type.BLOCK?hit.getHitVec():next;
+     espLine(matrices,vb,previous.x-view.x,previous.y-view.y,previous.z-view.z,
+      end.x-view.x,end.y-view.y,end.z-view.z,tc[0],tc[1],tc[2]);
+     if(hit.getType()==net.minecraft.util.math.RayTraceResult.Type.BLOCK){
+      if(PlutanaSettings.trajectoryHitPoint){
+       net.minecraft.util.math.BlockPos bp=hit.getPos();
+       net.minecraft.util.math.AxisAlignedBB marker=new net.minecraft.util.math.AxisAlignedBB(bp).grow(0.035D).offset(-view.x,-view.y,-view.z);
+       drawBox(matrices,vb,marker,1.0F,0.9F,0.2F);
+      }
+      break;
+     }
+     previous=next;
+     velocity=velocity.scale(0.99D).add(0.0D,-gravity*0.05D,0.0D);
+     if(previous.distanceTo(worldPos)>120.0D)break;
+    }
+   }
+  }
+  if(PlutanaSettings.entityEsp&&PlutanaSettings.espPlayers&&(PlutanaSettings.espPlayerSkeleton||PlutanaSettings.espPlayerBoxMode>=0)){
+   float[][] pc={{1.0F,1.0F,1.0F},{1.0F,0.22F,0.22F},{0.2F,0.85F,1.0F},{0.25F,1.0F,0.35F},{0.75F,0.35F,1.0F},{1.0F,0.85F,0.2F}};
+   float[] color=pc[PlutanaSettings.espPlayerColor];
+   double yaw=Math.toRadians(camera.getYaw());
+   for(Entity target:mc.world.getAllEntities()){
+    if(!(target instanceof net.minecraft.entity.player.PlayerEntity)||target==mc.player||!target.isAlive())continue;
+    if(mc.player.getDistanceSq(target)>256.0D)continue;
+    net.minecraft.util.math.AxisAlignedBB bounds=target.getBoundingBox();
+    double x0=bounds.minX-view.x,x1=bounds.maxX-view.x,y0=bounds.minY-view.y,y1=bounds.maxY-view.y,z0=bounds.minZ-view.z,z1=bounds.maxZ-view.z;
+    if(PlutanaSettings.espPlayerBoxMode==1)drawBox(matrices,vb,new net.minecraft.util.math.AxisAlignedBB(x0,y0,z0,x1,y1,z1),color[0],color[1],color[2]);
+    else{
+     double cx=(x0+x1)*0.5D,cz=(z0+z1)*0.5D,half=Math.max(0.18D,(x1-x0)*0.65D);
+     double sx=Math.cos(yaw)*half,sz=Math.sin(yaw)*half;
+     espLine(matrices,vb,cx-sx,y0,cz-sz,cx+sx,y0,cz+sz,color[0],color[1],color[2]);
+     espLine(matrices,vb,cx-sx,y1,cz-sz,cx+sx,y1,cz+sz,color[0],color[1],color[2]);
+     espLine(matrices,vb,cx-sx,y0,cz-sz,cx-sx,y1,cz-sz,color[0],color[1],color[2]);
+     espLine(matrices,vb,cx+sx,y0,cz+sz,cx+sx,y1,cz+sz,color[0],color[1],color[2]);
+    }
+    if(PlutanaSettings.espPlayerSkeleton){
+     double cx=(x0+x1)*0.5D,cz=(z0+z1)*0.5D,h=y1-y0;
+     double head=y0+h*0.91D,neck=y0+h*0.79D,shoulder=y0+h*0.73D,hip=y0+h*0.48D,foot=y0+h*0.05D;
+     double side=Math.max(0.12D,(x1-x0)*0.75D);
+     espLine(matrices,vb,cx,head,cz,cx,neck,cz,color[0],color[1],color[2]);
+     espLine(matrices,vb,cx,neck,cz,cx,hip,cz,color[0],color[1],color[2]);
+     espLine(matrices,vb,cx-side,shoulder,cz,cx+side,shoulder,cz,color[0],color[1],color[2]);
+     espLine(matrices,vb,cx,shoulder,cz,cx-side*1.2D,hip,cz,color[0],color[1],color[2]);
+     espLine(matrices,vb,cx,shoulder,cz,cx+side*1.2D,hip,cz,color[0],color[1],color[2]);
+     espLine(matrices,vb,cx,hip,cz,cx-side*0.55D,foot,cz,color[0],color[1],color[2]);
+     espLine(matrices,vb,cx,hip,cz,cx+side*0.55D,foot,cz,color[0],color[1],color[2]);
     }
    }
   }

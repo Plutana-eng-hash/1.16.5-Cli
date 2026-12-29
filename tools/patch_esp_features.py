@@ -539,10 +539,20 @@ input_method=re.search(r"public\s+void\s+tick\s*\([^)]*\)",input_src,re.S)
 if input_method:
     op,cl=method_bounds(input_src,input_method)
     if "PlutanaSettings.renderFreecam" not in input_src[op:cl]:
-        input_src=input_src[:cl]+"\n        if (PlutanaSettings.renderFreecam) { this.forwardImpulse=0.0F; this.leftImpulse=0.0F; this.jumping=false; this.shiftKeyDown=false; }\n    "+input_src[cl:]
+        # 1.16.5 uses MovementInput.moveForward/moveStrafe/jump/sneak;
+        # forwardImpulse/leftImpulse/jumping/shiftKeyDown belong to newer mappings.
+        input_src=input_src[:cl]+"\n        if (PlutanaSettings.renderFreecam) { this.moveForward=0.0F; this.moveStrafe=0.0F; this.jump=false; this.sneak=false; }\n    "+input_src[cl:]
         input_path.write_text(input_src,encoding="utf-8")
 else:
-    print("WARNING: MovementInputFromOptions.tick not found; Freecam player-input lock skipped.")
+    # MCP-Reborn 1.16.5 may map the input update to updatePlayerMoveState.
+    input_method=re.search(r"public\\s+void\\s+updatePlayerMoveState\\s*\\([^)]*\\)",input_src,re.S)
+    if input_method:
+        op,cl=method_bounds(input_src,input_method)
+        if "PlutanaSettings.renderFreecam" not in input_src[op:cl]:
+            input_src=input_src[:cl]+"\\n        if (PlutanaSettings.renderFreecam) { this.moveForward=0.0F; this.moveStrafe=0.0F; this.jump=false; this.sneak=false; }\\n    "+input_src[cl:]
+            input_path.write_text(input_src,encoding="utf-8")
+    else:
+        raise SystemExit("Could not locate MovementInputFromOptions input update; refusing a Freecam build that can move the real player.")
 
 # Disable fog at its actual 1.16.5 fog setup point.
 fog_path=next(root.rglob("FogRenderer.java"))

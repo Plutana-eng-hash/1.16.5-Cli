@@ -33,8 +33,8 @@ internal sealed class ControllerService : IDisposable
     private static readonly MappedAction[] MappedActions =
     {
         new("Jump", "key", 0x20), new("Sneak", "key", 0x10), new("Inventory", "key", 0x45),
-        new("Drop", "key", 0x51), new("Previous hotbar slot", "wheel", 120),
-        new("Next hotbar slot", "wheel", -120), new("Sprint", "key", 0x10),
+        new("Drop", "key", 0x51), new("Previous hotbar slot", "wheel", -120),
+        new("Next hotbar slot", "wheel", 120), new("Sprint", "key", 0x10),
         new("Swap hands", "key", 0x46), new("Chat", "key", 0x54),
         new("Pause menu", "key", 0x1B), new("Previous perspective", "key", 0x74),
         new("Pick block", "mouse", 2), new("Attack (button)", "mouse", 0),

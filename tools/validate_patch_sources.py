@@ -67,6 +67,7 @@ checks = [
     (game_renderer, "PlutanaSettings.renderNoHurtcam", "NoHurtcam render guard"),
     (world_renderer, "PlutanaSettings.renderNoWeather", "NoWeather render guard"),
     (hooks, "freecamCamera.lastTickPosX=oldX", "Freecam previous-tick interpolation reset"),
+    (hooks, "frameSeconds*20.0D", "frame-rate independent Freecam movement"),
     (hooks, "boolean drawObjects=", "independent block/chest ESP render gate"),
     (hooks, "scanEspBlocks(mc)", "active incremental chest/block ESP scan"),
     (hooks, "mc.getRenderViewEntity()!=freecamCamera", "Freecam render-view ownership guard"),

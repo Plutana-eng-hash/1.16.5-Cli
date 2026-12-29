@@ -172,8 +172,10 @@ s = screen.read_text(encoding="utf-8")
 # The expandable Entity ESP module and its default box mode are now created
 # by patch_esp_features.py / patch_minecraft_source.py. Do not insert a second
 # master toggle or an unpersisted legacy mode dropdown here.
-if 'ot("Player ESP","Player ESP"' not in s or 'ot("Mob ESP","Mob ESP"' not in s:
-    raise SystemExit("Expandable ESP module controls are missing")
+if 't("Player ESP","Highlight nearby player entities"' not in s or 't("Mob ESP","Highlight nearby living mobs"' not in s:
+    raise SystemExit("Top-level Player/Mob ESP module controls are missing")
+if 'ot("Player ESP","Skeleton ESP"' not in s or 'od("Player ESP","Player box"' not in s:
+    raise SystemExit("Player ESP dropdown options are missing")
 s, removed = re.subn(r'(?m)^\s*t\("CameraNoClip"[^;]*;\s*\n?', '', s)
 if removed == 0 and 't("CameraNoClip"' in s:
     raise SystemExit("Could not remove CameraNoClip row cleanly")

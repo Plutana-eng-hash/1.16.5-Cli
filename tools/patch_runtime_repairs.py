@@ -126,19 +126,19 @@ if "PLUTANA_FREECAM_MOUSE_LOOK" not in mouse_src:
         offset = op
     # MCP decompilers may wrap member access across lines, so allow whitespace
     # around dots and identify the Minecraft receiver from the player.turn chain.
-    turn_call = re.search(r"((?:this\s*\.\s*)?[A-Za-z_$][\w$]*(?:\s*\.\s*[A-Za-z_$][\w$]*)*)\s*\.\s*turn\s*\(([^;]+)\)\s*;", method_src, re.S)
-    if turn_call and re.search(r"\.\s*player\s*$", turn_call.group(1)):
-        receiver = turn_call.group(1)
-        client_expr = re.sub(r"\.\s*player\s*$", "", receiver)
-        turn_args = turn_call.group(2)
+    turn_call = re.search(r"((?:this\s*\.\s*)?[A-Za-z_$][\w$]*(?:\s*\.\s*[A-Za-z_$][\w$]*)*)\s*\.\s*player\s*\.\s*(turn|rotateTowards)\s*\(([^;]+)\)\s*;", method_src, re.S)
+    if turn_call:
+        client_expr = turn_call.group(1)
+        turn_method = turn_call.group(2)
+        turn_args = turn_call.group(3)
         redirected = ("/* PLUTANA_FREECAM_MOUSE_LOOK */ if ("+client_expr+".getRenderViewEntity()!=null && "+client_expr+".getRenderViewEntity()!= "+client_expr+".player) "
-                      +client_expr+".getRenderViewEntity().turn("+turn_args+"); else "+client_expr+".player.turn("+turn_args+");")
+                      +client_expr+".getRenderViewEntity()."+turn_method+"("+turn_args+"); else "+client_expr+".player."+turn_method+"("+turn_args+");")
         mouse_src = mouse_src[:offset+turn_call.start()]+redirected+mouse_src[offset+turn_call.end():]
         mouse_path.write_text(mouse_src,encoding="utf-8")
-    elif "getRenderViewEntity().turn(" in method_src:
+    elif "getRenderViewEntity().turn(" in method_src or "getRenderViewEntity().rotateTowards(" in method_src:
         print("MouseHelper already applies mouse-look to the active render-view entity.")
     else:
-        print("WARNING: no player.turn call found inside MouseHelper.turnPlayer; leaving vanilla mouse-look unchanged.")
+        print("WARNING: no player turn/rotateTowards call found inside MouseHelper.turnPlayer; leaving vanilla mouse-look unchanged.")
 
 # Hard-verify NoHurtcam against the actual 1.16.5 hurt-camera routine.
 # Identify the routine by its damage animation fields, not ordinary view bobbing.
@@ -148,7 +148,7 @@ if "import com.plutana.client.PlutanaSettings;" not in game_src:
     pm=re.search(r"^package\s+[^;]+;",game_src,re.M)
     if not pm: raise SystemExit("GameRenderer.java package declaration not found")
     game_src=game_src[:pm.end()]+"\n\nimport com.plutana.client.PlutanaSettings;"+game_src[pm.end():]
-hurt_methods=list(re.finditer(r"(?:(?:private|protected|public)\s+)?void\s+(?:bobHurt|func_228380_a_|m_228380_a_)\s*\([^)]*\)",game_src))
+hurt_methods=list(re.finditer(r"(?:(?:private|protected|public)\s+)?void\s+(?:bobHurt|hurtCameraEffect|func_228380_a_|m_228380_a_)\s*\([^)]*\)",game_src))
 if not hurt_methods:
     candidates=list(re.finditer(r"(?:(?:private|protected|public)\s+)?void\s+[A-Za-z_$][\w$]*\s*\(\s*MatrixStack\s+([A-Za-z_$][\w$]*)\s*,\s*float\s+([A-Za-z_$][\w$]*)\s*\)",game_src))
     # MCP-Reborn 1.16.5 preserves the SRG bobHurt parameter identifiers
@@ -159,7 +159,7 @@ if not hurt_methods:
     for candidate in candidates:
         op,cl=span(game_src,candidate,"candidate hurt-camera method")
         body=game_src[op+1:cl]
-        if "hurtTime" in body and "hurtDir" in body and "hurtDuration" in body:
+        if "hurtTime" in body and "attackedAtYaw" in body:
             verified.append(candidate)
     selected=mapped if len(mapped)==1 else verified
     if len(selected)!=1:

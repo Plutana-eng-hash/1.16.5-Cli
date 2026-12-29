@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Repair runtime hooks and apply the requested compact black/purple menu."""
+# Diagnostic marker: keep generated-menu brace validation visible in build logs.
 from pathlib import Path
 import re, sys
 

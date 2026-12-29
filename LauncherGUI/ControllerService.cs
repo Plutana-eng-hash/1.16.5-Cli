@@ -11,6 +11,8 @@ internal sealed class ControllerService : IDisposable
     private readonly System.Windows.Forms.Timer timer = new() { Interval = 8 };
     private readonly object gate = new();
     private IntPtr controller;
+    private IntPtr joystick;
+    private bool usingRawJoystick;
     private int activeIndex = -1;
     private bool enabled = true, w, a, s, d, attack, use;
     private uint previousButtons;
@@ -114,10 +116,12 @@ internal sealed class ControllerService : IDisposable
             int count = SDL_NumJoysticks();
             for (int i = 0; i < count; i++)
             {
-                if (SDL_IsGameController(i) == 0) continue;
-                IntPtr namePtr = SDL_GameControllerNameForIndex(i);
+                IntPtr namePtr = SDL_IsGameController(i) != 0
+                    ? SDL_GameControllerNameForIndex(i)
+                    : SDL_JoystickNameForIndex(i);
                 string name = Marshal.PtrToStringUTF8(namePtr) ?? "";
-                if (string.IsNullOrWhiteSpace(name)) name = "Game controller";
+                if (string.IsNullOrWhiteSpace(name)) name = "Game controller " + (i + 1);
+                if (SDL_IsGameController(i) == 0) name += " (generic gamepad)";
                 if (!devices.Contains(name, StringComparer.OrdinalIgnoreCase)) devices.Add(name);
             }
         }
@@ -133,12 +137,15 @@ internal sealed class ControllerService : IDisposable
             {
                 if (!EnsureSdl()) { ReleaseAll(); return; }
                 SDL_PumpEvents();
-                if (controller == IntPtr.Zero || SDL_GameControllerGetAttached(controller) == 0)
+                bool detached = controller != IntPtr.Zero
+                    ? SDL_GameControllerGetAttached(controller) == 0
+                    : joystick != IntPtr.Zero && SDL_JoystickGetAttached(joystick) == 0;
+                if ((controller == IntPtr.Zero && joystick == IntPtr.Zero) || detached)
                 {
                     CloseController();
                     OpenFirstController();
                 }
-                if (controller == IntPtr.Zero)
+                if (controller == IntPtr.Zero && joystick == IntPtr.Zero)
                 {
                     ReleaseAll();
                     return;
@@ -157,18 +164,18 @@ internal sealed class ControllerService : IDisposable
                     return;
                 }
 
-                float lx = NormalizeStick(SDL_GameControllerGetAxis(controller, AXIS_LEFT_X));
-                float ly = NormalizeStick(SDL_GameControllerGetAxis(controller, AXIS_LEFT_Y));
-                float rx = NormalizeStick(SDL_GameControllerGetAxis(controller, AXIS_RIGHT_X));
-                float ry = NormalizeStick(SDL_GameControllerGetAxis(controller, AXIS_RIGHT_Y));
+                float lx = NormalizeStick(ReadAxis(AXIS_LEFT_X));
+                float ly = NormalizeStick(ReadAxis(AXIS_LEFT_Y));
+                float rx = NormalizeStick(ReadAxis(AXIS_RIGHT_X));
+                float ry = NormalizeStick(ReadAxis(AXIS_RIGHT_Y));
 
                 ApplyKey(ref a, lx < -Deadzone, 0x41); ApplyKey(ref d, lx > Deadzone, 0x44);
                 ApplyKey(ref w, ly < -Deadzone, 0x57); ApplyKey(ref s, ly > Deadzone, 0x53);
                 PollMappedActions();
 
                 // SDL normalizes L2/R2 to 0..32767. They are never read as mouse-look axes.
-                float leftTrigger = NormalizeTrigger(SDL_GameControllerGetAxis(controller, AXIS_LEFT_TRIGGER));
-                float rightTrigger = NormalizeTrigger(SDL_GameControllerGetAxis(controller, AXIS_RIGHT_TRIGGER));
+                float leftTrigger = NormalizeTrigger(ReadAxis(AXIS_LEFT_TRIGGER));
+                float rightTrigger = NormalizeTrigger(ReadAxis(AXIS_RIGHT_TRIGGER));
                 ApplyMouse(ref use, leftTrigger >= TriggerThreshold, 1);
                 ApplyMouse(ref attack, rightTrigger >= TriggerThreshold, 0);
 
@@ -182,7 +189,18 @@ internal sealed class ControllerService : IDisposable
         }
     }
 
-    private bool Button(int index) => index >= 0 && index <= 20 && SDL_GameControllerGetButton(controller, index) != 0;
+    private short ReadAxis(int axis) => controller != IntPtr.Zero
+        ? SDL_GameControllerGetAxis(controller, axis)
+        : joystick != IntPtr.Zero ? SDL_JoystickGetAxis(joystick, axis) : (short)0;
+
+    private bool Button(int index)
+    {
+        if (index < 0 || index > 20) return false;
+        if (controller != IntPtr.Zero) return SDL_GameControllerGetButton(controller, index) != 0;
+        // Standard Xbox-style raw joystick order: A, B, X, Y, Back, Guide, Start,
+        // stick clicks, then bumpers. Generic devices still get stick movement.
+        return joystick != IntPtr.Zero && SDL_JoystickGetButton(joystick, index) != 0;
+    }
 
     public void BeginCapture(string action)
     {
@@ -260,12 +278,24 @@ internal sealed class ControllerService : IDisposable
         int count = SDL_NumJoysticks();
         for (int i = 0; i < count; i++)
         {
-            if (SDL_IsGameController(i) == 0) continue;
-            IntPtr candidate = SDL_GameControllerOpen(i);
-            if (candidate == IntPtr.Zero) continue;
-            controller = candidate;
-            activeIndex = i;
-            ActiveDeviceName = Marshal.PtrToStringUTF8(SDL_GameControllerName(controller)) ?? "Game controller";
+            if (SDL_IsGameController(i) != 0)
+            {
+                IntPtr candidate = SDL_GameControllerOpen(i);
+                if (candidate == IntPtr.Zero) continue;
+                controller = candidate;
+                activeIndex = i;
+                usingRawJoystick = false;
+                ActiveDeviceName = Marshal.PtrToStringUTF8(SDL_GameControllerName(controller)) ?? "Game controller";
+            }
+            else
+            {
+                IntPtr candidate = SDL_JoystickOpen(i);
+                if (candidate == IntPtr.Zero) continue;
+                joystick = candidate;
+                activeIndex = i;
+                usingRawJoystick = true;
+                ActiveDeviceName = (Marshal.PtrToStringUTF8(SDL_JoystickName(joystick)) ?? "Generic gamepad") + " (raw input)";
+            }
             Program.Log("Controller connected: " + ActiveDeviceName);
             return;
         }
@@ -273,7 +303,9 @@ internal sealed class ControllerService : IDisposable
     private void CloseController()
     {
         if (controller != IntPtr.Zero) SDL_GameControllerClose(controller);
-        controller = IntPtr.Zero; activeIndex = -1; ActiveDeviceName = ""; previousButtons = 0;
+        if (joystick != IntPtr.Zero) SDL_JoystickClose(joystick);
+        controller = IntPtr.Zero; joystick = IntPtr.Zero; usingRawJoystick = false;
+        activeIndex = -1; ActiveDeviceName = ""; previousButtons = 0;
         ReleaseAll();
     }
     private static bool IsMinecraftForeground()
@@ -361,6 +393,13 @@ internal sealed class ControllerService : IDisposable
     [DllImport("SDL2.dll", CallingConvention=CallingConvention.Cdecl)] private static extern int SDL_GameControllerEventState(int state);
     [DllImport("SDL2.dll", CallingConvention=CallingConvention.Cdecl)] private static extern void SDL_PumpEvents();
     [DllImport("SDL2.dll", CallingConvention=CallingConvention.Cdecl)] private static extern int SDL_NumJoysticks();
+    [DllImport("SDL2.dll", CallingConvention=CallingConvention.Cdecl)] private static extern IntPtr SDL_JoystickOpen(int joystickIndex);
+    [DllImport("SDL2.dll", CallingConvention=CallingConvention.Cdecl)] private static extern void SDL_JoystickClose(IntPtr joystick);
+    [DllImport("SDL2.dll", CallingConvention=CallingConvention.Cdecl)] private static extern int SDL_JoystickGetAttached(IntPtr joystick);
+    [DllImport("SDL2.dll", CallingConvention=CallingConvention.Cdecl)] private static extern IntPtr SDL_JoystickName(IntPtr joystick);
+    [DllImport("SDL2.dll", CallingConvention=CallingConvention.Cdecl)] private static extern IntPtr SDL_JoystickNameForIndex(int joystickIndex);
+    [DllImport("SDL2.dll", CallingConvention=CallingConvention.Cdecl)] private static extern short SDL_JoystickGetAxis(IntPtr joystick, int axis);
+    [DllImport("SDL2.dll", CallingConvention=CallingConvention.Cdecl)] private static extern byte SDL_JoystickGetButton(IntPtr joystick, int button);
     [DllImport("SDL2.dll", CallingConvention=CallingConvention.Cdecl)] private static extern int SDL_IsGameController(int joystickIndex);
     [DllImport("SDL2.dll", CallingConvention=CallingConvention.Cdecl)] private static extern IntPtr SDL_GameControllerOpen(int joystickIndex);
     [DllImport("SDL2.dll", CallingConvention=CallingConvention.Cdecl)] private static extern void SDL_GameControllerClose(IntPtr gameController);

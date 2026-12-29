@@ -68,7 +68,7 @@ checks = [
     (screen, "Math.min(620,width-16)", "compact menu width"),
     (screen, "Math.min(390,height-16)", "compact menu height"),
     (screen, "contentL+40", "indented nested option labels"),
-    (screen, "contentL+23,ry+19", "visible parent-to-child connector"),
+    (screen, "contentL+23,ry+18,contentL+40,ry+19", "visible parent-to-child connector"),
     (screen, "settingAccent(r.n)", "category-specific toggle colors"),
 
     (screen, "0xFF9B5DE5", "purple toggle accent"),

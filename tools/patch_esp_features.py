@@ -55,7 +55,7 @@ s=once(s,"public static boolean entityEsp = false, espPlayers = false, espMobs =
     public static boolean espOtherContainers = false, espChestTracers = false;
     public static boolean espEntityTracers = false, espItemTracers = false, espPlayerTracers = false, espMobTracers = false;
     public static boolean espOres = false, espSpawners = false, espPortals = false;
-    public static int espBlockRange = 16;
+    public static int espBlockRange = 48, espEntityRange = 96;
     public static boolean noFog = false, noLight = false, noGuiBackground = false, caveViewer = false;
     public static boolean renderAntiBlind=false, renderBaseFinder=false, renderCameraNoClip=false, renderFreecam=false;
     public static boolean renderHealthTags=false, renderNameProtect=false, renderNameTags=false, renderNoHurtcam=false;
@@ -76,7 +76,8 @@ s=once(s,'espItems = Boolean.parseBoolean(p.getProperty("entity.items", "false")
             espEnderChests = Boolean.parseBoolean(p.getProperty("entity.enderChests", "true"));
             espOtherContainers = Boolean.parseBoolean(p.getProperty("entity.otherContainers", "false"));
             espChestTracers = Boolean.parseBoolean(p.getProperty("entity.chestTracers", "false"));
-            espBlockRange = Math.max(8, Math.min(32, Integer.parseInt(p.getProperty("entity.blockRange", "16"))));
+            espBlockRange = Math.max(16, Math.min(64, Integer.parseInt(p.getProperty("entity.blockRange", "48"))));
+            espEntityRange = Math.max(16, Math.min(128, Integer.parseInt(p.getProperty("entity.range", "96"))));
             espEntityTracers = Boolean.parseBoolean(p.getProperty("entity.tracers", "false"));
             espItemTracers = Boolean.parseBoolean(p.getProperty("entity.itemTracers", "false"));
             espPlayerTracers = Boolean.parseBoolean(p.getProperty("entity.playerTracers", "false"));
@@ -130,6 +131,7 @@ s=once(s,'p.setProperty("entity.items", Boolean.toString(espItems));',
         p.setProperty("entity.otherContainers", Boolean.toString(espOtherContainers));
         p.setProperty("entity.chestTracers", Boolean.toString(espChestTracers));
         p.setProperty("entity.blockRange", Integer.toString(espBlockRange));
+        p.setProperty("entity.range", Integer.toString(espEntityRange));
         p.setProperty("entity.tracers", Boolean.toString(espEntityTracers));
         p.setProperty("entity.itemTracers", Boolean.toString(espItemTracers));
         p.setProperty("entity.playerTracers", Boolean.toString(espPlayerTracers));
@@ -263,7 +265,8 @@ u=once(u,
    t("Ore ESP","Outline nearby ores and ancient debris",PlutanaSettings.espOres,()->PlutanaSettings.espOres=!PlutanaSettings.espOres);
    t("Spawner ESP","Outline monster spawners",PlutanaSettings.espSpawners,()->PlutanaSettings.espSpawners=!PlutanaSettings.espSpawners);
    t("Portal ESP","Outline portal blocks",PlutanaSettings.espPortals,()->PlutanaSettings.espPortals=!PlutanaSettings.espPortals);
-   a("Block ESP Range: "+PlutanaSettings.espBlockRange+" blocks","Cycle storage, ores, spawners and signs scan range",()->{int[] v={8,12,16,24,32};int i=0;while(i<v.length&&v[i]!=PlutanaSettings.espBlockRange)i++;PlutanaSettings.espBlockRange=v[(i+1)%v.length];});
+   a("Block ESP Range: "+PlutanaSettings.espBlockRange+" blocks","Cycle storage, ores, spawners and signs scan range",()->{int[] v={16,24,32,48,64};int i=0;while(i<v.length&&v[i]!=PlutanaSettings.espBlockRange)i++;PlutanaSettings.espBlockRange=v[(i+1)%v.length];});
+    a("Entity ESP Range: "+PlutanaSettings.espEntityRange+" blocks","Cycle player and mob detection distance",()->{int[] v={32,48,64,96,128};int i=0;while(i<v.length&&v[i]!=PlutanaSettings.espEntityRange)i++;PlutanaSettings.espEntityRange=v[(i+1)%v.length];});
    t("Signs","Outline standing and wall signs",PlutanaSettings.espSigns,()->PlutanaSettings.espSigns=!PlutanaSettings.espSigns);
    t("Item ESP","Highlight dropped item entities",PlutanaSettings.espItems,()->{PlutanaSettings.entityEsp=true;PlutanaSettings.espItems=!PlutanaSettings.espItems;});
    ot("Player ESP","Only current target","Limit ESP to the entity under your crosshair",PlutanaSettings.espOnlyTarget,()->PlutanaSettings.espOnlyTarget=!PlutanaSettings.espOnlyTarget);
@@ -503,7 +506,7 @@ h=once(h,"public static void renderEntityEsp(MatrixStack matrices, net.minecraft
   boolean enabled=PlutanaSettings.espChests||PlutanaSettings.espSigns||PlutanaSettings.espOres||
    PlutanaSettings.espSpawners||PlutanaSettings.espPortals||PlutanaSettings.renderSearch||PlutanaSettings.renderBaseFinder;
   if(!enabled){ESP_BLOCK_CACHE.clear();ESP_BLOCK_SCAN_CACHE.clear();blockScanCursor=0;blockScanComplete=false;blockScanCenter=null;blockScanWorld=null;return;}
-  int range=Math.max(8,Math.min(32,PlutanaSettings.espBlockRange));
+  int range=Math.max(16,Math.min(64,PlutanaSettings.espBlockRange));
   String config=range+":"+PlutanaSettings.espChests+":"+PlutanaSettings.espSigns+":"+
    PlutanaSettings.espHolidayChests+":"+PlutanaSettings.espTrappedChests+":"+PlutanaSettings.espEnderChests+":"+
    PlutanaSettings.espOtherContainers+":"+PlutanaSettings.espOres+":"+PlutanaSettings.espSpawners+":"+
@@ -520,8 +523,8 @@ h=once(h,"public static void renderEntityEsp(MatrixStack matrices, net.minecraft
    blockScanCursor=0;blockScanComplete=false;ESP_BLOCK_SCAN_CACHE.clear();
   }
   if(blockScanComplete)return;
-  int minY=Math.max(0,blockScanCenter.getY()-8);
-  int maxY=Math.min(255,blockScanCenter.getY()+8);
+  int minY=Math.max(0,blockScanCenter.getY()-16);
+  int maxY=Math.min(255,blockScanCenter.getY()+16);
   int yCount=maxY-minY+1;
   int width=range*2+1;
   int total=width*width*yCount;
@@ -634,7 +637,7 @@ insert="""  if(PlutanaSettings.renderTrajectories){
    double yaw=Math.toRadians(camera.getYaw());
    for(Entity target:ESP_RENDER_CACHE){
     if(!(target instanceof net.minecraft.entity.player.PlayerEntity)||target==mc.player||!target.isAlive())continue;
-    if(mc.player.getDistanceSq(target)>256.0D)continue;
+    if(mc.player.getDistanceSq(target)>(double)PlutanaSettings.espEntityRange*PlutanaSettings.espEntityRange)continue;
     if(PlutanaSettings.espOnlyTarget&&(!(mc.objectMouseOver instanceof net.minecraft.util.math.EntityRayTraceResult)||
      ((net.minecraft.util.math.EntityRayTraceResult)mc.objectMouseOver).getEntity()!=target))continue;
     net.minecraft.util.math.AxisAlignedBB bounds=target.getBoundingBox();
@@ -752,7 +755,7 @@ render_body=render_body.replace(entity_loop,entity_loop+"\n   if(e instanceof Pl
 # This loop is separate from the player pass above, so both categories render.
 render_body=render_body.replace(
     entity_loop+"\n   if(e instanceof PlayerEntity)continue;",
-    entity_loop+"\n   if(e instanceof PlayerEntity)continue;\n   if(PlutanaSettings.entityEsp&&PlutanaSettings.espMobs&&PlutanaSettings.espMobTracers&&e instanceof LivingEntity&&e.isAlive()&&e!=mc.player&&mc.player.getDistanceSq(e)<=256.0D){ net.minecraft.util.math.AxisAlignedBB mb=e.getBoundingBox(); espLine(matrices,vb,0.0D,0.0D,0.0D,(mb.minX+mb.maxX)*0.5D-view.x,(mb.minY+mb.maxY)*0.5D-view.y,(mb.minZ+mb.maxZ)*0.5D-view.z,0.72F,0.42F,0.96F); }",
+    entity_loop+"\n   if(e instanceof PlayerEntity)continue;\n   if(PlutanaSettings.entityEsp&&PlutanaSettings.espMobs&&PlutanaSettings.espMobTracers&&e instanceof LivingEntity&&e.isAlive()&&e!=mc.player&&mc.player.getDistanceSq(e)<=(double)PlutanaSettings.espEntityRange*PlutanaSettings.espEntityRange){ net.minecraft.util.math.AxisAlignedBB mb=e.getBoundingBox(); espLine(matrices,vb,0.0D,0.0D,0.0D,(mb.minX+mb.maxX)*0.5D-view.x,(mb.minY+mb.maxY)*0.5D-view.y,(mb.minZ+mb.maxZ)*0.5D-view.z,0.72F,0.42F,0.96F); }",
     1)
 if "for(Entity target:ESP_RENDER_CACHE)" in h:
     h=h.replace("for(Entity target:ESP_RENDER_CACHE)","for(Entity target:mc.world.getAllEntities())",1)

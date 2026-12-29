@@ -35,7 +35,7 @@ if type_marker not in hooks:
   net.minecraft.client.renderer.RenderType.makeType(
    "plutana_esp_lines", DefaultVertexFormats.POSITION_COLOR, 1, 256,
    net.minecraft.client.renderer.RenderType.State.getBuilder()
-    .line(new RenderState.LineState(OptionalDouble.of(2.0D)))
+    .line(new RenderState.LineState(OptionalDouble.of(1.25D)))
     .depthTest(new RenderState.DepthTestState("always", 519))
     .writeMask(new RenderState.WriteMaskState(true, false))
     .build(false));
@@ -119,7 +119,7 @@ if helper not in screen:
 old_loop = "for(Row r:rows){r.y=ry;if(ry+(r.type==4?28:36)>=top&&ry<=bottom){"
 new_loop = ("for(Row r:rows){r.y=ry;"
             "if(r.type==4){if(ry+24>=top&&ry<=bottom){"
-            "label(m,r.n.toUpperCase(java.util.Locale.ROOT),contentL+10,ry+3,ac);"
+            "label(m,r.n,contentL+10,ry+3,ac);"
             "label(m,fit(r.d,listW-24),contentL+10,ry+15,MUTED);"
             "AbstractGui.fill(m,contentL+8,ry+25,contentR-12,ry+26,0x335C7C98);"
             "}}else if(ry+36>=top&&ry<=bottom){")

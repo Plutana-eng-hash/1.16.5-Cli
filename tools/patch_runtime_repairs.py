@@ -114,7 +114,7 @@ hooks_path.write_text(h,encoding="utf-8")
 mouse_path=unique("MouseHelper")
 mouse_src=mouse_path.read_text(encoding="utf-8")
 if "PLUTANA_FREECAM_MOUSE_LOOK" not in mouse_src:
-    turn_call=re.search(r"((?:this\\.)?[A-Za-z_$][\\w$]*)\\.player\\.turn\\(([^;]+)\\);",mouse_src)
+    turn_call=re.search(r"((?:this\.)?[A-Za-z_$][\w$]*)\.player\.turn\(([^;]+)\);",mouse_src)
     if not turn_call:
         raise SystemExit("Could not find MouseHelper player.turn call for Freecam mouse-look routing")
     receiver=turn_call.group(1)

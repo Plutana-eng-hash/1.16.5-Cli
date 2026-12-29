@@ -2,7 +2,7 @@ name: Build Plutana Client Package (Windows x64)
 
 on:
   push:
-    branches: [main]
+    branches: ['**']
     paths:
       - 'Launcher/**'
       - 'LauncherGUI/**'
@@ -147,7 +147,7 @@ jobs:
           retention-days: 30
 
       - name: Publish portable client release
-        if: github.event_name != 'pull_request'
+        if: github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: plutana-launcher-windows

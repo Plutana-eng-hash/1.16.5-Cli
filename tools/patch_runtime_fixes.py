@@ -222,6 +222,15 @@ helper = """private int edgeAlpha(int color,double coverage){
   }
  }
 private int settingAccent(String name){
+ String n=name==null?"":name.toLowerCase(java.util.Locale.ROOT);
+ if(n.contains("player"))return 0xFF55A7FF;
+ if(n.contains("mob"))return 0xFF54C98A;
+ if(n.contains("chest")||n.contains("container"))return 0xFFE5AE52;
+ if(n.contains("ore")||n.contains("spawner")||n.contains("portal"))return 0xFFFF8B62;
+ if(n.contains("tracer")||n.contains("item"))return 0xFF48C7D8;
+ return 0xFF9B72E8;
+}
+"""
 if "private void roundRect(MatrixStack" not in s:
     anchor = "private void panel(MatrixStack m,"
     if s.count(anchor) != 1: raise SystemExit("Could not add rounded toggle helper")

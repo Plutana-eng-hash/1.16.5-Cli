@@ -67,6 +67,19 @@ screen_source = screen_source.replace(
     "private boolean dragging=false,draggingWindow=false,pickerOpen=false,pickerOutline=false,dragWheel=false,pickerHeart=false,pickerWaypoint=false,espExpanded=true,worldExpanded=true,hudExpanded=true; private int sliderMode=-1;"
 )
 screen_source = screen_source.replace(
+'''  if(tab==0){
+   t("Plutana watermark"''',
+'''  if(tab==0){
+   a("HUD MODULES  "+(hudExpanded?"v":">"),"Expand or collapse HUD settings",()->hudExpanded=!hudExpanded);
+   if(hudExpanded){
+   t("Plutana watermark"''')
+screen_source = screen_source.replace(
+'''   a("Choose accent color","Open the interface accent color wheel",()->{pickerOutline=false;pickerWaypoint=false;pendingAccent=PlutanaSettings.customAccentColor!=0?PlutanaSettings.customAccentColor:(accent()&0xFFFFFF);pickerOpen=true;});
+  } else if(tab==1){''',
+'''   a("Choose accent color","Open the interface accent color wheel",()->{pickerOutline=false;pickerWaypoint=false;pendingAccent=PlutanaSettings.customAccentColor!=0?PlutanaSettings.customAccentColor:(accent()&0xFFFFFF);pickerOpen=true;});
+   }
+  } else if(tab==1){''')
+screen_source = screen_source.replace(
 '''   } else if(tab==2){
     t("Block outline","Show the custom targeted-block outline",PlutanaSettings.blockOutlineEnabled,()->PlutanaSettings.blockOutlineEnabled=!PlutanaSettings.blockOutlineEnabled);
     t("X-ray","Show selected ore blocks through other terrain",PlutanaSettings.xrayEnabled,()->{PlutanaSettings.xrayEnabled=!PlutanaSettings.xrayEnabled;if(minecraft.worldRenderer!=null)minecraft.worldRenderer.loadRenderers();});

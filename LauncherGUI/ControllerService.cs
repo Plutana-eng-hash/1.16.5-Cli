@@ -29,7 +29,7 @@ internal sealed class ControllerService : IDisposable
     public event Action<string, int>? BindingCaptured;
     public string? CaptureAction { get { lock (gate) return captureAction; } }
     public IReadOnlyDictionary<string, int> Bindings { get { lock (gate) return new Dictionary<string, int>(bindings); } }
-    private sealed record MappedAction(string Name, string Kind, ushort Code);
+    private sealed record MappedAction(string Name, string Kind, int Code);
     private static readonly MappedAction[] MappedActions =
     {
         new("Jump", "key", 0x20), new("Sneak", "key", 0x10), new("Inventory", "key", 0x45),
@@ -249,7 +249,7 @@ internal sealed class ControllerService : IDisposable
             if (!bindings.TryGetValue(action.Name, out int button) || button < 0) continue;
             bool down = Button(button);
             mappedHeld.TryGetValue(action.Name, out bool old);
-            if (action.Kind == "key" && old != down) SendKey(action.Code, down);
+            if (action.Kind == "key" && old != down) SendKey((ushort)action.Code, down);
             else if (action.Kind == "mouse" && old != down) SendMouseButton(action.Code, down);
             else if (action.Kind == "wheel" && down && !old) MouseWheel(action.Code);
             mappedHeld[action.Name] = down;

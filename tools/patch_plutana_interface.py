@@ -56,9 +56,10 @@ settings.write_text(p, encoding="utf-8")
 # is a Minecraft Screen (not Dear ImGui); keep its native input/render lifecycle
 # while using an ImGui-like compact window, sections and controls.
 screen_source = screen.read_text(encoding="utf-8")
+# Preserve combat-page state added by the combat feature patch, then add collapsible groups.
 screen_source = screen_source.replace(
-    "private boolean dragging=false,draggingWindow=false,pickerOpen=false,pickerOutline=false,dragWheel=false,pickerHeart=false,pickerWaypoint=false;",
-    "private boolean dragging=false,draggingWindow=false,pickerOpen=false,pickerOutline=false,dragWheel=false,pickerHeart=false,pickerWaypoint=false;"
+    "pickerWaypoint=false,combatExpanded=true,renderExpanded=false,performanceExpanded=true; private int sliderMode=-1;",
+    "pickerWaypoint=false,combatExpanded=true,renderExpanded=false,performanceExpanded=true,espExpanded=true,worldExpanded=true,hudExpanded=true; private int sliderMode=-1;"
 )
 screen_source = screen_source.replace(
     "private boolean dragging=false,draggingWindow=false,pickerOpen=false,pickerOutline=false,dragWheel=false,pickerHeart=false,pickerWaypoint=false; private int sliderMode=-1;",
@@ -77,43 +78,23 @@ screen_source = screen_source.replace(
 '''   a("Choose accent color","Open the interface accent color wheel",()->{pickerOutline=false;pickerWaypoint=false;pendingAccent=PlutanaSettings.customAccentColor!=0?PlutanaSettings.customAccentColor:(accent()&0xFFFFFF);pickerOpen=true;});
    }
   } else if(tab==1){''')
+# Wrap whole feature pages instead of matching individual options; this preserves all
+# options added by the ESP/combat/waypoint feature patches.
 screen_source = screen_source.replace(
-'''  } else if(tab==2){
-    t("Block outline","Show the custom targeted-block outline",PlutanaSettings.blockOutlineEnabled,()->PlutanaSettings.blockOutlineEnabled=!PlutanaSettings.blockOutlineEnabled);
-    t("X-ray","Show selected ore blocks through other terrain",PlutanaSettings.xrayEnabled,()->{PlutanaSettings.xrayEnabled=!PlutanaSettings.xrayEnabled;if(minecraft.worldRenderer!=null)minecraft.worldRenderer.loadRenderers();});
-    t("Include glass","Also reveal glass, stained glass and glass panes",PlutanaSettings.xrayGlass,()->{PlutanaSettings.xrayGlass=!PlutanaSettings.xrayGlass;if(minecraft.worldRenderer!=null)minecraft.worldRenderer.loadRenderers();});
-    a("Highlight animation: "+new String[]{"Static","Pulse","Rainbow"}[PlutanaSettings.outlineAnimation],"Cycle animated targeted-block outline styles",()->{PlutanaSettings.outlineAnimation=(PlutanaSettings.outlineAnimation+1)%3;});
-    a("Choose outline color","Open the block outline color wheel",()->{pickerOutline=true;pickerWaypoint=false;int[] c=PlutanaSettings.outline();pendingAccent=(c[0]<<16)|(c[1]<<8)|c[2];pickerOpen=true;});
-   } else if(tab==3){
-    t("Entity ESP","Enable entity highlighting",PlutanaSettings.entityEsp,()->PlutanaSettings.entityEsp=!PlutanaSettings.entityEsp);
-    a("ESP style: "+new String[]{"Glow","3D boxes","Skeleton"}[PlutanaSettings.espMode],"Cycle between glowing outlines, bounding boxes and stick-skeleton overlays",()->{PlutanaSettings.espMode=(PlutanaSettings.espMode+1)%3;});
-    t("Players","Include player entities",PlutanaSettings.espPlayers,()->PlutanaSettings.espPlayers=!PlutanaSettings.espPlayers);
-    t("Mobs","Include living mobs",PlutanaSettings.espMobs,()->PlutanaSettings.espMobs=!PlutanaSettings.espMobs);
-    t("Dropped items","Highlight dropped item stacks on the ground",PlutanaSettings.espItems,()->PlutanaSettings.espItems=!PlutanaSettings.espItems);
-    t("Only current target","Outline only the entity under your crosshair",PlutanaSettings.espOnlyTarget,()->PlutanaSettings.espOnlyTarget=!PlutanaSettings.espOnlyTarget);
-    t("Target information","Show target name, health and distance",PlutanaSettings.targetInfo,()->PlutanaSettings.targetInfo=!PlutanaSettings.targetInfo);
-''',
-'''   } else if(tab==2){
-    a("BLOCK HIGHLIGHTS  "+(worldExpanded?"v":">"),"Expand or collapse block highlighting options",()->worldExpanded=!worldExpanded);
-    if(worldExpanded){
-   t("Block outline","Highlight the block under your crosshair",PlutanaSettings.blockOutlineEnabled,()->PlutanaSettings.blockOutlineEnabled=!PlutanaSettings.blockOutlineEnabled);
-   t("X-ray","Reveal selected ores through terrain",PlutanaSettings.xrayEnabled,()->{PlutanaSettings.xrayEnabled=!PlutanaSettings.xrayEnabled;if(minecraft.worldRenderer!=null)minecraft.worldRenderer.loadRenderers();});
-   t("Include glass","Also reveal glass and glass panes",PlutanaSettings.xrayGlass,()->{PlutanaSettings.xrayGlass=!PlutanaSettings.xrayGlass;if(minecraft.worldRenderer!=null)minecraft.worldRenderer.loadRenderers();});
-   a("Outline animation: "+new String[]{"Static","Pulse","Rainbow"}[PlutanaSettings.outlineAnimation],"Cycle outline styles",()->{PlutanaSettings.outlineAnimation=(PlutanaSettings.outlineAnimation+1)%3;});
-   a("Outline color","Choose a custom block outline color",()->{pickerOutline=true;pickerWaypoint=false;int[] c=PlutanaSettings.outline();pendingAccent=(c[0]<<16)|(c[1]<<8)|c[2];pickerOpen=true;});
-    }
-   } else if(tab==3){
-    a("ENTITY ESP  "+(espExpanded?"v":">"),"Expand or collapse entity ESP options",()->espExpanded=!espExpanded);
-    if(espExpanded){
-   t("Entity ESP","Enable entity highlighting",PlutanaSettings.entityEsp,()->PlutanaSettings.entityEsp=!PlutanaSettings.entityEsp);
-   a("ESP style: "+new String[]{"Glow","3D boxes","Skeleton"}[PlutanaSettings.espMode],"Choose the entity render style",()->{PlutanaSettings.espMode=(PlutanaSettings.espMode+1)%3;});
-   t("Players","Include player entities",PlutanaSettings.espPlayers,()->PlutanaSettings.espPlayers=!PlutanaSettings.espPlayers);
-   t("Mobs","Include living mobs",PlutanaSettings.espMobs,()->PlutanaSettings.espMobs=!PlutanaSettings.espMobs);
-   t("Dropped items","Highlight dropped item stacks",PlutanaSettings.espItems,()->PlutanaSettings.espItems=!PlutanaSettings.espItems);
-   t("Only current target","Limit ESP to your crosshair target",PlutanaSettings.espOnlyTarget,()->PlutanaSettings.espOnlyTarget=!PlutanaSettings.espOnlyTarget);
-   t("Target information","Show target name, health and distance",PlutanaSettings.targetInfo,()->PlutanaSettings.targetInfo=!PlutanaSettings.targetInfo);
-    }
-''')
+    '  } else if(tab==2){',
+    '  } else if(tab==2){\\n   a("BLOCK HIGHLIGHTS  "+(worldExpanded?"v":">"),"Expand or collapse block highlighting options",()->worldExpanded=!worldExpanded);\\n   if(worldExpanded){',
+    1
+)
+screen_source = screen_source.replace(
+    '  } else if(tab==3){',
+    '    }\\n  } else if(tab==3){\\n   a("ENTITY ESP  "+(espExpanded?"v":">"),"Expand or collapse entity ESP options",()->espExpanded=!espExpanded);\\n   if(espExpanded){',
+    1
+)
+screen_source = screen_source.replace(
+    '  } else if(tab==4){',
+    '    }\\n  } else if(tab==4){',
+    1
+)
 screen_source = screen_source.replace(
     "w=Math.max(1,Math.min(620,width-16));h=Math.max(1,Math.min(410,height-16));",
     "w=Math.max(1,Math.min(480,width-16));h=Math.max(1,Math.min(280,height-16));"

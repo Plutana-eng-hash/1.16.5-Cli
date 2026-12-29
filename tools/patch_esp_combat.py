@@ -56,13 +56,20 @@ def method_bounds(src, match):
 
 settings_path = pkg / "PlutanaSettings.java"
 settings = settings_path.read_text(encoding="utf-8")
-settings = settings.replace(
-    "public static int espMode = 0; // 0 glow, 1 boxes, 2 skeleton overlay",
-    """public static int espMode = 1; // 1 = implemented 3D bounding boxes
-    public static boolean combatLock = false, combatPlayers = true, combatMobs = true;
+# Keep the settings declarations independent of the ESP mode default. The
+# upstream ESP patch may already have changed espMode before this script runs.
+combat_fields = """    public static boolean combatLock = false, combatPlayers = true, combatMobs = true;
     public static int combatActivation = 0, combatRange = 6, combatSmooth = 35, combatFov = 45;
-    public static boolean combatAntiKnockback = false, combatTriggerBot = false;\n    public static boolean combatFovCircle = false;\n    public static int combatCircleSize = 45;"""
-)
+    public static boolean combatAntiKnockback = false, combatTriggerBot = false;
+    public static boolean combatFovCircle = false;
+    public static int combatCircleSize = 45;
+"""
+if "public static boolean combatLock" not in settings:
+    anchor = "    public static boolean entityEsp = false, espPlayers = true, espMobs = true, espItems = true;\n"
+    if anchor not in settings:
+        raise SystemExit("Could not find PlutanaSettings entity ESP declaration for combat settings")
+    settings = settings.replace(anchor, anchor + combat_fields, 1)
+
 settings = settings.replace(
     'espOnlyTarget = Boolean.parseBoolean(p.getProperty("entity.onlyTarget", "false"));',
     """espOnlyTarget = Boolean.parseBoolean(p.getProperty("entity.onlyTarget", "false"));

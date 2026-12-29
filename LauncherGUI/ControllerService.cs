@@ -91,13 +91,14 @@ internal sealed class ControllerService : IDisposable
             if (sdlFailed) return false;
             try
             {
-                SDL_SetHint("SDL_JOYSTICK_HIDAPI_PS4", "1");
-                SDL_SetHint("SDL_JOYSTICK_HIDAPI_PS5", "1");
+                // SDL2 enables HIDAPI PS4/PS5 support by default on Windows.
+                // Avoid optional legacy hint/event-state exports: direct polling
+                // uses SDL_PumpEvents and does not require controller event delivery.
+                InitializationStatus = "Loading SDL2 joystick subsystem...";
                 if (SDL_InitSubSystem(SDL_INIT_JOYSTICK | SDL_INIT_GAMECONTROLLER | SDL_INIT_EVENTS) != 0)
                     throw new InvalidOperationException(Marshal.PtrToStringUTF8(SDL_GetError()) ?? "SDL initialization failed.");
                 string mappings = Path.Combine(AppContext.BaseDirectory, "gamecontrollerdb.txt");
                 if (File.Exists(mappings)) SDL_GameControllerAddMappingsFromFile(mappings);
-                SDL_GameControllerEventState(1);
                 sdlReady = true;
                 InitializationStatus = "Controller input initialized. Waiting for a gamepad.";
                 Program.Log("SDL controller runtime initialized from " + AppContext.BaseDirectory);
@@ -406,10 +407,8 @@ internal sealed class ControllerService : IDisposable
     [StructLayout(LayoutKind.Sequential)] private struct MOUSEINPUT { public int dx, dy; public uint mouseData, dwFlags, time; public IntPtr dwExtraInfo; }
     [StructLayout(LayoutKind.Sequential)] private struct KEYBDINPUT { public ushort wVk, wScan; public uint dwFlags, time; public IntPtr dwExtraInfo; }
 
-    [DllImport("SDL2.dll", CallingConvention=CallingConvention.Cdecl, ExactSpelling = true)] private static extern int SDL_SetHint([MarshalAs(UnmanagedType.LPUTF8Str)] string name, [MarshalAs(UnmanagedType.LPUTF8Str)] string value);
     [DllImport("SDL2.dll", CallingConvention=CallingConvention.Cdecl, ExactSpelling = true)] private static extern int SDL_InitSubSystem(uint flags);
     [DllImport("SDL2.dll", CallingConvention=CallingConvention.Cdecl, ExactSpelling = true)] private static extern void SDL_QuitSubSystem(uint flags);
-    [DllImport("SDL2.dll", CallingConvention=CallingConvention.Cdecl, ExactSpelling = true)] private static extern int SDL_GameControllerEventState(int state);
     [DllImport("SDL2.dll", CallingConvention=CallingConvention.Cdecl, ExactSpelling = true)] private static extern void SDL_PumpEvents();
     [DllImport("SDL2.dll", CallingConvention=CallingConvention.Cdecl, ExactSpelling = true)] private static extern int SDL_NumJoysticks();
     [DllImport("SDL2.dll", CallingConvention=CallingConvention.Cdecl, ExactSpelling = true)] private static extern IntPtr SDL_JoystickOpen(int joystickIndex);

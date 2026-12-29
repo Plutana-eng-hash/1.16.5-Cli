@@ -71,6 +71,7 @@ jobs:
           python ../tools/patch_esp_features.py src/main/java
           python ../tools/patch_performance.py src/main/java
           python ../tools/patch_final_fixes.py src/main/java
+          python ../tools/patch_runtime_fixes.py src/main/java
           python ../tools/patch_enable_lan_multiplayer.py src/main/java
           # Verify that the generated client contains the expected implementations.
           python ../tools/validate_patch_sources.py src/main/java

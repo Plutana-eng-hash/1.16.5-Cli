@@ -44,7 +44,9 @@ checks = [
     (hooks, "freecamCamera.prevRotationYaw=freecamCamera.rotationYaw", "Freecam mouse-look interpolation"),
     (screen, 't("Freecam"', "Freecam remains in the menu"),
     (screen, 't("Entity ESP"', "entity ESP master switch"),
-    (screen, 'new String[]{"Glow","Boxes","Bones"}', "box and skeleton ESP modes"),
+    (screen, '"ESP mode"', "ESP mode selector"),
+    (screen, '"Boxes"', "box ESP option"),
+    (screen, '"Bones"', "skeleton ESP option"),
     (screen, 't("Chests"', "chest ESP toggle"),
     (screen, 't("PlayerFinder"', "PlayerFinder toggle"),
 

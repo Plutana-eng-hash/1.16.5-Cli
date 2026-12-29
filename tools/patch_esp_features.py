@@ -274,9 +274,9 @@ for old_text, new_text in replacements:
         continue
     if new_text and new_text in u:
         continue
-    field = re.search(r"PlutanaSettings\.([A-Za-z_$][\\w$]*)", old_text)
+    field = re.search(r"PlutanaSettings\.([A-Za-z_$][\w$]*)", old_text)
     if field:
-        pattern = re.compile(r"(?m)^\\s*(?:t|ot|a|oa)\\([^;\\n]*PlutanaSettings\\." + re.escape(field.group(1)) + r"[^;\\n]*;")
+        pattern = re.compile(r"(?m)^\s*(?:t|ot|a|oa)\([^;\n]*PlutanaSettings\." + re.escape(field.group(1)) + r"[^;\n]*;")
         matches = list(pattern.finditer(u))
         if len(matches) == 1:
             u = u[:matches[0].start()] + (new_text if new_text else "") + u[matches[0].end():]

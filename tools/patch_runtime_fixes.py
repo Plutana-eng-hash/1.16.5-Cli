@@ -1,0 +1,188 @@
+#!/usr/bin/env python3
+"""Runtime fixes and dark-purple compact UI for the generated 1.16.5 client."""
+from pathlib import Path
+import re, sys
+
+root = Path(sys.argv[1] if len(sys.argv) > 1 else "mcp/src/main/java")
+
+def unique(name):
+    found = list(root.rglob(name + ".java"))
+    if len(found) != 1:
+        raise SystemExit("Expected one " + name + ".java; found " + str(len(found)))
+    return found[0]
+
+def bounds(src, match, label):
+    op = src.find("{", match.end())
+    if op < 0: raise SystemExit("Missing body for " + label)
+    depth = 0; quote = None; esc = False; line = False; block = False; i = op
+    while i < len(src):
+        ch = src[i]; nxt = src[i+1] if i+1 < len(src) else ""
+        if line:
+            if ch == "\n": line = False
+        elif block:
+            if ch == "*" and nxt == "/": block = False; i += 1
+        elif quote:
+            if esc: esc = False
+            elif ch == "\\": esc = True
+            elif ch == quote: quote = None
+        elif ch == "/" and nxt == "/": line = True; i += 1
+        elif ch == "/" and nxt == "*": block = True; i += 1
+        elif ch in ("'", '"'): quote = ch
+        elif ch == "{":
+            depth += 1
+        elif ch == "}":
+            depth -= 1
+            if depth == 0: return op, i
+        i += 1
+    raise SystemExit("Unclosed body for " + label)
+
+def add_import(src, name):
+    line = "import " + name + ";"
+    if line in src: return src
+    m = re.search(r"^package\s+[^;]+;", src, re.M)
+    if not m: raise SystemExit("No package declaration for " + name)
+    return src[:m.end()] + "\n\n" + line + src[m.end():]
+
+# Freecam is a detached, non-world camera entity. Its previous-position fields
+# must advance every tick or partial-tick interpolation keeps lerping from the
+# spawn position, which looks like rapid teleporting/jitter.
+hooks_path = unique("PlutanaHooks")
+h = hooks_path.read_text(encoding="utf-8")
+move = "  freecamCamera.setPosition(freecamCamera.getPosX()+dx,freecamCamera.getPosY()+vertical*speed,freecamCamera.getPosZ()+dz);"
+if move not in h:
+    raise SystemExit("Freecam movement anchor missing; refusing an unverified patch")
+fixed = """  // Advance interpolation history every client tick; otherwise the detached
+  // camera interpolates from its original spawn position and appears to snap.
+  freecamCamera.prevPosX=freecamCamera.getPosX();
+  freecamCamera.prevPosY=freecamCamera.getPosY();
+  freecamCamera.prevPosZ=freecamCamera.getPosZ();
+  freecamCamera.lastTickPosX=freecamCamera.getPosX();
+  freecamCamera.lastTickPosY=freecamCamera.getPosY();
+  freecamCamera.lastTickPosZ=freecamCamera.getPosZ();
+  // Mouse look is still collected by the local player; mirror only rotation,
+  // never position, so looking around does not move the real player.
+  freecamCamera.prevRotationYaw=freecamCamera.rotationYaw;
+  freecamCamera.prevRotationPitch=freecamCamera.rotationPitch;
+  freecamCamera.rotationYaw=mc.player.rotationYaw;
+  freecamCamera.rotationPitch=mc.player.rotationPitch;
+""" + move
+if fixed not in h:
+    h = h.replace(move, fixed, 1)
+# Initialize interpolation state when the camera is created.
+init = "   freecamCamera.setPosition(mc.player.getPosX(),mc.player.getPosY(),mc.player.getPosZ());"
+if init not in h: raise SystemExit("Freecam initialization anchor missing")
+init_fixed = init + """
+   freecamCamera.prevPosX=freecamCamera.getPosX();freecamCamera.prevPosY=freecamCamera.getPosY();freecamCamera.prevPosZ=freecamCamera.getPosZ();
+   freecamCamera.lastTickPosX=freecamCamera.getPosX();freecamCamera.lastTickPosY=freecamCamera.getPosY();freecamCamera.lastTickPosZ=freecamCamera.getPosZ();
+"""
+if init_fixed not in h: h = h.replace(init, init_fixed, 1)
+hooks_path.write_text(h, encoding="utf-8")
+
+# Ensure the actual 1.16.5 hurt-camera and weather render methods return before
+# applying their effects. The Forge 1.16.5 mappings name the damage method bobHurt.
+game = unique("GameRenderer")
+g = add_import(game.read_text(encoding="utf-8"), "com.plutana.client.PlutanaSettings")
+matches = list(re.finditer(r"(?:private|protected|public)\s+void\s+bobHurt\s*\([^)]*\)", g))
+if not matches: raise SystemExit("GameRenderer.bobHurt(MatrixStack,float) not found")
+for m in reversed(matches):
+    op, cl = bounds(g, m, "GameRenderer.bobHurt")
+    if "PlutanaSettings.renderNoHurtcam" not in g[op:cl]:
+        g = g[:op+1] + "\n        if (PlutanaSettings.renderNoHurtcam) return;\n" + g[op+1:]
+game.write_text(g, encoding="utf-8")
+
+world = unique("WorldRenderer")
+w = add_import(world.read_text(encoding="utf-8"), "com.plutana.client.PlutanaSettings")
+weather = list(re.finditer(r"(?:private|protected|public)\s+void\s+renderSnowAndRain\s*\([^)]*\)", w))
+if not weather: raise SystemExit("WorldRenderer.renderSnowAndRain not found")
+for m in reversed(weather):
+    op, cl = bounds(w, m, "WorldRenderer.renderSnowAndRain")
+    if "PlutanaSettings.renderNoWeather" not in w[op:cl]:
+        w = w[:op+1] + "\n        if (PlutanaSettings.renderNoWeather) return;\n" + w[op+1:]
+world.write_text(w, encoding="utf-8")
+
+# Name-tag hooks are in EntityRenderer in 1.16.5: shouldShowName controls
+# visibility; renderNameTag receives the actual ITextComponent to draw.
+renderer = unique("EntityRenderer")
+e = add_import(renderer.read_text(encoding="utf-8"), "com.plutana.client.PlutanaSettings")
+show = list(re.finditer(r"protected\s+boolean\s+shouldShowName\s*\(([^)]*)\)", e))
+if not show: raise SystemExit("EntityRenderer.shouldShowName not found")
+for m in reversed(show):
+    arg = m.group(1).strip().split()[-1]
+    op, cl = bounds(e, m, "EntityRenderer.shouldShowName")
+    guard = "PlutanaSettings.renderNameTags"
+    if guard not in e[op:cl]:
+        e = e[:op+1] + "\n        if (PlutanaSettings.renderNameTags && " + arg + " instanceof net.minecraft.entity.LivingEntity) return true;\n" + e[op+1:]
+render = list(re.finditer(r"protected\s+void\s+renderNameTag\s*\(([^)]*)\)", e))
+if not render: raise SystemExit("EntityRenderer.renderNameTag not found")
+for m in reversed(render):
+    args = [p.strip().split()[-1] for p in m.group(1).split(",") if p.strip()]
+    if len(args) < 2: raise SystemExit("Could not parse renderNameTag parameters")
+    entity_arg, text_arg = args[0], args[1]
+    op, cl = bounds(e, m, "EntityRenderer.renderNameTag")
+    body = e[op:cl]
+    if "PlutanaSettings.renderHealthTags" not in body:
+        code = """
+        if ("""+entity_arg+""" instanceof net.minecraft.entity.LivingEntity) {
+            net.minecraft.entity.LivingEntity plutanaLiving = (net.minecraft.entity.LivingEntity)"""+entity_arg+""";
+            if (PlutanaSettings.renderHealthTags)
+                """+text_arg+""" = new net.minecraft.util.text.StringTextComponent("""+text_arg+""".getString() + " §c" + String.format(java.util.Locale.ROOT, "%.1f", plutanaLiving.getHealth()));
+            if (PlutanaSettings.renderNameProtect && """+entity_arg+""" == net.minecraft.client.Minecraft.getInstance().player)
+                """+text_arg+""" = new net.minecraft.util.text.StringTextComponent("You");
+        }
+"""
+        e = e[:op+1] + code + e[op+1:]
+renderer.write_text(e, encoding="utf-8")
+
+# Remove the obsolete CameraNoClip menu row; Freecam remains independently
+# available. Also use truthful wording for the local-player radar finder.
+screen = unique("PlutanaScreen")
+s = screen.read_text(encoding="utf-8")
+s, removed = re.subn(r'(?m)^\s*t\("CameraNoClip"[^;]*;\s*\n?', '', s)
+if removed == 0 and 't("CameraNoClip"' in s:
+    raise SystemExit("Could not remove CameraNoClip row cleanly")
+s = s.replace("Mark distant players detected from world events", "Show nearby players currently tracked by the client")
+# Text-only tab rail: remove decorative icon glyphs and move labels to the left.
+s = re.sub(r'\s*String\[\]\s+marks\s*=\s*new\s+String\[\]\s*\{[^}]*\};', '', s)
+s = s.replace('label(m,marks[i],bx+10,ny+10,selected?WHITE:MUTED);label(m,names[i],bx+31,ny+10,selected?WHITE:0xFFB8C8D8);',
+              'label(m,names[i],bx+10,ny+10,selected?WHITE:0xFFC9C3D4);')
+# Dark charcoal base with restrained violet highlights.
+replacements = {
+ "WHITE=0xFFF4F8FF,MUTED=0xFFB9C8DA,PANEL=0xC91A2635,ROW=0x75364A60":
+ "WHITE=0xFFF8F6FF,MUTED=0xFFBDB5C9,PANEL=0xF20B0910,ROW=0xB0161220",
+ "GLASS_EDGE=0x55D9F0FF,GLASS_DARK=0xA90B1420":
+ "GLASS_EDGE=0x665B3A88,GLASS_DARK=0xE008070D",
+ "0x90020810":"0xB0000000", "0xF008111D":"0xF008070D",
+ "0xD90C1724":"0xE00B0911", "0xB915293C":"0xD00D0A16",
+ "0xB13B718E":"0xB04D2678", "0xA52C4C65":"0xB02B1B3A",
+ "0x7730475D":"0x99130F1B", "0x355C7C98":"0x554D3768",
+ "0xFF42B9C8":"0xFF9565E8", "0xFF34495C":"0xFF292333",
+ "0xFF263D52":"0xFF211A2B", "0xFF263B4E":"0xFF211A2B",
+ "0xFFBDEBF5":"0xFFDCC8F4", "0xFFB8C8D8":"0xFFC9C3D4",
+ "0x335C7C98":"0x444D3768", "0x65FFFFFF":"0x55C9A8F5",
+}
+for old, new in replacements.items(): s = s.replace(old, new)
+
+# Pixel-rounded capsule helper for compact toggle tracks and knobs.
+helper = """private void roundRect(MatrixStack m,int x1,int y1,int x2,int y2,int radius,int color){
+  int r=Math.max(1,Math.min(radius,Math.min((x2-x1)/2,(y2-y1)/2)));
+  for(int yy=0;yy<y2-y1;yy++){
+   double dy=yy<r?r-yy-0.5D:(yy>=y2-y1-r?yy-(y2-y1-r)+0.5D:0.0D);
+   int inset=dy==0.0D?0:(int)Math.ceil(r-Math.sqrt(Math.max(0.0D,r*r-dy*dy)));
+   AbstractGui.fill(m,x1+inset,y1+yy,x2-inset,y1+yy+1,color);
+  }
+}
+"""
+if "private void roundRect(MatrixStack" not in s:
+    anchor = "private void panel(MatrixStack m,"
+    if s.count(anchor) != 1: raise SystemExit("Could not add rounded toggle helper")
+    s = s.replace(anchor, helper + " " + anchor, 1)
+old = 'if(r.type==0){int sx=contentR-58;AbstractGui.fill(m,sx,ry+11,sx+39,ry+31,r.on?0xFF9565E8:0xFF292333);AbstractGui.fill(m,r.on?sx+21:sx+3,ry+13,r.on?sx+35:sx+17,ry+29,0xFFF4FAFF);}'
+new = 'if(r.type==0){int sx=contentR-58;roundRect(m,sx,ry+12,sx+40,ry+30,9,r.on?0xFF9565E8:0xFF292333);roundRect(m,r.on?sx+22:sx+2,ry+14,r.on?sx+38:sx+18,ry+28,7,0xFFF8F6FF);}'
+if old in s: s = s.replace(old, new, 1)
+elif "roundRect(m,sx,ry+12" not in s:
+    raise SystemExit("Toggle drawing anchor not found; rounded toggles not applied")
+# Reduce width slightly while respecting narrow screens.
+s = s.replace("Math.min(680,width-16)", "Math.min(660,width-16)")
+screen.write_text(s, encoding="utf-8")
+
+print("Applied Freecam interpolation/look fix, verified hurtcam/weather/name-tag hooks, removed CameraNoClip, and restyled tabs/toggles.")

@@ -152,6 +152,7 @@ if min(render_start, render_end, esp_end) < 0 or render_start > render_end or re
     raise SystemExit("Could not safely merge Render settings into the ESP page")
 render_body = screen[render_start:render_end]
 render_body = render_body[render_body.find('{')+1:]
+render_body = render_body.rsplit('}', 1)[0].rstrip()
 screen = screen[:render_start] + screen[render_end:]
 esp_end = screen.find('  } else if(tab==4){')
 screen = screen[:esp_end] + '\n    section("Visuals and camera","World effects, camera tools and entity labels");' + render_body + '\n' + screen[esp_end:]

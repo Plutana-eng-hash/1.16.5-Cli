@@ -125,7 +125,8 @@ if "import com.plutana.client.PlutanaHooks;" not in minecraft_src:
     minecraft_src=minecraft_src[:pm.end()]+"\n\nimport com.plutana.client.PlutanaHooks;"+minecraft_src[pm.end():]
 turn_calls=list(re.finditer(r"(?:this\s*\.\s*)?[A-Za-z_$][\w$]*\s*\.\s*turnPlayer\s*\(\s*\)\s*;",minecraft_src))
 if len(turn_calls)!=1:
-    raise SystemExit("Expected one Minecraft MouseHelper.turnPlayer() input call; found "+str(len(turn_calls)))
+    hints=[str(i+1)+": "+line.strip() for i,line in enumerate(minecraft_src.splitlines()) if "mouse" in line.lower() or "turnplayer" in line.lower()]
+    raise SystemExit("Expected one Minecraft MouseHelper.turnPlayer() input call; found "+str(len(turn_calls))+"; related lines="+repr(hints[-35:]))
 turn_end=turn_calls[0].end()
 if "PlutanaHooks.tickFreecam(this);" not in minecraft_src:
     minecraft_src=minecraft_src[:turn_end]+"\n        PlutanaHooks.tickFreecam(this);"+minecraft_src[turn_end:]

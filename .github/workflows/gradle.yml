@@ -1,5 +1,5 @@
 name: Build Standalone Plutana Minecraft 1.16.5 Client
-# Rebuild after ESP interpolation, chest detection, loading glyph, and UI polish fixes.
+# Rebuild after ESP, UI, and Freecam mouse-look plus 3D movement fixes.
 
 on:
   push:

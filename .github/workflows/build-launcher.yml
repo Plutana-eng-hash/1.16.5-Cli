@@ -2,7 +2,7 @@ name: Build Plutana Client Package (Windows x64)
 
 on:
   push:
-    branches: [main]
+    branches: [main, fix/native-controller-support]
     paths:
       - 'Launcher/**'
       - 'LauncherGUI/**'

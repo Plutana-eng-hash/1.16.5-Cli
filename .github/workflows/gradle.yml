@@ -272,6 +272,8 @@ jobs:
     name: Package Windows EXE with this build's client JAR and JSON
     needs: build-client
     uses: ./.github/workflows/build-launcher.yml
+    with:
+      client_run_id: ${{ github.run_id }}
     permissions:
       contents: write
       actions: read

@@ -203,7 +203,7 @@ renderer = add_import(renderer_path.read_text(encoding="utf-8"), "com.plutana.cl
 # method name such as render/renderLevel.
 methods = []
 for candidate in re.finditer(
-    r"(?:(?:public|protected|private)\\s+)?(?:static\\s+)?void\\s+([A-Za-z_$][\\w$]*)\\s*\\(([^)]*)\\)",
+    r"(?:(?:public|protected|private)\s+)?(?:static\s+)?void\s+([A-Za-z_$][\w$]*)\s*\(([^)]*)\)",
     renderer, re.S
 ):
     signature = candidate.group(0)
@@ -212,22 +212,22 @@ for candidate in re.finditer(
         methods.append(candidate)
 
 if len(methods) != 1:
-    diagnostics = [m.group(0).replace("\\n", " ")[:700] for m in methods]
+    diagnostics = [m.group(0).replace("\n", " ")[:700] for m in methods]
     raise SystemExit(
         "Expected exactly one WorldRenderer world-pass method with MatrixStack and ActiveRenderInfo; "
         "found " + str(len(methods)) + ". Candidates: " + " || ".join(diagnostics)
     )
 
 sig = methods[0]
-matrix = re.search(r"MatrixStack\\s+([A-Za-z_$][\\w$]*)", sig.group(2))
-camera = re.search(r"ActiveRenderInfo\\s+([A-Za-z_$][\\w$]*)", sig.group(2))
+matrix = re.search(r"MatrixStack\s+([A-Za-z_$][\w$]*)", sig.group(2))
+camera = re.search(r"ActiveRenderInfo\s+([A-Za-z_$][\w$]*)", sig.group(2))
 if not matrix or not camera:
     raise SystemExit("Could not identify MatrixStack/ActiveRenderInfo parameters in WorldRenderer world pass")
 
 op, cl = method_bounds(renderer, sig)
 body = renderer[op + 1:cl]
 if "PlutanaHooks.renderEntityEsp(" not in body:
-    call = "\\n        PlutanaHooks.renderEntityEsp(" + matrix.group(1) + ", " + camera.group(1) + ");\\n    "
+    call = "\n        PlutanaHooks.renderEntityEsp(" + matrix.group(1) + ", " + camera.group(1) + ");\n    "
     renderer = renderer[:cl] + call + renderer[cl:]
     renderer_path.write_text(renderer, encoding="utf-8")
     print("Added the live ESP render hook to WorldRenderer." + sig.group(1) + ".")

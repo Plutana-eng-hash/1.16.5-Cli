@@ -562,7 +562,7 @@ if "PlutanaSettings.renderFreecam" not in body:
         neutralize+=" this.shiftKeyDown=false;"
     elif "sneak" in input_src:
         neutralize+=" this.sneak=false;"
-    input_src=input_src[:cl]+"\\n        if (PlutanaSettings.renderFreecam) { "+neutralize+" }\\n    "+input_src[cl:]
+    input_src=input_src[:cl]+"\n        if (PlutanaSettings.renderFreecam) { "+neutralize+" }\n    "+input_src[cl:]
     input_path.write_text(input_src,encoding="utf-8")
 
 

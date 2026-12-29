@@ -43,7 +43,9 @@ public sealed class LauncherForm : Form
     private readonly FlowLayoutPanel downloadList = new() { Dock = DockStyle.Top, Height = 174, FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoScroll = true, BackColor = Surface };
     private readonly Dictionary<string, (Panel Row, Panel Fill, Label State)> downloadRows = new(StringComparer.OrdinalIgnoreCase);
     private readonly RichTextBox log = new() { ReadOnly = true, BackColor = Color.FromArgb(7, 7, 7), ForeColor = Color.FromArgb(220, 220, 220), BorderStyle = BorderStyle.None, Font = new Font("Consolas", 9.5f), Dock = DockStyle.Fill };
-    private Image? launcherBackground;\n    private readonly string settingsPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Plutana", "launcher.json");
+    private Image? launcherBackground;
+    private EventHandler? launcherAnimationHandler;
+    private readonly string settingsPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Plutana", "launcher.json");
     private readonly List<VersionEntry> versions = new();
     private Process? activeProcess;
     private string corePath = "";
@@ -84,7 +86,7 @@ public sealed class LauncherForm : Form
         LoadVersions();
         ShowPage("Home");
         Shown += (_, _) => { Program.Log("Launcher window shown."); UpdateAvatar(username.Text); };
-        FormClosing += (_, _) => { SaveSettings(); controllerRefresh.Stop(); controllerService.Dispose(); if (launcherBackground != null) { ImageAnimator.StopAnimate(launcherBackground, (_, _) => Invalidate()); launcherBackground.Dispose(); } };
+        FormClosing += (_, _) => { SaveSettings(); controllerRefresh.Stop(); controllerService.Dispose(); if (launcherBackground != null) { if (launcherAnimationHandler != null) ImageAnimator.StopAnimate(launcherBackground, launcherAnimationHandler); launcherBackground.Dispose(); } };
         controllerRefresh.Tick += (_, _) => RefreshControllerStatus();
         controllerRefresh.Start();
     }
@@ -98,7 +100,8 @@ public sealed class LauncherForm : Form
             if (File.Exists(backgroundPath))
             {
                 launcherBackground = Image.FromFile(backgroundPath);
-                ImageAnimator.Animate(launcherBackground, (_, _) => { if (!root.IsDisposed) root.Invalidate(); });
+                launcherAnimationHandler = (_, _) => { if (!root.IsDisposed) root.Invalidate(); };
+                ImageAnimator.Animate(launcherBackground, launcherAnimationHandler);
                 root.Paint += (_, e) => { if (launcherBackground != null) { ImageAnimator.UpdateFrames(launcherBackground); e.Graphics.DrawImage(launcherBackground, root.ClientRectangle); } };
             }
         }

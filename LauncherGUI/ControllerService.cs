@@ -281,11 +281,24 @@ internal sealed class ControllerService : IDisposable
             if (SDL_IsGameController(i) != 0)
             {
                 IntPtr candidate = SDL_GameControllerOpen(i);
-                if (candidate == IntPtr.Zero) continue;
-                controller = candidate;
-                activeIndex = i;
-                usingRawJoystick = false;
-                ActiveDeviceName = Marshal.PtrToStringUTF8(SDL_GameControllerName(controller)) ?? "Game controller";
+                if (candidate != IntPtr.Zero)
+                {
+                    controller = candidate;
+                    activeIndex = i;
+                    usingRawJoystick = false;
+                    ActiveDeviceName = Marshal.PtrToStringUTF8(SDL_GameControllerName(controller)) ?? "Game controller";
+                }
+                else
+                {
+                    // If SDL recognizes the device but cannot create a mapped controller,
+                    // still open it as a raw joystick instead of discarding the Xbox pad.
+                    IntPtr raw = SDL_JoystickOpen(i);
+                    if (raw == IntPtr.Zero) continue;
+                    joystick = raw;
+                    activeIndex = i;
+                    usingRawJoystick = true;
+                    ActiveDeviceName = (Marshal.PtrToStringUTF8(SDL_JoystickName(joystick)) ?? "Generic gamepad") + " (raw input)";
+                }
             }
             else
             {

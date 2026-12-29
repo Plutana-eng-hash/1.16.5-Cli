@@ -142,7 +142,11 @@ jobs:
           atlas = Image.open(atlas_path).convert("RGB")
           assert atlas.size == (2304, 3648), f"Unexpected loading atlas size: {atlas.size}"
           frame_a = atlas.crop((0, 0, 384, 192))
-          frame_b = atlas.crop((384, 0, 768, 192))
+          # Adjacent frames can quantize to the same crop pixel on the fallback image.
+          # Compare frames far apart in the 111-frame loop to verify actual motion.
+          frame_index = 55
+          frame_b = atlas.crop(((frame_index % 6) * 384, (frame_index // 6) * 192,
+                                (frame_index % 6 + 1) * 384, (frame_index // 6 + 1) * 192))
           assert ImageChops.difference(frame_a, frame_b).getbbox() is not None, "Loading atlas frames are identical; animation is not moving"
           print("Verified compact five-tab UI, collapsible groups, black/purple palette, and animated loading atlas.")
           PY

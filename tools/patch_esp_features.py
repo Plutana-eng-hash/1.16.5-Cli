@@ -509,8 +509,9 @@ insert="""  if(PlutanaSettings.renderTrajectories){
     item instanceof net.minecraft.item.PotionItem||item instanceof net.minecraft.item.FishingRodItem;
    if(projectile){
     double speed=item instanceof net.minecraft.item.BowItem?3.0D:(item instanceof net.minecraft.item.CrossbowItem?3.15D:
-     (item instanceof net.minecraft.item.TridentItem?2.5D:1.5D));
-    double gravity=item instanceof net.minecraft.item.TridentItem?0.05D:0.03D;
+     (item instanceof net.minecraft.item.TridentItem?2.5D:(item instanceof net.minecraft.item.PotionItem?0.5D:1.5D)));
+    double gravity=(item instanceof net.minecraft.item.SnowballItem||item instanceof net.minecraft.item.EggItem||
+     item instanceof net.minecraft.item.EnderPearlItem)?0.03D:0.05D;
     net.minecraft.util.math.vector.Vector3d look=mc.player.getLookVec().normalize().scale(speed);
     net.minecraft.util.math.vector.Vector3d worldPos=mc.player.getPositionVec().add(0.0D,mc.player.getEyeHeight()-0.12D,0.0D);
     net.minecraft.util.math.vector.Vector3d velocity=look;
@@ -518,7 +519,7 @@ insert="""  if(PlutanaSettings.renderTrajectories){
     float[] tc=colors[PlutanaSettings.trajectoryColor];
     net.minecraft.util.math.vector.Vector3d previous=worldPos;
     for(int step=0;step<240;step++){
-     net.minecraft.util.math.vector.Vector3d next=previous.add(velocity.scale(0.05D));
+     net.minecraft.util.math.vector.Vector3d next=previous.add(velocity.scale(0.1D));
      net.minecraft.util.math.BlockRayTraceResult hit=mc.world.rayTraceBlocks(new net.minecraft.util.math.RayTraceContext(previous,next,
       net.minecraft.util.math.RayTraceContext.BlockMode.COLLIDER,net.minecraft.util.math.RayTraceContext.FluidMode.NONE,mc.player));
      net.minecraft.util.math.vector.Vector3d end=hit.getType()==net.minecraft.util.math.RayTraceResult.Type.BLOCK?hit.getHitVec():next;
@@ -526,14 +527,17 @@ insert="""  if(PlutanaSettings.renderTrajectories){
       end.x-view.x,end.y-view.y,end.z-view.z,tc[0],tc[1],tc[2]);
      if(hit.getType()==net.minecraft.util.math.RayTraceResult.Type.BLOCK){
       if(PlutanaSettings.trajectoryHitPoint){
-       net.minecraft.util.math.BlockPos bp=hit.getPos();
-       net.minecraft.util.math.AxisAlignedBB marker=new net.minecraft.util.math.AxisAlignedBB(bp).grow(0.035D).offset(-view.x,-view.y,-view.z);
+       net.minecraft.util.math.vector.Vector3d point=hit.getHitVec();
+       double radius=0.09D;
+       net.minecraft.util.math.AxisAlignedBB marker=new net.minecraft.util.math.AxisAlignedBB(
+        point.x-radius-view.x,point.y-radius-view.y,point.z-radius-view.z,
+        point.x+radius-view.x,point.y+radius-view.y,point.z+radius-view.z);
        drawBox(matrices,vb,marker,1.0F,0.9F,0.2F);
       }
       break;
      }
      previous=next;
-     velocity=velocity.scale(0.99D).add(0.0D,-gravity*0.05D,0.0D);
+     velocity=velocity.scale(0.999D).add(0.0D,-gravity*0.1D,0.0D);
      if(previous.distanceTo(worldPos)>120.0D)break;
     }
    }

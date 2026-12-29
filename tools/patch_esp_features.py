@@ -655,13 +655,13 @@ h=once(h,
 h=once(h,"  updateNightLighting(mc);",
         "  updateNightLighting(mc);updateNoLight(mc);","No Light tick hook")
 h=h.replace("  updateExtraCombat(mc);\n  long tick=", "  updateExtraCombat(mc);\n  updateRemoteView(mc);\n  long tick=", 1)
-render_match=re.search(r"public\\s+static\\s+void\\s+renderEntityEsp\\s*\\(",h)
+render_match=re.search(r"public\s+static\s+void\s+renderEntityEsp\s*\(",h)
 if not render_match: raise SystemExit("Could not locate vanilla entity ESP method for player pass routing")
 render_open,render_close=method_bounds(h,render_match)
 render_body=h[render_open+1:render_close]
 entity_loop="for(Entity e:mc.world.getAllEntities()){"
 if render_body.count(entity_loop)!=1: raise SystemExit("Could not isolate entity ESP loop for player pass routing")
-render_body=render_body.replace(entity_loop,entity_loop+"\\n   if(e instanceof PlayerEntity)continue;",1)
+render_body=render_body.replace(entity_loop,entity_loop+"\n   if(e instanceof PlayerEntity)continue;",1)
 h=h[:render_open+1]+render_body+h[render_close:]
 hooks_path.write_text(h,encoding="utf-8")
 

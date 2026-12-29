@@ -39,8 +39,8 @@ checks = [
     (screen, "private List<Row> visibleRows()", "expanded-row visibility model"),
     (screen, "expandedRows.contains(r.n)", "visible expand/collapse state"),
     (screen, 'ot("Entity ESP","Players"', "player ESP options group"),
-    (screen, 'ot("Players","Player Tracers"', "player tracer sub-options"),
-    (screen, 'ot("Chests","Holiday Chests"', "chest category sub-options"),
+    (screen, 'ot("Entity ESP","Player Tracers"', "player tracer sub-options"),
+    (screen, 'ot("Entity ESP","Holiday Chests"', "chest category sub-options"),
     (screen, 'od("Block outline","Highlight animation"', "block outline dropdown options"),
     (screen, 'ot("X-ray","Include glass"', "X-ray sub-options"),
     (screen, 'ot("Waypoint HUD","Beacon light columns"', "waypoint HUD sub-options"),
@@ -67,8 +67,9 @@ checks = [
     (screen, "private void roundRect(MatrixStack", "rounded capsule toggle renderer"),
     (screen, "Math.min(620,width-16)", "compact menu width"),
     (screen, "Math.min(390,height-16)", "compact menu height"),
-    (screen, "contentL+23", "indented nested option labels"),
+    (screen, "contentL+40", "indented nested option labels"),
     (screen, "contentL+23,ry+19", "visible parent-to-child connector"),
+    (screen, "settingAccent(r.n)", "category-specific toggle colors"),
 
     (screen, "0xFF9B5DE5", "purple toggle accent"),
 
@@ -151,6 +152,9 @@ if 'label(m,"PLUTANA CLIENT",contentL+5,y+14,WHITE)' in screen or 'label(m,"Inse
     raise SystemExit("Redundant PLUTANA CLIENT / Insert menu banner is still visible")
 if 'hasChildren(r)' not in screen or 'if(r.parent!=null)' not in screen:
     raise SystemExit("Nested dropdown hierarchy or parent connector is missing")
+for nested_parent in ('ot("Players"', 'ot("Mobs"', 'ot("Chests"', 'ot("Dropped items"'):
+    if nested_parent in screen:
+        raise SystemExit("ESP child toggle incorrectly creates another dropdown: " + nested_parent)
 
 if "renderCameraNoClip" in settings or 't("CameraNoClip"' in screen or "renderCameraNoClip" in camera:
     raise SystemExit("Removed Camera No Clip toggle/hook is still present")
@@ -161,4 +165,4 @@ if "getDeclaredFields()" in loading:
 if "ESP style:" in screen or "Skeleton" in screen:
     raise SystemExit("Menu advertises an ESP rendering style that is not implemented")
 
-print("Patch validation passed: Freecam ownership/interpolation, independent chest ESP, no Camera No Clip toggle, icon-free purple menu, persisted settings, and loading screen. Optional MCP name/weather/hurt-camera mappings are reported separately when unavailable.")
+print("Patch validation passed: Freecam ownership/interpolation, independent chest ESP, no Camera No Clip toggle, icon-free multi-accent menu with a single-level ESP options group, persisted settings, and loading screen. Optional MCP name/weather/hurt-camera mappings are reported separately when unavailable.")

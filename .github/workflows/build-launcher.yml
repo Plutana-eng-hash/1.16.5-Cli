@@ -1,11 +1,7 @@
 name: Build Plutana Client Package (Windows x64)
 
 on:
-  workflow_run:
-    workflows: ["Build Standalone Plutana Minecraft 1.16.5 Client"]
-    types: [completed]
-    branches: [main, fix/full-client-audit]
-  workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: write
@@ -13,21 +9,16 @@ permissions:
 
 jobs:
   launcher:
-    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: windows-latest
     timeout-minutes: 45
     steps:
-      - name: Check out launcher source from client build commit
+      - name: Check out launcher source from this client build
         uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
 
-      - name: Download matching standalone client artifact
+      - name: Download matching standalone client artifact from this workflow run
         uses: actions/download-artifact@v4
         with:
           name: Plutana-1.16.5-Standalone-Client
-          run-id: ${{ github.event.workflow_run.id }}
-          github-token: ${{ secrets.GITHUB_TOKEN }}
           path: client-artifact
 
       - name: Set up Go
@@ -138,7 +129,7 @@ jobs:
           retention-days: 30
 
       - name: Publish portable client release
-        if: github.event_name == 'workflow_dispatch' || (github.event_name == 'workflow_run' && github.event.workflow_run.event != 'pull_request' && github.event.workflow_run.head_branch == 'main')
+        if: github.event_name != 'pull_request'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: plutana-launcher-windows

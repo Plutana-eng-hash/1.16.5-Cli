@@ -281,6 +281,10 @@ replacements_ui = {
 for old_text,new_text in replacements_ui.items():
     if old_text in s:
         s=s.replace(old_text,new_text,1)
+if "roundRect(m,contentL+6,ry,contentR-10,ry+42,6" not in s:
+    s,n=re.subn(r'AbstractGui\\.fill\\(m,contentL\\+6,ry,contentR-10,ry\\+42,(hot\\?[^;]+)\\);',
+                r'roundRect(m,contentL+6,ry,contentR-10,ry+42,6,\\1);',s,count=1)
+    if n!=1: raise SystemExit("Could not round the generated setting-card backgrounds")
 # Remove the redundant in-menu shortcut banner; the Insert key remains the actual shortcut.
 s = s.replace('  label(m,"PLUTANA CLIENT",contentL+5,y+14,WHITE);label(m,"Insert  •  Toggle menu",contentL+5,y+31,MUTED);', '')
 # Compact the overall panel and reclaim the space previously occupied by the banner.

@@ -43,35 +43,7 @@ old='''   a("＋  Add waypoint here","Create another named marker at your curren
    a(PlutanaSettings.selected()==null?"No waypoint selected":"Selected: "+PlutanaSettings.selected().name,"Cycle through saved waypoint markers",()->{if(!PlutanaSettings.waypoints.isEmpty()){PlutanaSettings.selectedWaypoint=(PlutanaSettings.selectedWaypoint+1)%PlutanaSettings.waypoints.size();PlutanaSettings.syncLegacy();}});
    a("Waypoint color","Customize the selected marker color",()->{PlutanaSettings.Waypoint wp=PlutanaSettings.selected();if(wp!=null){pickerOutline=false;pickerHeart=false;pickerWaypoint=true;pendingAccent=wp.color&0xFFFFFF;pickerOpen=true;}});
    a("Delete selected waypoint","Remove only the selected marker",()->{if(!PlutanaSettings.waypoints.isEmpty()){PlutanaSettings.waypoints.remove(Math.floorMod(PlutanaSettings.selectedWaypoint,PlutanaSettings.waypoints.size()));PlutanaSettings.selectedWaypoint=Math.max(0,PlutanaSettings.selectedWaypoint-1);PlutanaSettings.syncLegacy();}});'''
-new='''   a("＋  Add waypoint here","Create a named marker at your current position",()->{if(minecraft.player!=null&&PlutanaSettings.waypoints.size()<32){net.minecraft.util.math.BlockPos p=minecraft.player.getPosition();PlutanaSettings.addWaypoint("Waypoint "+(PlutanaSettings.waypoints.size()+1),p.getX(),p.getY(),p.getZ());if(waypointNameInput!=null)waypointNameInput.setText(PlutanaSettings.selected().name);}});
-   for(int wi=0;wi<PlutanaSettings.waypoints.size();wi++){final int index=wi;final PlutanaSettings.Waypoint wp=PlutanaSettings.waypoints.get(wi);String mark=(wi==PlutanaSettings.selectedWaypoint?"▶ ":"")+"● "+wp.name+"  ["+wp.x+", "+wp.y+", "+wp.z+"]"+(wp.visible?"":"  (hidden)");a(mark,"Select this waypoint for editing; "+(wp.visible?"currently visible":"currently hidden"),()->{PlutanaSettings.selectedWaypoint=index;PlutanaSettings.syncLegacy();if(waypointNameInput!=null)waypointNameInput.setText(wp.name);});}
-   t("Selected waypoint visible","Show or hide this waypoint marker",PlutanaSettings.selected()!=null&&PlutanaSettings.selected().visible,()->{PlutanaSettings.Waypoint wp=PlutanaSettings.selected();if(wp!=null)wp.visible=!wp.visible;});
-   a("Move selected to player","Update the selected marker to your current block position",()->{PlutanaSettings.Waypoint wp=PlutanaSettings.selected();if(wp!=null&&minecraft.player!=null){net.minecraft.util.math.BlockPos p=minecraft.player.getPosition();wp.x=p.getX();wp.y=p.getY();wp.z=p.getZ();PlutanaSettings.syncLegacy();}});
-   a("Waypoint color","Customize the selected marker color",()->{PlutanaSettings.Waypoint wp=PlutanaSettings.selected();if(wp!=null){pickerOutline=false;pickerHeart=false;pickerWaypoint=true;pendingAccent=wp.color&0xFFFFFF;pickerOpen=true;}});
-   a("Delete selected waypoint","Remove only the selected marker",()->{if(!PlutanaSettings.waypoints.isEmpty()){PlutanaSettings.waypoints.remove(Math.floorMod(PlutanaSettings.selectedWaypoint,PlutanaSettings.waypoints.size()));PlutanaSettings.selectedWaypoint=Math.max(0,PlutanaSettings.selectedWaypoint-1);PlutanaSettings.syncLegacy();if(waypointNameInput!=null)waypointNameInput.setText(PlutanaSettings.selected()==null?"":PlutanaSettings.selected().name);}});'''
-if old not in u: raise SystemExit("Waypoint UI anchor not found")
-u=u.replace(old,new,1)
-# Waypoint management input and save button; reserve bottom area for these controls.
-# Match the generated menu's current 760x500 layout as well as older dimensions.
-# Keep the waypoint editor below the scrollable content instead of depending on
-# one historical, fixed-size init() string.
-import re
-init_pattern = re.compile(r"@Override\s+protected\s+void\s+init\s*\(\)\s*\{[^{}]*\}")
-init_matches = list(init_pattern.finditer(u))
-if len(init_matches) != 1:
-    raise SystemExit("Screen init method: expected one simple init() method, found " + str(len(init_matches)))
-new_init = """@Override protected void init(){w=Math.max(1,Math.min(760,width-16));h=Math.max(1,Math.min(500,height-16));x=(width-w)/2;y=(height-h)/2;top=y+(h<250?108:129);bottom=y+h-(tab==1?58:24);build();if(tab==1){waypointNameInput=new TextFieldWidget(font,x+16,y+h-43,Math.max(90,w-142),20,new StringTextComponent("Waypoint name"));waypointNameInput.setMaxStringLength(32);PlutanaSettings.Waypoint selected=PlutanaSettings.selected();waypointNameInput.setText(selected==null?"":selected.name);addButton(waypointNameInput);addButton(new Button(x+w-118,y+h-44,102,22,new StringTextComponent("SAVE NAME"),b->{PlutanaSettings.Waypoint wp=PlutanaSettings.selected();if(wp!=null&&waypointNameInput!=null&&!waypointNameInput.getText().trim().isEmpty())wp.name=waypointNameInput.getText().trim();PlutanaSettings.save();build();}));}else waypointNameInput=null;}"""
-u = u[:init_matches[0].start()] + new_init + u[init_matches[0].end():]
-u=u.replace("int contentTop=y+(h<250?78:91),contentBottom=y+h-16;","int contentTop=y+(h<250?78:91),contentBottom=y+h-(tab==1?50:16);",1)
-# add fill and alpha rows to block tab
-old='''   t("Chest ESP","Highlight storage blocks and containers",PlutanaSettings.espChests,()->{PlutanaSettings.entityEsp=true;PlutanaSettings.espChests=!PlutanaSettings.espChests;});
-    ok("Chest ESP","Toggle key","Press a key to toggle Chest ESP","chestEsp");
-    ot("Chest ESP","Holiday Chests","Detect named seasonal and event chests",PlutanaSettings.espHolidayChests,()->PlutanaSettings.espHolidayChests=!PlutanaSettings.espHolidayChests);
-    ot("Chest ESP","Trapped Chests","Include trapped chests",PlutanaSettings.espTrappedChests,()->PlutanaSettings.espTrappedChests=!PlutanaSettings.espTrappedChests);
-    ot("Chest ESP","Ender Chests","Include ender chests",PlutanaSettings.espEnderChests,()->PlutanaSettings.espEnderChests=!PlutanaSettings.espEnderChests);
-    ot("Chest ESP","Other Containers","Include barrels and shulker boxes",PlutanaSettings.espOtherContainers,()->PlutanaSettings.espOtherContainers=!PlutanaSettings.espOtherContainers);
-    ot("Chest ESP","Chest Tracers","Draw snap lines to detected storage",PlutanaSettings.espChestTracers,()->PlutanaSettings.espChestTracers=!PlutanaSettings.espChestTracers);
-   t("Block outline","Show the custom targeted-block outline",PlutanaSettings.blockOutlineEnabled,()->PlutanaSettings.blockOutlineEnabled=!PlutanaSettings.blockOutlineEnabled);
+new='''   t("Block outline","Show the custom targeted-block outline",PlutanaSettings.blockOutlineEnabled,()->PlutanaSettings.blockOutlineEnabled=!PlutanaSettings.blockOutlineEnabled);
    t("X-ray","Show selected ore blocks through other terrain",PlutanaSettings.xrayEnabled,()->{PlutanaSettings.xrayEnabled=!PlutanaSettings.xrayEnabled;if(minecraft.worldRenderer!=null)minecraft.worldRenderer.loadRenderers();});
    t("Include glass","Also reveal glass, stained glass and glass panes",PlutanaSettings.xrayGlass,()->{PlutanaSettings.xrayGlass=!PlutanaSettings.xrayGlass;if(minecraft.worldRenderer!=null)minecraft.worldRenderer.loadRenderers();});
    a("Highlight animation: "+new String[]{"Static","Pulse","Rainbow"}[PlutanaSettings.outlineAnimation],"Cycle animated targeted-block outline styles",()->{PlutanaSettings.outlineAnimation=(PlutanaSettings.outlineAnimation+1)%3;});

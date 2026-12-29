@@ -603,7 +603,7 @@ insert="""  if(PlutanaSettings.renderTrajectories){
     if(crossbow){double t=Math.min(1.0D,usedTicks/25.0D);draw=net.minecraft.item.CrossbowItem.isCharged(held)?1.0D:t;if(draw<=0.0D)draw=0.001D;}
     double speed=bow?3.0D*draw:(crossbow?3.15D:
      (item instanceof net.minecraft.item.TridentItem?2.5D:(item instanceof net.minecraft.item.FishingRodItem?0.6D:(item instanceof net.minecraft.item.PotionItem?0.5D:1.5D))));
-    if(speed<=0.01D)continue;
+
     double gravity=(item instanceof net.minecraft.item.SnowballItem||item instanceof net.minecraft.item.EggItem||item instanceof net.minecraft.item.EnderPearlItem||item instanceof net.minecraft.item.FishingRodItem)?0.03D:0.05D;
     net.minecraft.util.math.vector.Vector3d look=mc.player.getLookVec().normalize();
     net.minecraft.util.math.vector.Vector3d worldPos=mc.player.getPositionVec().add(0.0D,mc.player.getEyeHeight()-0.12D,0.0D).add(look.scale(0.16D));
@@ -612,7 +612,7 @@ insert="""  if(PlutanaSettings.renderTrajectories){
     float[][] colors={{0.72F,0.42F,0.96F},{0.94F,0.94F,0.98F},{0.55F,0.30F,0.78F},{0.82F,0.72F,0.94F},{0.68F,0.52F,0.86F},{0.98F,0.96F,1.0F}};
     float[] tc=colors[Math.min(5,Math.max(0,PlutanaSettings.trajectoryColor))];
     net.minecraft.util.math.vector.Vector3d previous=worldPos;
-    for(int step=0;step<400;step++){
+    if(speed>0.01D)for(int step=0;step<400;step++){
      double dt=0.1D;
      net.minecraft.util.math.vector.Vector3d next=previous.add(velocity.scale(dt));
      net.minecraft.util.math.BlockRayTraceResult hit=mc.world.rayTraceBlocks(new net.minecraft.util.math.RayTraceContext(previous,next,

@@ -549,6 +549,8 @@ insert="""  if(PlutanaSettings.renderTrajectories){
    for(Entity target:ESP_RENDER_CACHE){
     if(!(target instanceof net.minecraft.entity.player.PlayerEntity)||target==mc.player||!target.isAlive())continue;
     if(mc.player.getDistanceSq(target)>256.0D)continue;
+    if(PlutanaSettings.espOnlyTarget&&(!(mc.objectMouseOver instanceof net.minecraft.util.math.EntityRayTraceResult)||
+     ((net.minecraft.util.math.EntityRayTraceResult)mc.objectMouseOver).getEntity()!=target))continue;
     net.minecraft.util.math.AxisAlignedBB bounds=target.getBoundingBox();
     double x0=bounds.minX-view.x,x1=bounds.maxX-view.x,y0=bounds.minY-view.y,y1=bounds.maxY-view.y,z0=bounds.minZ-view.z,z1=bounds.maxZ-view.z;
     if(PlutanaSettings.espPlayerBoxMode==1)drawBox(matrices,vb,new net.minecraft.util.math.AxisAlignedBB(x0,y0,z0,x1,y1,z1),color[0],color[1],color[2]);
@@ -571,6 +573,10 @@ insert="""  if(PlutanaSettings.renderTrajectories){
      espLine(matrices,vb,cx,shoulder,cz,cx+side*1.2D,hip,cz,color[0],color[1],color[2]);
      espLine(matrices,vb,cx,hip,cz,cx-side*0.55D,foot,cz,color[0],color[1],color[2]);
      espLine(matrices,vb,cx,hip,cz,cx+side*0.55D,foot,cz,color[0],color[1],color[2]);
+    }
+    if(PlutanaSettings.espPlayerTracers){
+     double tx=(x0+x1)*0.5D,ty=(y0+y1)*0.5D,tz=(z0+z1)*0.5D;
+     espLine(matrices,vb,0.0D,0.0D,0.0D,tx,ty,tz,color[0],color[1],color[2]);
     }
    }
   }
@@ -649,6 +655,10 @@ h=once(h,
 h=once(h,"  updateNightLighting(mc);",
         "  updateNightLighting(mc);updateNoLight(mc);","No Light tick hook")
 h=h.replace("  updateExtraCombat(mc);\n  long tick=", "  updateExtraCombat(mc);\n  updateRemoteView(mc);\n  long tick=", 1)
+old_player_filter='if((!(e instanceof LivingEntity)&&!(e instanceof net.minecraft.entity.item.ItemEntity))||e==mc.player)continue;'
+new_player_filter='if((!(e instanceof LivingEntity)&&!(e instanceof net.minecraft.entity.item.ItemEntity))||e==mc.player||e instanceof PlayerEntity)continue;'
+if h.count(old_player_filter)!=1: raise SystemExit("Could not isolate vanilla player ESP pass for configurable rendering")
+h=h.replace(old_player_filter,new_player_filter,1)
 hooks_path.write_text(h,encoding="utf-8")
 
 # Keep the real player stationary while Freecam reads the same physical key states.

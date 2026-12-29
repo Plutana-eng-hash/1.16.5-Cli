@@ -64,7 +64,7 @@ jobs:
       # Cache only the pristine upstream source, never the patched output.
       - name: Restore cached Minecraft 1.16.5 decompilation
         id: minecraft-source-cache
-        uses: actions/cache@v4
+        uses: actions/cache/restore@v4
         with:
           path: mcp-base-cache
           key: plutana-mcp-1.16.5-hexeption-1.16-source-v1
@@ -107,6 +107,12 @@ jobs:
           fi
           test -s src/main/java/net/minecraft/client/Minecraft.java
           test -s src/main/java/net/minecraft/client/gui/screen/IngameMenuScreen.java
+      - name: Save pristine Minecraft 1.16.5 source for future builds
+        if: steps.minecraft-source-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: mcp-base-cache
+          key: plutana-mcp-1.16.5-hexeption-1.16-source-v1
       - name: Install the repository's existing loading background PNG
         working-directory: mcp
         run: |

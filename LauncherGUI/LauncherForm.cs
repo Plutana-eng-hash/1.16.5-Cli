@@ -37,7 +37,7 @@ public sealed class LauncherForm : Form
     private readonly TrackBar controllerTrigger = new() { Minimum = 5, Maximum = 90, Value = 35, TickFrequency = 5, Width = 260 };
     private readonly CheckBox invertLookY = new() { Text = "Invert right stick Y", AutoSize = true, ForeColor = White, BackColor = Surface };
     private readonly Label controllerDevice = new() { AutoSize = true, ForeColor = Muted, Text = "Scanning connected devices..." };
-    private readonly FlowLayoutPanel controllerBindingsPanel = new() { FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoScroll = true, BackColor = Surface, Width = 730, Height = 410, Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
+    private readonly Panel controllerBindingsPanel = new() { AutoScroll = true, BackColor = Surface, Width = 730, Height = 570, Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
     private readonly Label controllerCaptureStatus = new() { AutoSize = true, ForeColor = Color.FromArgb(190, 150, 255), Text = "Select CHANGE, then press a controller button." };
     private readonly Dictionary<string, Button> controllerBindingButtons = new(StringComparer.OrdinalIgnoreCase);
     private readonly ControllerService controllerService = new();
@@ -601,28 +601,31 @@ public sealed class LauncherForm : Form
         controllerBindingsPanel.Controls.Clear();
         controllerBindingButtons.Clear();
         var ordered = controllerService.Bindings.OrderBy(x => Array.IndexOf(ControllerActionOrder, x.Key)).ToArray();
+        int rowY = 4;
+        int rowWidth = Math.Max(300, controllerBindingsPanel.ClientSize.Width - SystemInformation.VerticalScrollBarWidth - 12);
         foreach (var binding in ordered)
         {
-            var rowWidth = Math.Max(300, controllerBindingsPanel.ClientSize.Width - 28);
-            var row = new Panel { Width = rowWidth, Height = 44, BackColor = Surface2, Margin = new Padding(0, 0, 0, 6), Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
+            var row = new Panel { Location = new Point(2, rowY), Size = new Size(rowWidth, 44), BackColor = Surface2, Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
             var label = MakeLabel(binding.Key.ToUpperInvariant(), 8.2f, true, White);
-            label.Location = new Point(12, 14); label.Width = Math.Max(120, row.Width - 360); label.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right; row.Controls.Add(label);
+            label.Location = new Point(12, 14); label.Width = Math.Max(100, row.Width - 360); label.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right; row.Controls.Add(label);
             var current = MakeLabel(ControllerService.GetButtonName(binding.Value), 8, true, binding.Value < 0 ? Muted : Color.FromArgb(195, 165, 255));
-            current.Location = new Point(Math.Max(145, row.Width - 270), 14); current.Width = 150; current.TextAlign = ContentAlignment.MiddleLeft; current.Anchor = AnchorStyles.Top | AnchorStyles.Right; row.Controls.Add(current);
+            current.Location = new Point(Math.Max(125, row.Width - 270), 14); current.Width = 150; current.TextAlign = ContentAlignment.MiddleLeft; current.Anchor = AnchorStyles.Top | AnchorStyles.Right; row.Controls.Add(current);
             var change = MakeButton("CHANGE", Surface, Color.FromArgb(215, 195, 255), 88, 30);
             change.Location = new Point(row.Width - 102, 7); change.Anchor = AnchorStyles.Top | AnchorStyles.Right;
             change.Click += (_, _) =>
             {
                 controllerService.BeginCapture(binding.Key);
                 controllerCaptureStatus.Text = "LISTENING FOR: " + binding.Key.ToUpperInvariant() + " — release a held button, then press the new one.";
-                foreach (var button in controllerBindingButtons.Values) button.Text = "CHANGE";
+                foreach (var button in controllerBindingButtons.Values) { button.Text = "CHANGE"; button.BackColor = Surface; }
                 change.Text = "PRESS...";
                 change.BackColor = Color.FromArgb(65, 42, 88);
             };
             row.Controls.Add(change);
             controllerBindingButtons[binding.Key] = change;
             controllerBindingsPanel.Controls.Add(row);
+            rowY += 50;
         }
+        controllerBindingsPanel.AutoScrollMinSize = new Size(0, rowY + 4);
         controllerBindingsPanel.ResumeLayout(true);
         controllerBindingsPanel.PerformLayout();
     }
@@ -953,6 +956,10 @@ public sealed class LauncherForm : Form
             if (root.TryGetProperty("controllerLook", out var cl)) controllerLook.Value = Math.Clamp(cl.GetInt32(), controllerLook.Minimum, controllerLook.Maximum);
             if (root.TryGetProperty("controllerTrigger", out var ct)) controllerTrigger.Value = Math.Clamp(ct.GetInt32(), controllerTrigger.Minimum, controllerTrigger.Maximum);
             if (root.TryGetProperty("invertLookY", out var iy)) invertLookY.Checked = iy.GetBoolean();
+            controllerService.Deadzone = controllerDeadzone.Value / 100f;
+            controllerService.LookSensitivity = controllerLook.Value / 10f;
+            controllerService.TriggerThreshold = controllerTrigger.Value / 100f;
+            controllerService.InvertLookY = invertLookY.Checked;
             if (root.TryGetProperty("controllerBindings", out var cb) && cb.ValueKind == JsonValueKind.Object)
             {
                 foreach (var item in cb.EnumerateObject())

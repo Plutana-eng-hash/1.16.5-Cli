@@ -187,70 +187,69 @@ u=once(u,
 
 # Turn the flat ESP list into expandable module rows. Each child remains a real
 # setting row, but is only visible while its owning module is expanded.
-rowOld='private static class Row {String n,d;int y,value,min,max,type;boolean toggle,on;String[] options;Runnable run;Row(String n,String d,boolean t,boolean o,Runnable r){n=n;}}';
-rowPattern='private static class Row {String n,d;int y,value,min,max,type;boolean toggle,on;String[] options;Runnable run;Row(String n,String d,boolean t,boolean o,Runnable r){this.n=n;this.d=d;toggle=t;on=o;run=r;type=t?0:1;}}';
-rowUpdated='private static class Row {String n,d,parent;int y,value,min,max,type;boolean toggle,on;String[] options;Runnable run;Row(String n,String d,boolean t,boolean o,Runnable r){this.n=n;this.d=d;toggle=t;on=o;run=r;type=t?0:1;}}';
-if(u.count(rowPattern)!==1) throw new SystemExit("Expandable menu: Row declaration anchor mismatch");
-u=u.replace(rowPattern,rowUpdated);
-const rowsAnchor='private final List<Row> rows=new ArrayList<Row>();';
-if(u.count(rowsAnchor)!==1) throw new SystemExit("Expandable menu: rows field anchor mismatch");
-u=u.replace(rowsAnchor,rowsAnchor+' private final Set<String> expandedRows=new HashSet<String>();');
-const methodsAnchor='private void a(String n,String d,Runnable r){rows.add(new Row(n,d,false,false,r));}';
-const methodsAdded=methodsAnchor+String.raw`
+row_pattern = 'private static class Row {String n,d;int y,value,min,max,type;boolean toggle,on;String[] options;Runnable run;Row(String n,String d,boolean t,boolean o,Runnable r){this.n=n;this.d=d;toggle=t;on=o;run=r;type=t?0:1;}}'
+row_updated = 'private static class Row {String n,d,parent;int y,value,min,max,type;boolean toggle,on;String[] options;Runnable run;Row(String n,String d,boolean t,boolean o,Runnable r){this.n=n;this.d=d;toggle=t;on=o;run=r;type=t?0:1;}}'
+if u.count(row_pattern) != 1:
+    raise SystemExit("Expandable menu: Row declaration anchor mismatch")
+u = u.replace(row_pattern, row_updated)
+rows_anchor = 'private final List<Row> rows=new ArrayList<Row>();'
+if u.count(rows_anchor) != 1:
+    raise SystemExit("Expandable menu: rows field anchor mismatch")
+u = u.replace(rows_anchor, rows_anchor + ' private final Set<String> expandedRows=new HashSet<String>();')
+methods_anchor = 'private void a(String n,String d,Runnable r){rows.add(new Row(n,d,false,false,r));}'
+methods_added = methods_anchor + '''
  private void ot(String parent,String n,String d,boolean v,Runnable r){Row q=new Row(n,d,true,v,r);q.parent=parent;rows.add(q);}
  private void oa(String parent,String n,String d,Runnable r){Row q=new Row(n,d,false,false,r);q.parent=parent;rows.add(q);}
  private boolean hasChildren(Row row){for(Row q:rows)if(row.n.equals(q.parent))return true;return false;}
  private boolean rowVisible(Row row){String p=row.parent;int guard=0;while(p!=null&&guard++<rows.size()){if(!expandedRows.contains(p))return false;Row owner=null;for(Row q:rows)if(q.n.equals(p)){owner=q;break;}if(owner==null)return false;p=owner.parent;}return true;}
  private List<Row> visibleRows(){List<Row> out=new ArrayList<Row>();for(Row q:rows)if(rowVisible(q))out.add(q);return out;}
-`;
-if(u.count(methodsAnchor)!==1) throw new SystemExit("Expandable menu: row helper anchor mismatch");
-u=u.replace(methodsAnchor,methodsAdded);
-u=u.replace('rows.size()*49-(bottom-top-12)','visibleRows().size()*49-(bottom-top-12)');
-u=u.replace('for(Row r:rows){r.y=ry;','for(Row r:visibleRows()){r.y=ry;');
-u=u.replace('for(Row r:rows)if(my>=r.y&&my<=r.y+42){','for(Row r:visibleRows())if(my>=r.y&&my<=r.y+42){');
-const clickOld='if(r.type==3){sliderMode=rows.indexOf(r);updateMenuSlider(r,mx,contentR);return true;}if(r.type==2){';
-const clickNew='if(hasChildren(r)&&mx>=contentR-91&&mx<=contentR-64){if(!expandedRows.add(r.n))expandedRows.remove(r.n);max=Math.max(0,visibleRows().size()*49-(bottom-top-12));scroll=Math.min(scroll,max);tabScroll[tab]=scroll;return true;}if(r.type==3){sliderMode=rows.indexOf(r);updateMenuSlider(r,mx,contentR);return true;}if(r.type==2){';
-if(u.count(clickOld)!==1) throw new SystemExit("Expandable menu: click handler anchor mismatch");
-u=u.replace(clickOld,clickNew);
-const toggleDraw='if(r.type==0){int sx=contentR-58;AbstractGui.fill(m,sx,ry+11,sx+39,ry+31,r.on?0xFF42B9C8:0xFF34495C);AbstractGui.fill(m,r.on?sx+21:sx+3,ry+13,r.on?sx+35:sx+17,ry+29,0xFFF4FAFF);}';
-const toggleDrawNew='if(r.type==0){if(hasChildren(r))label(m,expandedRows.contains(r.n)?"v":">",contentR-84,ry+16,MUTED);int sx=contentR-58;AbstractGui.fill(m,sx,ry+11,sx+39,ry+31,r.on?0xFF42B9C8:0xFF34495C);AbstractGui.fill(m,r.on?sx+21:sx+3,ry+13,r.on?sx+35:sx+17,ry+29,0xFFF4FAFF);}';
-if(u.count(toggleDraw)!==1) throw new SystemExit("Expandable menu: toggle renderer anchor mismatch");
-u=u.replace(toggleDraw,toggleDrawNew);
-u=u.replace('label(m,fit(r.n,listW-150),contentL+17,ry+7,WHITE);','label(m,fit(r.n,listW-150),contentL+(r.parent==null?17:27),ry+7,WHITE);');
-u=u.replace('label(m,fit(r.d,listW-150),contentL+17,ry+23,MUTED);','label(m,fit(r.d,listW-150),contentL+(r.parent==null?17:27),ry+23,MUTED);');
+'''
+if u.count(methods_anchor) != 1:
+    raise SystemExit("Expandable menu: row helper anchor mismatch")
+u = u.replace(methods_anchor, methods_added)
+u = u.replace('rows.size()*49-(bottom-top-12)', 'visibleRows().size()*49-(bottom-top-12)')
+u = u.replace('for(Row r:rows){r.y=ry;', 'for(Row r:visibleRows()){r.y=ry;')
+u = u.replace('for(Row r:rows)if(my>=r.y&&my<=r.y+42){', 'for(Row r:visibleRows())if(my>=r.y&&my<=r.y+42){')
+click_old = 'if(r.type==3){sliderMode=rows.indexOf(r);updateMenuSlider(r,mx,contentR);return true;}if(r.type==2){'
+click_new = 'if(hasChildren(r)&&mx>=contentR-91&&mx<=contentR-64){if(!expandedRows.add(r.n))expandedRows.remove(r.n);max=Math.max(0,visibleRows().size()*49-(bottom-top-12));scroll=Math.min(scroll,max);tabScroll[tab]=scroll;return true;}if(r.type==3){sliderMode=rows.indexOf(r);updateMenuSlider(r,mx,contentR);return true;}if(r.type==2){'
+if u.count(click_old) != 1:
+    raise SystemExit("Expandable menu: click handler anchor mismatch")
+u = u.replace(click_old, click_new)
+toggle_draw = 'if(r.type==0){int sx=contentR-58;AbstractGui.fill(m,sx,ry+11,sx+39,ry+31,r.on?0xFF42B9C8:0xFF34495C);AbstractGui.fill(m,r.on?sx+21:sx+3,ry+13,r.on?sx+35:sx+17,ry+29,0xFFF4FAFF);}'
+toggle_draw_new = 'if(r.type==0){if(hasChildren(r))label(m,expandedRows.contains(r.n)?"v":">",contentR-84,ry+16,MUTED);int sx=contentR-58;AbstractGui.fill(m,sx,ry+11,sx+39,ry+31,r.on?0xFF42B9C8:0xFF34495C);AbstractGui.fill(m,r.on?sx+21:sx+3,ry+13,r.on?sx+35:sx+17,ry+29,0xFFF4FAFF);}'
+if u.count(toggle_draw) != 1:
+    raise SystemExit("Expandable menu: toggle renderer anchor mismatch")
+u = u.replace(toggle_draw, toggle_draw_new)
+u = u.replace('label(m,fit(r.n,listW-150),contentL+17,ry+7,WHITE);', 'label(m,fit(r.n,listW-150),contentL+(r.parent==null?17:27),ry+7,WHITE);')
+u = u.replace('label(m,fit(r.d,listW-150),contentL+17,ry+23,MUTED);', 'label(m,fit(r.d,listW-150),contentL+(r.parent==null?17:27),ry+23,MUTED);')
 
-# Promote the module toggles to expandable parents and place their detailed
-# settings underneath the owning module.
-const replacements=[
-['t("Players","Highlight nearby player entities",PlutanaSettings.espPlayers,()->PlutanaSettings.espPlayers=!PlutanaSettings.espPlayers);','ot("Entity ESP","Players","Highlight nearby player entities",PlutanaSettings.espPlayers,()->PlutanaSettings.espPlayers=!PlutanaSettings.espPlayers);'],
-['t("Mobs","Highlight nearby living mobs",PlutanaSettings.espMobs,()->PlutanaSettings.espMobs=!PlutanaSettings.espMobs);','ot("Entity ESP","Mobs","Highlight nearby living mobs",PlutanaSettings.espMobs,()->PlutanaSettings.espMobs=!PlutanaSettings.espMobs);'],
-['t("Chests","Master toggle for storage ESP",PlutanaSettings.espChests,()->PlutanaSettings.espChests=!PlutanaSettings.espChests);','ot("Entity ESP","Chests","Storage and container highlighting",PlutanaSettings.espChests,()->PlutanaSettings.espChests=!PlutanaSettings.espChests);'],
-['t("Holiday Chests","Detect custom-named holiday, seasonal, gift and event chests",PlutanaSettings.espHolidayChests,()->PlutanaSettings.espHolidayChests=!PlutanaSettings.espHolidayChests);','ot("Chests","Holiday Chests","Detect custom-named holiday, seasonal, gift and event chests",PlutanaSettings.espHolidayChests,()->PlutanaSettings.espHolidayChests=!PlutanaSettings.espHolidayChests);'],
-['t("Trapped Chests","Include trapped chests",PlutanaSettings.espTrappedChests,()->PlutanaSettings.espTrappedChests=!PlutanaSettings.espTrappedChests);','ot("Chests","Trapped Chests","Include trapped chests",PlutanaSettings.espTrappedChests,()->PlutanaSettings.espTrappedChests=!PlutanaSettings.espTrappedChests);'],
-['t("Ender Chests","Include ender chests",PlutanaSettings.espEnderChests,()->PlutanaSettings.espEnderChests=!PlutanaSettings.espEnderChests);','ot("Chests","Ender Chests","Include ender chests",PlutanaSettings.espEnderChests,()->PlutanaSettings.espEnderChests=!PlutanaSettings.espEnderChests);'],
-['t("Other Containers","Include barrels and shulker boxes",PlutanaSettings.espOtherContainers,()->PlutanaSettings.espOtherContainers=!PlutanaSettings.espOtherContainers);','ot("Chests","Other Containers","Include barrels and shulker boxes",PlutanaSettings.espOtherContainers,()->PlutanaSettings.espOtherContainers=!PlutanaSettings.espOtherContainers);'],
-['t("Chest Tracers","Draw a line from your view to detected storage",PlutanaSettings.espChestTracers,()->PlutanaSettings.espChestTracers=!PlutanaSettings.espChestTracers);','ot("Chests","Chest Tracers","Draw a line from your view to detected storage",PlutanaSettings.espChestTracers,()->PlutanaSettings.espChestTracers=!PlutanaSettings.espChestTracers);'],
-['t("Entity Tracers","Draw lines to ESP entities",PlutanaSettings.espEntityTracers,()->PlutanaSettings.espEntityTracers=!PlutanaSettings.espEntityTracers);','ot("Entity ESP","Entity Tracers","Draw lines to ESP entities",PlutanaSettings.espEntityTracers,()->PlutanaSettings.espEntityTracers=!PlutanaSettings.espEntityTracers);'],
-['t("Player Tracers","Draw lines to players",PlutanaSettings.espPlayerTracers,()->PlutanaSettings.espPlayerTracers=!PlutanaSettings.espPlayerTracers);','ot("Players","Player Tracers","Draw lines to players",PlutanaSettings.espPlayerTracers,()->PlutanaSettings.espPlayerTracers=!PlutanaSettings.espPlayerTracers);'],
-['t("Mob Tracers","Draw lines to mobs",PlutanaSettings.espMobTracers,()->PlutanaSettings.espMobTracers=!PlutanaSettings.espMobTracers);','ot("Mobs","Mob Tracers","Draw lines to mobs",PlutanaSettings.espMobTracers,()->PlutanaSettings.espMobTracers=!PlutanaSettings.espMobTracers);'],
-['t("Item Tracers","Draw lines to dropped items",PlutanaSettings.espItemTracers,()->PlutanaSettings.espItemTracers=!PlutanaSettings.espItemTracers);','ot("Dropped items","Item Tracers","Draw lines to dropped items",PlutanaSettings.espItemTracers,()->PlutanaSettings.espItemTracers=!PlutanaSettings.espItemTracers);'],
-['t("Ore ESP","Outline nearby ores and ancient debris",PlutanaSettings.espOres,()->PlutanaSettings.espOres=!PlutanaSettings.espOres);','ot("Entity ESP","Ore ESP","Outline nearby ores and ancient debris",PlutanaSettings.espOres,()->PlutanaSettings.espOres=!PlutanaSettings.espOres);'],
-['t("Spawner ESP","Outline monster spawners",PlutanaSettings.espSpawners,()->PlutanaSettings.espSpawners=!PlutanaSettings.espSpawners);','ot("Entity ESP","Spawner ESP","Outline monster spawners",PlutanaSettings.espSpawners,()->PlutanaSettings.espSpawners=!PlutanaSettings.espSpawners);'],
-['t("Portal ESP","Outline portal blocks",PlutanaSettings.espPortals,()->PlutanaSettings.espPortals=!PlutanaSettings.espPortals);','ot("Entity ESP","Portal ESP","Outline portal blocks",PlutanaSettings.espPortals,()->PlutanaSettings.espPortals=!PlutanaSettings.espPortals);'],
-['a("Block ESP Range: "+PlutanaSettings.espBlockRange+" blocks","Cycle storage, ores, spawners and signs scan range",()->{int[] v={8,12,16,24,32};int i=0;while(i<v.length&&v[i]!=PlutanaSettings.espBlockRange)i++;PlutanaSettings.espBlockRange=v[(i+1)%v.length];});','oa("Entity ESP","Block ESP Range: "+PlutanaSettings.espBlockRange+" blocks","Cycle storage, ores, spawners and signs scan range",()->{int[] v={8,12,16,24,32};int i=0;while(i<v.length&&v[i]!=PlutanaSettings.espBlockRange)i++;PlutanaSettings.espBlockRange=v[(i+1)%v.length];});'],
-['t("Signs","Outline standing and wall signs",PlutanaSettings.espSigns,()->PlutanaSettings.espSigns=!PlutanaSettings.espSigns);','ot("Entity ESP","Signs","Outline standing and wall signs",PlutanaSettings.espSigns,()->PlutanaSettings.espSigns=!PlutanaSettings.espSigns);'],
-['t("Dropped items","Outline dropped item entities",PlutanaSettings.espItems,()->PlutanaSettings.espItems=!PlutanaSettings.espItems);','ot("Entity ESP","Dropped items","Outline dropped item entities",PlutanaSettings.espItems,()->PlutanaSettings.espItems=!PlutanaSettings.espItems);'],
-['t("Only current target","Limit living-entity ESP to the entity under your crosshair",PlutanaSettings.espOnlyTarget,()->PlutanaSettings.espOnlyTarget=!PlutanaSettings.espOnlyTarget);','ot("Entity ESP","Only current target","Limit living-entity ESP to the entity under your crosshair",PlutanaSettings.espOnlyTarget,()->PlutanaSettings.espOnlyTarget=!PlutanaSettings.espOnlyTarget);'],
-['t("Target information","Show target name, health and distance",PlutanaSettings.targetInfo,()->PlutanaSettings.targetInfo=!PlutanaSettings.targetInfo);','ot("Entity ESP","Target information","Show target name, health and distance",PlutanaSettings.targetInfo,()->PlutanaSettings.targetInfo=!PlutanaSettings.targetInfo);']
-];
-for (const [oldText,newText] of replacements) {
- if(u.includes(oldText)) u=u.replace(oldText,newText);
- else throw new SystemExit("Expandable ESP: missing menu setting: "+oldText.slice(0,72));
-}
-# Preserve open/closed state across save()+build() refreshes in the current screen.
-# Clicking a toggle must never expand it; the small chevron is a separate hit target.
-u=u.replace('if(r.type==3){sliderMode=rows.indexOf(r);updateMenuSlider(r,mx,contentR);return true;}',
-            'if(r.type==3){sliderMode=rows.indexOf(r);updateMenuSlider(r,mx,contentR);return true;}');
+# Promote module toggles to expandable parents and nest their related settings.
+replacements = [
+('t("Players","Highlight nearby player entities",PlutanaSettings.espPlayers,()->PlutanaSettings.espPlayers=!PlutanaSettings.espPlayers);','ot("Entity ESP","Players","Highlight nearby player entities",PlutanaSettings.espPlayers,()->PlutanaSettings.espPlayers=!PlutanaSettings.espPlayers);'),
+('t("Mobs","Highlight nearby living mobs",PlutanaSettings.espMobs,()->PlutanaSettings.espMobs=!PlutanaSettings.espMobs);','ot("Entity ESP","Mobs","Highlight nearby living mobs",PlutanaSettings.espMobs,()->PlutanaSettings.espMobs=!PlutanaSettings.espMobs);'),
+('t("Chests","Master toggle for storage ESP",PlutanaSettings.espChests,()->PlutanaSettings.espChests=!PlutanaSettings.espChests);','ot("Entity ESP","Chests","Storage and container highlighting",PlutanaSettings.espChests,()->PlutanaSettings.espChests=!PlutanaSettings.espChests);'),
+('t("Holiday Chests","Detect custom-named holiday, seasonal, gift and event chests",PlutanaSettings.espHolidayChests,()->PlutanaSettings.espHolidayChests=!PlutanaSettings.espHolidayChests);','ot("Chests","Holiday Chests","Detect custom-named holiday, seasonal, gift and event chests",PlutanaSettings.espHolidayChests,()->PlutanaSettings.espHolidayChests=!PlutanaSettings.espHolidayChests);'),
+('t("Trapped Chests","Include trapped chests",PlutanaSettings.espTrappedChests,()->PlutanaSettings.espTrappedChests=!PlutanaSettings.espTrappedChests);','ot("Chests","Trapped Chests","Include trapped chests",PlutanaSettings.espTrappedChests,()->PlutanaSettings.espTrappedChests=!PlutanaSettings.espTrappedChests);'),
+('t("Ender Chests","Include ender chests",PlutanaSettings.espEnderChests,()->PlutanaSettings.espEnderChests=!PlutanaSettings.espEnderChests);','ot("Chests","Ender Chests","Include ender chests",PlutanaSettings.espEnderChests,()->PlutanaSettings.espEnderChests=!PlutanaSettings.espEnderChests);'),
+('t("Other Containers","Include barrels and shulker boxes",PlutanaSettings.espOtherContainers,()->PlutanaSettings.espOtherContainers=!PlutanaSettings.espOtherContainers);','ot("Chests","Other Containers","Include barrels and shulker boxes",PlutanaSettings.espOtherContainers,()->PlutanaSettings.espOtherContainers=!PlutanaSettings.espOtherContainers);'),
+('t("Chest Tracers","Draw a line from your view to detected storage",PlutanaSettings.espChestTracers,()->PlutanaSettings.espChestTracers=!PlutanaSettings.espChestTracers);','ot("Chests","Chest Tracers","Draw a line from your view to detected storage",PlutanaSettings.espChestTracers,()->PlutanaSettings.espChestTracers=!PlutanaSettings.espChestTracers);'),
+('t("Entity Tracers","Draw lines to ESP entities",PlutanaSettings.espEntityTracers,()->PlutanaSettings.espEntityTracers=!PlutanaSettings.espEntityTracers);','ot("Entity ESP","Entity Tracers","Draw lines to ESP entities",PlutanaSettings.espEntityTracers,()->PlutanaSettings.espEntityTracers=!PlutanaSettings.espEntityTracers);'),
+('t("Player Tracers","Draw lines to players",PlutanaSettings.espPlayerTracers,()->PlutanaSettings.espPlayerTracers=!PlutanaSettings.espPlayerTracers);','ot("Players","Player Tracers","Draw lines to players",PlutanaSettings.espPlayerTracers,()->PlutanaSettings.espPlayerTracers=!PlutanaSettings.espPlayerTracers);'),
+('t("Mob Tracers","Draw lines to mobs",PlutanaSettings.espMobTracers,()->PlutanaSettings.espMobTracers=!PlutanaSettings.espMobTracers);','ot("Mobs","Mob Tracers","Draw lines to mobs",PlutanaSettings.espMobTracers,()->PlutanaSettings.espMobTracers=!PlutanaSettings.espMobTracers);'),
+('t("Item Tracers","Draw lines to dropped items",PlutanaSettings.espItemTracers,()->PlutanaSettings.espItemTracers=!PlutanaSettings.espItemTracers);','ot("Dropped items","Item Tracers","Draw lines to dropped items",PlutanaSettings.espItemTracers,()->PlutanaSettings.espItemTracers=!PlutanaSettings.espItemTracers);'),
+('t("Ore ESP","Outline nearby ores and ancient debris",PlutanaSettings.espOres,()->PlutanaSettings.espOres=!PlutanaSettings.espOres);','ot("Entity ESP","Ore ESP","Outline nearby ores and ancient debris",PlutanaSettings.espOres,()->PlutanaSettings.espOres=!PlutanaSettings.espOres);'),
+('t("Spawner ESP","Outline monster spawners",PlutanaSettings.espSpawners,()->PlutanaSettings.espSpawners=!PlutanaSettings.espSpawners);','ot("Entity ESP","Spawner ESP","Outline monster spawners",PlutanaSettings.espSpawners,()->PlutanaSettings.espSpawners=!PlutanaSettings.espSpawners);'),
+('t("Portal ESP","Outline portal blocks",PlutanaSettings.espPortals,()->PlutanaSettings.espPortals=!PlutanaSettings.espPortals);','ot("Entity ESP","Portal ESP","Outline portal blocks",PlutanaSettings.espPortals,()->PlutanaSettings.espPortals=!PlutanaSettings.espPortals);'),
+('a("Block ESP Range: "+PlutanaSettings.espBlockRange+" blocks","Cycle storage, ores, spawners and signs scan range",()->{int[] v={8,12,16,24,32};int i=0;while(i<v.length&&v[i]!=PlutanaSettings.espBlockRange)i++;PlutanaSettings.espBlockRange=v[(i+1)%v.length];});','oa("Entity ESP","Block ESP Range: "+PlutanaSettings.espBlockRange+" blocks","Cycle storage, ores, spawners and signs scan range",()->{int[] v={8,12,16,24,32};int i=0;while(i<v.length&&v[i]!=PlutanaSettings.espBlockRange)i++;PlutanaSettings.espBlockRange=v[(i+1)%v.length];});'),
+('t("Signs","Outline standing and wall signs",PlutanaSettings.espSigns,()->PlutanaSettings.espSigns=!PlutanaSettings.espSigns);','ot("Entity ESP","Signs","Outline standing and wall signs",PlutanaSettings.espSigns,()->PlutanaSettings.espSigns=!PlutanaSettings.espSigns);'),
+('t("Dropped items","Outline dropped item entities",PlutanaSettings.espItems,()->PlutanaSettings.espItems=!PlutanaSettings.espItems);','ot("Entity ESP","Dropped items","Outline dropped item entities",PlutanaSettings.espItems,()->PlutanaSettings.espItems=!PlutanaSettings.espItems);'),
+('t("Only current target","Limit living-entity ESP to the entity under your crosshair",PlutanaSettings.espOnlyTarget,()->PlutanaSettings.espOnlyTarget=!PlutanaSettings.espOnlyTarget);','ot("Entity ESP","Only current target","Limit living-entity ESP to the entity under your crosshair",PlutanaSettings.espOnlyTarget,()->PlutanaSettings.espOnlyTarget=!PlutanaSettings.espOnlyTarget);'),
+('t("Target information","Show target name, health and distance",PlutanaSettings.targetInfo,()->PlutanaSettings.targetInfo=!PlutanaSettings.targetInfo);','ot("Entity ESP","Target information","Show target name, health and distance",PlutanaSettings.targetInfo,()->PlutanaSettings.targetInfo=!PlutanaSettings.targetInfo);')
+]
+for old_text, new_text in replacements:
+    if old_text not in u:
+        raise SystemExit("Expandable ESP: missing menu setting: " + old_text[:72])
+    u = u.replace(old_text, new_text)
 
 screen_path.write_text(u,encoding="utf-8")
 

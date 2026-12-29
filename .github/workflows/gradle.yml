@@ -41,6 +41,9 @@ jobs:
         with:
           python-version: '3.x'
 
+      - name: Install GIF atlas tooling
+        run: python -m pip install --disable-pip-version-check Pillow
+
       - name: Decompile the real Minecraft 1.16.5 client source
         working-directory: mcp
         run: |
@@ -57,6 +60,9 @@ jobs:
           test -s src/main/resources/assets/plutana_client/textures/gui/loading_forest.png
           cp ../src/main/resources/assets/plutana_client/textures/gui/dragon_egg.png src/main/resources/assets/plutana_client/textures/gui/dragon_egg.png
           test -s src/main/resources/assets/plutana_client/textures/gui/dragon_egg.png
+          test -s ../Background.gif
+          python ../tools/prepare_loading_background.py
+          test -s src/main/resources/assets/plutana_client/textures/gui/loading_background_atlas.png
 
       - name: Apply Plutana changes directly to Minecraft source
         working-directory: mcp
@@ -67,6 +73,7 @@ jobs:
           python ../tools/patch_lunar_features.py src/main/java
           python ../tools/patch_esp_features.py src/main/java
           python ../tools/patch_enable_lan_multiplayer.py src/main/java
+          python ../tools/patch_menu_background.py
           # Never publish a client whose ESP controls exist but whose world renderer is disconnected.
           python - <<'PY'
           from pathlib import Path
@@ -121,6 +128,8 @@ jobs:
           python ../tools/fix_loading_screen.py
           test -f src/main/java/com/plutana/client/PlutanaScreen.java
           test -f src/main/java/com/plutana/client/PlutanaLoadingScreen.java
+          grep -q "plutanaDirtMenuBackground" $(find src/main/java -name MainMenuScreen.java)
+          test -s src/main/resources/assets/plutana_client/textures/gui/loading_background_atlas.png
 
       - name: Compile and install the modified standalone client
         working-directory: mcp
@@ -158,6 +167,7 @@ jobs:
                   "com/plutana/client/PlutanaHooks.class",
                   "com/plutana/client/PlutanaLoadingScreen.class",
                   "assets/plutana_client/textures/gui/loading_forest.png",
+                  "assets/plutana_client/textures/gui/loading_background_atlas.png",
                   "assets/plutana_client/textures/gui/dragon_egg.png",
               }
               missing = required - names

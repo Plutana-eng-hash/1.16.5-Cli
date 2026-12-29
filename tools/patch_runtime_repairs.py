@@ -44,9 +44,9 @@ def bounds(src, match, label):
 hooks_path=unique("PlutanaHooks")
 h=hooks_path.read_text(encoding="utf-8")
 if "import org.lwjgl.glfw.GLFW;" not in h:
-    pm=re.search(r"^package\\s+[^;]+;",h,re.M)
+    pm=re.search(r"^package\s+[^;]+;",h,re.M)
     if not pm: raise SystemExit("PlutanaHooks package declaration missing")
-    h=h[:pm.end()]+"\\n\\nimport org.lwjgl.glfw.GLFW;"+h[pm.end():]
+    h=h[:pm.end()]+"\n\nimport org.lwjgl.glfw.GLFW;"+h[pm.end():]
 if "private static long freecamLastMoveNs" not in h:
     h=h.replace("private static net.minecraft.entity.Entity freecamCamera=null;",
                 "private static net.minecraft.entity.Entity freecamCamera=null; private static long freecamLastMoveNs=0L;")

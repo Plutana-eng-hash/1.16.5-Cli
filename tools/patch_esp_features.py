@@ -297,10 +297,10 @@ row_updated = 'private static class Row {String n,d,parent,hotkey;int y,value,mi
 if u.count(row_pattern) != 1:
     raise SystemExit("Expandable menu: Row declaration anchor mismatch")
 u = u.replace(row_pattern, row_updated)
-rows_anchor = 'private final List<Row> rows=new ArrayList<Row>(); private String listeningHotkey=null; private boolean navDragging=false; private int navScrollOffset=0;'
+rows_anchor = 'private final List<Row> rows=new ArrayList<Row>();'
 if u.count(rows_anchor) != 1:
     raise SystemExit("Expandable menu: rows field anchor mismatch")
-u = u.replace(rows_anchor, rows_anchor + ' private static final Set<String> expandedRows=new HashSet<String>();')
+u = u.replace(rows_anchor, rows_anchor + ' private String listeningHotkey=null; private boolean navDragging=false; private int navScrollOffset=0; private static final Set<String> expandedRows=new HashSet<String>();')
 methods_anchor = 'private void a(String n,String d,Runnable r){rows.add(new Row(n,d,false,false,r));}'
 methods_added = methods_anchor + '''
  private void ot(String parent,String n,String d,boolean v,Runnable r){Row q=new Row(n,d,true,v,r);q.parent=parent;rows.add(q);}
@@ -1025,4 +1025,4 @@ op,cl=method_bounds(wr,wm)
 if "PlutanaHooks.renderEntityEsp(" not in wr[op:cl]:
     wr=wr[:cl]+"\n        PlutanaHooks.renderEntityEsp("+matrix_name+", "+camera_name+");\n    "+wr[cl:]
 world_renderer.write_text(wr,encoding="utf-8")
-print("Installed native Player/Mob, Chest, Sign and Item ESP plus No Fog, No Light, No GUI Background; Cave Viewer hook is best-effort.")
+print("Installed native Player/Mob, Chest, Sign and Item ESP plus No Fog, Night Vision and No GUI Background.")

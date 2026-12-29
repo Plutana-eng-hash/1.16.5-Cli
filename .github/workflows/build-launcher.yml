@@ -2,6 +2,7 @@ name: Build Plutana Client Package (Windows x64)
 
 on:
   workflow_call:
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -15,10 +16,46 @@ jobs:
       - name: Check out launcher source from this client build
         uses: actions/checkout@v4
 
-      - name: Download matching standalone client artifact from this workflow run
+      - name: Find the newest successful Minecraft client build
+        id: newest-client
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPOSITORY: ${{ github.repository }}
+        run: |
+          $headers = @{
+            Authorization = "Bearer $env:GH_TOKEN"
+            Accept = "application/vnd.github+json"
+            "X-GitHub-Api-Version" = "2022-11-28"
+          }
+          $uri = "https://api.github.com/repos/$env:GH_REPOSITORY/actions/workflows/gradle.yml/runs?branch=main&status=success&per_page=50"
+          $response = Invoke-RestMethod -Uri $uri -Headers $headers
+          $selected = $null
+          foreach ($run in $response.workflow_runs) {
+            $artifactUri = "https://api.github.com/repos/$env:GH_REPOSITORY/actions/runs/$($run.id)/artifacts?per_page=100"
+            $artifactResponse = Invoke-RestMethod -Uri $artifactUri -Headers $headers
+            $artifact = $artifactResponse.artifacts | Where-Object {
+              $_.name -eq "Plutana-1.16.5-Standalone-Client" -and !$_.expired
+            } | Select-Object -First 1
+            if ($artifact) {
+              $selected = $run
+              break
+            }
+          }
+          if (!$selected) {
+            throw "No successful main-branch client build with an unexpired standalone JAR+JSON artifact was found."
+          }
+          "run_id=$($selected.id)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "run_url=$($selected.html_url)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          Write-Host "Using newest successful client build $($selected.run_number): $($selected.html_url)"
+
+      - name: Download newest successful standalone client artifact
         uses: actions/download-artifact@v4
         with:
           name: Plutana-1.16.5-Standalone-Client
+          run-id: ${{ steps.newest-client.outputs.run_id }}
+          github-token: ${{ github.token }}
+          repository: ${{ github.repository }}
           path: client-artifact
 
       - name: Set up Go
@@ -48,7 +85,7 @@ jobs:
           if (!(Test-Path dist/Plutana-Client/Plutana-Launcher.exe)) { throw "Launcher EXE was not created" }
           if ((Get-Item dist/Plutana-Client/Plutana-Launcher.exe).Length -lt 100000) { throw "Launcher EXE is unexpectedly small" }
 
-      - name: Package matching Minecraft client files
+      - name: Package newest successful Minecraft client files
         shell: pwsh
         run: |
           $root = (Resolve-Path "dist/Plutana-Client").Path
@@ -135,10 +172,10 @@ jobs:
           tag_name: plutana-launcher-windows
           name: Plutana Client (Windows x64)
           body: |
-            Complete portable Plutana Client 1.16.5 package.
+            Complete portable Plutana Client 1.16.5 package using the newest successful main-branch standalone client build.
             Extract the ZIP, then manually run Plutana-Launcher.exe.
             The build never auto-starts the launcher or Minecraft.
-            Includes the matching client JAR and JSON, portable Java 8, index.html, the launcher menu preview gallery images, and local .minecraft folder.
+            Includes the newest successful client JAR and JSON, portable Java 8, index.html, the launcher menu preview gallery images, and local .minecraft folder.
             Keep the folder contents together.
           files: dist/Plutana-Client-Windows-x64.zip
           overwrite_files: true

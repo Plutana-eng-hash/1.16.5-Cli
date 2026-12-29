@@ -2,6 +2,11 @@ name: Build Plutana Client Package (Windows x64)
 
 on:
   workflow_call:
+    inputs:
+      client_run_id:
+        description: "Client workflow run that produced the newest JAR and JSON"
+        required: false
+        type: string
   workflow_dispatch:
 
 permissions:
@@ -22,7 +27,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPOSITORY: ${{ github.repository }}
+          REQUESTED_RUN_ID: ${{ inputs.client_run_id }}
         run: |
+          if ($env:REQUESTED_RUN_ID) {
+            "run_id=$env:REQUESTED_RUN_ID" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+            Write-Host "Using client artifact from the calling build run $env:REQUESTED_RUN_ID"
+            exit 0
+          }
           $headers = @{
             Authorization = "Bearer $env:GH_TOKEN"
             Accept = "application/vnd.github+json"

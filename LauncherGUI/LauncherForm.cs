@@ -525,80 +525,106 @@ public sealed class LauncherForm : Form
     private void BuildController()
     {
         Heading("CONTROLLER", 0);
-        var desc = MakeLabel("Customize every controller button. Select CHANGE, then press the physical button you want to assign.", 9.5f, false, Muted);
+        var desc = MakeLabel("Configure gamepad movement, camera response and every Minecraft button binding.", 9.5f, false, Muted);
         desc.Location = new Point(2, 38); pageHost.Controls.Add(desc);
 
-        var deviceCard = Card(0, 76, 780, 108); pageHost.Controls.Add(deviceCard);
-        var deviceTitle = MakeLabel("DETECTED DEVICE", 8, true, Muted); deviceTitle.Location = new Point(22, 16); deviceCard.Controls.Add(deviceTitle);
-        controllerDevice.Location = new Point(22, 43); deviceCard.Controls.Add(controllerDevice);
-        var refresh = MakeButton("SCAN AGAIN", Surface2, White, 120, 34); refresh.Location = new Point(deviceCard.Width - 142, 36); refresh.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+        var deviceCard = Card(0, 76, 780, 104); pageHost.Controls.Add(deviceCard);
+        var deviceTitle = MakeLabel("CONTROLLER STATUS", 8, true, Muted); deviceTitle.Location = new Point(20, 15); deviceCard.Controls.Add(deviceTitle);
+        controllerDevice.Location = new Point(20, 43); controllerDevice.MaximumSize = new Size(650, 0); deviceCard.Controls.Add(controllerDevice);
+        var refresh = MakeButton("RESCAN", Surface2, White, 104, 34); refresh.Location = new Point(deviceCard.Width - 126, 34); refresh.Anchor = AnchorStyles.Top | AnchorStyles.Right;
         refresh.Click += (_, _) => RefreshControllerStatus(); deviceCard.Controls.Add(refresh);
 
-        var controls = Card(0, 198, 780, 260); pageHost.Controls.Add(controls);
-        controllerEnabled.Location = new Point(22, 20);
+        var controls = Card(0, 194, 780, 218); pageHost.Controls.Add(controls);
+        controllerEnabled.Location = new Point(20, 16);
         controllerEnabled.CheckedChanged += (_, _) => { controllerService.Enabled = controllerEnabled.Checked; SetStatus(controllerEnabled.Checked ? "CONTROLLER ON" : "CONTROLLER OFF"); SaveSettings(); };
         controls.Controls.Add(controllerEnabled);
 
-        var dzLabel = MakeLabel("STICK DEADZONE", 8, true, Muted); dzLabel.Location = new Point(22, 66); controls.Controls.Add(dzLabel);
-        controllerDeadzone.Location = new Point(22, 86); controllerDeadzone.BackColor = Surface; controls.Controls.Add(controllerDeadzone);
-        var lookLabel = MakeLabel("LOOK SENSITIVITY", 8, true, Muted); lookLabel.Location = new Point(350, 66); controls.Controls.Add(lookLabel);
-        controllerLook.Location = new Point(350, 86); controllerLook.BackColor = Surface; controls.Controls.Add(controllerLook);
+        var dzLabel = MakeLabel("STICK DEADZONE", 8, true, Muted); dzLabel.Location = new Point(20, 62); controls.Controls.Add(dzLabel);
+        controllerDeadzone.Location = new Point(18, 82); controllerDeadzone.Width = 270; controllerDeadzone.BackColor = Surface; controls.Controls.Add(controllerDeadzone);
+        var dzValue = MakeLabel(controllerDeadzone.Value + "%", 8, true, White); dzValue.Location = new Point(218, 64); controls.Controls.Add(dzValue);
+        var lookLabel = MakeLabel("LOOK SENSITIVITY", 8, true, Muted); lookLabel.Location = new Point(330, 62); controls.Controls.Add(lookLabel);
+        controllerLook.Location = new Point(328, 82); controllerLook.Width = 270; controllerLook.BackColor = Surface; controls.Controls.Add(controllerLook);
+        var lookValue = MakeLabel(controllerLook.Value + "%", 8, true, White); lookValue.Location = new Point(528, 64); controls.Controls.Add(lookValue);
+        var triggerLabel = MakeLabel("TRIGGER ACTIVATION", 8, true, Muted); triggerLabel.Location = new Point(20, 150); controls.Controls.Add(triggerLabel);
+        controllerTrigger.Location = new Point(18, 170); controllerTrigger.Width = 270; controllerTrigger.BackColor = Surface; controls.Controls.Add(controllerTrigger);
+        var triggerValue = MakeLabel(controllerTrigger.Value + "%", 8, true, White); triggerValue.Location = new Point(218, 152); controls.Controls.Add(triggerValue);
+        invertLookY.Location = new Point(330, 178); controls.Controls.Add(invertLookY);
+        void ApplyControllerOptions()
+        {
+            controllerService.Deadzone = controllerDeadzone.Value / 100f;
+            controllerService.LookSensitivity = controllerLook.Value / 10f;
+            controllerService.TriggerThreshold = controllerTrigger.Value / 100f;
+            controllerService.InvertLookY = invertLookY.Checked;
+            dzValue.Text = controllerDeadzone.Value + "%";
+            lookValue.Text = controllerLook.Value + "%";
+            triggerValue.Text = controllerTrigger.Value + "%";
+            SaveSettings();
+        }
+        controllerDeadzone.Scroll += (_, _) => ApplyControllerOptions();
+        controllerLook.Scroll += (_, _) => ApplyControllerOptions();
+        controllerTrigger.Scroll += (_, _) => ApplyControllerOptions();
+        invertLookY.CheckedChanged += (_, _) => ApplyControllerOptions();
+        ApplyControllerOptions();
 
-        var triggerLabel = MakeLabel("TRIGGER ACTIVATION", 8, true, Muted); triggerLabel.Location = new Point(22, 164); controls.Controls.Add(triggerLabel);
-        controllerTrigger.Location = new Point(22, 184); controllerTrigger.BackColor = Surface; controls.Controls.Add(controllerTrigger);
-        invertLookY.Location = new Point(350, 190); controls.Controls.Add(invertLookY);
-
-        var mapping = Card(0, 476, 780, 520); pageHost.Controls.Add(mapping);
-        var mapTitle = MakeLabel("CUSTOM BUTTON MAPPING", 8, true, Muted); mapTitle.Location = new Point(22, 16); mapping.Controls.Add(mapTitle);
+        var mapping = Card(0, 432, 780, 690); pageHost.Controls.Add(mapping);
+        var mapTitle = MakeLabel("BUTTON MAPPINGS", 9, true, White); mapTitle.Location = new Point(20, 15); mapping.Controls.Add(mapTitle);
+        var mapSubtitle = MakeLabel("Each row shows the action, its assigned pad button and the CHANGE capture control.", 8, false, Muted); mapSubtitle.Location = new Point(20, 39); mapping.Controls.Add(mapSubtitle);
         var reset = MakeButton("RESET DEFAULTS", Surface2, White, 142, 32);
-        reset.Location = new Point(mapping.Width - 164, 10); reset.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+        reset.Location = new Point(mapping.Width - 164, 12); reset.Anchor = AnchorStyles.Top | AnchorStyles.Right;
         reset.Click += (_, _) =>
         {
             controllerService.CancelCapture();
             controllerService.ResetBindings();
-            controllerCaptureStatus.Text = "Default Minecraft layout restored.";
+            controllerCaptureStatus.Text = "Default Minecraft bindings restored.";
             RefreshBindingRows();
             SaveSettings();
         };
         mapping.Controls.Add(reset);
-        controllerCaptureStatus.Location = new Point(22, 43); mapping.Controls.Add(controllerCaptureStatus);
-        controllerBindingsPanel.Location = new Point(22, 72);
-        controllerBindingsPanel.Width = mapping.ClientSize.Width - 44;
+        controllerCaptureStatus.Location = new Point(20, 66); controllerCaptureStatus.ForeColor = Color.FromArgb(205, 175, 255); mapping.Controls.Add(controllerCaptureStatus);
+        controllerBindingsPanel.Location = new Point(18, 94);
+        controllerBindingsPanel.Height = 570;
+        controllerBindingsPanel.Width = Math.Max(300, mapping.ClientSize.Width - 36);
+        controllerBindingsPanel.Padding = new Padding(2);
         controllerBindingsPanel.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
-        mapping.Resize += (_, _) => { controllerBindingsPanel.Width = mapping.ClientSize.Width - 44; RefreshBindingRows(); };
+        mapping.Resize += (_, _) => { controllerBindingsPanel.Width = Math.Max(300, mapping.ClientSize.Width - 36); RefreshBindingRows(); };
         mapping.Controls.Add(controllerBindingsPanel);
-        var note = MakeLabel("Extra actions include sprint, swap hands, chat, pause, perspective, pick block, optional attack/use buttons, HUD toggle and screenshot. Leave optional buttons unassigned to keep L2/R2 as your primary attack/use controls.", 8.2f, false, Muted);
-        note.MaximumSize = new Size(760, 0); note.Location = new Point(2, 1008); pageHost.Controls.Add(note);
+        var note = MakeLabel("Tip: press CHANGE, release any held button, then press the new button. Optional Attack / Use bindings can stay unassigned when using the triggers.", 8.2f, false, Muted);
+        note.MaximumSize = new Size(760, 0); note.Location = new Point(2, 1134); pageHost.Controls.Add(note);
         RefreshBindingRows();
         RefreshControllerStatus();
     }
 
     private void RefreshBindingRows()
     {
+        if (controllerBindingsPanel.IsDisposed) return;
         controllerBindingsPanel.SuspendLayout();
         controllerBindingsPanel.Controls.Clear();
         controllerBindingButtons.Clear();
-        foreach (var binding in controllerService.Bindings.OrderBy(x => Array.IndexOf(ControllerActionOrder, x.Key)))
+        var ordered = controllerService.Bindings.OrderBy(x => Array.IndexOf(ControllerActionOrder, x.Key)).ToArray();
+        foreach (var binding in ordered)
         {
-            var row = new Panel { Width = Math.Max(690, controllerBindingsPanel.ClientSize.Width - 24), Height = 38, BackColor = Surface2, Margin = new Padding(0, 0, 0, 5), Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
-            var label = MakeLabel(binding.Key, 8.5f, true, White);
-            label.Location = new Point(12, 9); label.Width = Math.Max(250, row.Width - 440); label.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right; row.Controls.Add(label);
-            var current = MakeLabel(ControllerService.GetButtonName(binding.Value), 8, false, Muted);
-            current.Location = new Point(Math.Max(370, row.Width - 300), 10); current.Width = 180; current.Anchor = AnchorStyles.Top | AnchorStyles.Right; row.Controls.Add(current);
-            var change = MakeButton("CHANGE", Surface, Color.FromArgb(205, 180, 255), 100, 28);
-            change.Location = new Point(row.Width - 115, 5); change.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            var rowWidth = Math.Max(300, controllerBindingsPanel.ClientSize.Width - 28);
+            var row = new Panel { Width = rowWidth, Height = 44, BackColor = Surface2, Margin = new Padding(0, 0, 0, 6), Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
+            var label = MakeLabel(binding.Key.ToUpperInvariant(), 8.2f, true, White);
+            label.Location = new Point(12, 14); label.Width = Math.Max(120, row.Width - 360); label.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right; row.Controls.Add(label);
+            var current = MakeLabel(ControllerService.GetButtonName(binding.Value), 8, true, binding.Value < 0 ? Muted : Color.FromArgb(195, 165, 255));
+            current.Location = new Point(Math.Max(145, row.Width - 270), 14); current.Width = 150; current.TextAlign = ContentAlignment.MiddleLeft; current.Anchor = AnchorStyles.Top | AnchorStyles.Right; row.Controls.Add(current);
+            var change = MakeButton("CHANGE", Surface, Color.FromArgb(215, 195, 255), 88, 30);
+            change.Location = new Point(row.Width - 102, 7); change.Anchor = AnchorStyles.Top | AnchorStyles.Right;
             change.Click += (_, _) =>
             {
                 controllerService.BeginCapture(binding.Key);
-                controllerCaptureStatus.Text = "Press a button for: " + binding.Key + "  (wait for the current button to be released first)";
+                controllerCaptureStatus.Text = "LISTENING FOR: " + binding.Key.ToUpperInvariant() + " — release a held button, then press the new one.";
                 foreach (var button in controllerBindingButtons.Values) button.Text = "CHANGE";
                 change.Text = "PRESS...";
+                change.BackColor = Color.FromArgb(65, 42, 88);
             };
             row.Controls.Add(change);
             controllerBindingButtons[binding.Key] = change;
             controllerBindingsPanel.Controls.Add(row);
         }
-        controllerBindingsPanel.ResumeLayout();
+        controllerBindingsPanel.ResumeLayout(true);
+        controllerBindingsPanel.PerformLayout();
     }
 
     private void RefreshControllerStatus()
@@ -606,8 +632,9 @@ public sealed class LauncherForm : Form
         if (IsDisposed) return;
         var devices = ControllerService.GetConnectedDevices();
         controllerDevice.Text = devices.Count == 0
-            ? "No supported controller detected. Connect an Xbox, DualShock or DualSense controller."
-            : string.Join("  •  ", devices);
+            ? "No gamepad detected. Connect the controller by USB or Bluetooth, then select RESCAN."
+            : "CONNECTED  •  " + string.Join("  •  ", devices);
+        controllerDevice.ForeColor = devices.Count == 0 ? Color.FromArgb(220, 175, 115) : Color.FromArgb(120, 215, 155);
     }
 
     private static readonly string[] ControllerActionOrder =

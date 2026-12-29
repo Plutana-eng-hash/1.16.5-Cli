@@ -528,8 +528,6 @@ h=once(h,
     net.minecraft.util.math.AxisAlignedBB shape=voxel.getBoundingBox();
     box=shape.offset(pos.getX()-view.x,pos.getY()-view.y,pos.getZ()-view.z).grow(0.015D);
    }
-   net.minecraft.util.ResourceLocation blockId=net.minecraft.util.registry.Registry.BLOCK.getKey(state.getBlock());
-   String blockName=blockId==null?\"\":blockId.getPath();
    boolean trapped=state.getBlock() instanceof TrappedChestBlock||\"trapped_chest\".equals(blockName);
    boolean chest=state.getBlock() instanceof AbstractChestBlock||trapped||\"chest\".equals(blockName);
    boolean holiday=chest&&PlutanaSettings.espHolidayChests&&isHolidayChest(mc,pos);

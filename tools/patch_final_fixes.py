@@ -160,5 +160,20 @@ for old, new in groups:
     if old in screen:
         screen = screen.replace(old, new, 1)
 
+
+# Fix content scrollbar hit testing and thumb math. The row hitbox stops
+# before the scrollbar, and clicking the track pages the thumb to that point.
+screen = screen.replace(
+    "if(mx>=contentL&&mx<=contentR&&my>=top&&my<=bottom){for(Row r:visibleRows())",
+    "if(mx>=contentL&&mx<=contentR-8&&my>=top&&my<=bottom){for(Row r:visibleRows())"
+)
+screen = screen.replace(
+    "thumb=max==0?track:Math.max(18,track*track/(track+max))",
+    "thumb=max==0?track:Math.max(22,track*track/(track+max))"
+)
+screen = screen.replace(
+    "dragging=true;scrollOffset=(int)my-ty;return true;",
+    "dragging=true;scrollOffset=(my>=ty&&my<=ty+thumb)?(int)my-ty:thumb/2;if(my<ty||my>ty+thumb){int travel=Math.max(1,track-thumb);int pos=Math.max(0,Math.min(travel,(int)my-top-thumb/2));scroll=max*pos/travel;tabScroll[tab]=scroll;}return true;"
+)
 screen_path.write_text(screen, encoding="utf-8")
 print("Applied always-visible ESP lines, validated CameraNoClip, and compact grouped tabs.")

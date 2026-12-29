@@ -11,15 +11,15 @@ path = menus[0]
 source = path.read_text(encoding="utf-8")
 button_import = "import net.minecraft.client.gui.widget.button.Button;"
 if button_import not in source:
-    package = re.search(r"^package\\s+[^;]+;", source, re.M)
+    package = re.search(r"^package\s+[^;]+;", source, re.M)
     if not package:
         raise SystemExit("MainMenuScreen has no package declaration")
-    source = source[:package.end()] + "\\n\\n" + button_import + source[package.end():]
+    source = source[:package.end()] + "\n\n" + button_import + source[package.end():]
 if "plutanaAnimatedMenuBackground" in source:
     print("Animated Background.gif title-screen background is already installed.")
     raise SystemExit(0)
 
-pattern = r"(?:public|protected)\\s+void\\s+render\\s*\\(\\s*MatrixStack\\s+(\\w+)[^)]*\\)"
+pattern = r"(?:public|protected)\s+void\s+render\s*\(\s*MatrixStack\s+(\w+)[^)]*\)"
 match = re.search(pattern, source, re.S)
 if not match:
     raise SystemExit("Could not find MainMenuScreen.render(MatrixStack, ...)")
@@ -42,11 +42,11 @@ if end < 0:
 
 body = source[start + 1:end]
 bg = re.search(
-    r"(?:this\\s*\\.\\s*)?(?:renderBackground|renderPanorama|renderSkybox)\\s*\\(\\s*" +
-    re.escape(matrices) + r"(?:\\s*,[^)]*)?\\)\\s*;",
+    r"(?:this\s*\.\s*)?(?:renderBackground|renderPanorama|renderSkybox)\s*\(\s*" +
+    re.escape(matrices) + r"(?:\s*,[^)]*)?\)\s*;",
     body
 )
-super_render = re.search(r"super\\s*\\.\\s*render\\s*\\(", body)
+super_render = re.search(r"super\s*\.\s*render\s*\(", body)
 if bg:
     insert_at = bg.end()
 elif super_render:

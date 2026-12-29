@@ -1,5 +1,7 @@
 #define AppName "Plutana Client"
-#define AppVersion "1.16.5"
+#ifndef AppVersion
+  #define AppVersion "1.0.0"
+#endif
 #define AppPublisher "Plutana"
 #define SourceDir "dist\Plutana-Client"
 
@@ -28,6 +30,7 @@ Uninstallable=yes
 
 [Tasks]
 Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription: "Additional shortcuts:"; Flags: unchecked
+Name: "reinstallfiles"; Description: "Force reinstall all launcher files"; GroupDescription: "Repair options:"; Flags: unchecked
 
 [Files]
 Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs

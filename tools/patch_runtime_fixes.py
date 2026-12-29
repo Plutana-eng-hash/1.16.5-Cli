@@ -99,9 +99,14 @@ if not matches:
         body = g[op:cl]
         if "hurtTime" in body and ("hurtDir" in body or "hurtDuration" in body):
             verified.append(candidate)
-    if len(verified) != 1:
-        raise SystemExit("Could not uniquely identify 1.16.5 hurt-camera method; named candidates=" + str(len(candidates)) + ", verified candidates=" + str(len(verified)))
-    matches = verified
+    if len(verified) == 1:
+        matches = verified
+    else:
+        # MCP-Reborn's generated names can differ from Forge's documented
+        # bobHurt name. Do not guess between bobHurt and bobView: guessing can
+        # disable normal view bobbing or patch the wrong camera effect.
+        print("WARNING: could not safely identify bobHurt in generated MCP source; NoHurtcam hook skipped (named candidates=" + str(len(candidates)) + ", verified candidates=" + str(len(verified)) + ")")
+        matches = []
 for m in reversed(matches):
     op, cl = bounds(g, m, "GameRenderer.bobHurt")
     if "PlutanaSettings.renderNoHurtcam" not in g[op:cl]:

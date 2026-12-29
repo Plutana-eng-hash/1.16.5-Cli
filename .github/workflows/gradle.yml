@@ -9,6 +9,7 @@ on:
 
 permissions:
   contents: write
+  actions: read
 
 # Keep only the newest client build active; older commits must not publish stale JARs.
 concurrency:

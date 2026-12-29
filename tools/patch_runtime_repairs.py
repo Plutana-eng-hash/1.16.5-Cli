@@ -34,7 +34,7 @@ def span(src, match, label):
         i+=1
     raise SystemExit("Unclosed "+label)
 
-# Freecam owns an independent camera entity. Keep its interpolation history in
+def bounds(src, match, label):\n    return span(src, match, label)\n\n# Freecam owns an independent camera entity. Keep its interpolation history in
 # sync before each move, preserve mouse-look, and only swap render-view entities
 # when the state actually changes. This prevents stale interpolation coordinates
 # from causing rapid camera snaps.
@@ -64,7 +64,7 @@ replacement="""private static void updateFreecam(Minecraft mc){
   if(freecamCamera==null||freecamCamera.getEntityWorld()!=mc.world){
    if(freecamCamera!=null&&mc.getRenderViewEntity()==freecamCamera)mc.setRenderViewEntity(mc.player);
    freecamCamera=new net.minecraft.entity.item.ArmorStandEntity(net.minecraft.entity.EntityType.ARMOR_STAND,mc.world);
-   freecamCamera.setPosition(mc.player.getPosX(),mc.player.getPosY()+mc.player.getEyeHeight(),mc.player.getPosZ());
+   freecamCamera.setPosition(mc.player.getPosX(),mc.player.getPosY()+mc.player.getEyeHeight()-freecamCamera.getEyeHeight(),mc.player.getPosZ());
    freecamCamera.rotationYaw=mc.player.rotationYaw;
    freecamCamera.rotationPitch=mc.player.rotationPitch;
    freecamCamera.prevRotationYaw=freecamCamera.rotationYaw;

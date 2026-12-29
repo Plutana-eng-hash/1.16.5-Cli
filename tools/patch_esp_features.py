@@ -640,15 +640,19 @@ insert="""  if(PlutanaSettings.renderTrajectories){
      net.minecraft.util.math.vector.Vector3d next=previous.add(velocity.scale(dt));
      net.minecraft.util.math.BlockRayTraceResult hit=mc.world.rayTraceBlocks(new net.minecraft.util.math.RayTraceContext(previous,next,
       net.minecraft.util.math.RayTraceContext.BlockMode.COLLIDER,net.minecraft.util.math.RayTraceContext.FluidMode.NONE,mc.player));
-     net.minecraft.entity.EntityRayTraceResult entityHit=net.minecraft.entity.projectile.ProjectileHelper.getEntityHitResult(mc.player,previous,next,
-      new net.minecraft.util.math.AxisAlignedBB(previous,next).grow(0.35D),e->e!=mc.player&&e.canBeCollidedWith()&&!e.isSpectator(),previous.squareDistanceTo(next));
-     boolean hitEntity=entityHit!=null&&(hit.getType()!=net.minecraft.util.math.RayTraceResult.Type.BLOCK||previous.squareDistanceTo(entityHit.getHitVec())<previous.squareDistanceTo(hit.getHitVec()));
-     net.minecraft.util.math.vector.Vector3d end=hitEntity?entityHit.getHitVec():(hit.getType()==net.minecraft.util.math.RayTraceResult.Type.BLOCK?hit.getHitVec():next);
+     net.minecraft.util.math.vector.Vector3d entityPoint=null;
+     double entityDistance=Double.MAX_VALUE;
+     for(net.minecraft.entity.Entity candidate:mc.world.getEntitiesInAABBexcluding(mc.player,new net.minecraft.util.math.AxisAlignedBB(previous,next).grow(0.35D),e->e!=mc.player&&e.isAlive()&&e.canBeCollidedWith()&&!e.isSpectator())){
+      java.util.Optional<net.minecraft.util.math.vector.Vector3d> intercept=candidate.getBoundingBox().grow(0.3D).clip(previous,next);
+      if(intercept.isPresent()){double distance=previous.squareDistanceTo(intercept.get());if(distance<entityDistance){entityDistance=distance;entityPoint=intercept.get();}}
+     }
+     boolean hitEntity=entityPoint!=null&&(hit.getType()!=net.minecraft.util.math.RayTraceResult.Type.BLOCK||entityDistance<previous.squareDistanceTo(hit.getHitVec()));
+     net.minecraft.util.math.vector.Vector3d end=hitEntity?entityPoint:(hit.getType()==net.minecraft.util.math.RayTraceResult.Type.BLOCK?hit.getHitVec():next);
      espLine(matrices,vb,previous.x-view.x,previous.y-view.y,previous.z-view.z,
       end.x-view.x,end.y-view.y,end.z-view.z,tc[0],tc[1],tc[2]);
      if(hitEntity||hit.getType()==net.minecraft.util.math.RayTraceResult.Type.BLOCK){
       if(PlutanaSettings.trajectoryHitPoint){
-       net.minecraft.util.math.vector.Vector3d point=hitEntity?entityHit.getHitVec():hit.getHitVec();
+       net.minecraft.util.math.vector.Vector3d point=hitEntity?entityPoint:hit.getHitVec();
        double radius=0.09D;
        net.minecraft.util.math.AxisAlignedBB marker=new net.minecraft.util.math.AxisAlignedBB(
         point.x-radius-view.x,point.y-radius-view.y,point.z-radius-view.z,
@@ -801,7 +805,7 @@ auto_tool_method = r"""
    !mc.gameSettings.keyBindAttack.isKeyDown()||!(mc.objectMouseOver instanceof net.minecraft.util.math.BlockRayTraceResult))return;
   net.minecraft.util.math.BlockPos pos=((net.minecraft.util.math.BlockRayTraceResult)mc.objectMouseOver).getPos();
   net.minecraft.block.BlockState state=mc.world.getBlockState(pos);
-  if(state.isAir(mc.world,pos))return;
+  if(state.isAir())return;
   int bestSlot=mc.player.inventory.currentItem;
   float bestScore=-1.0F;
   for(int slot=0;slot<9;slot++){

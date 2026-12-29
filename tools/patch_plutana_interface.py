@@ -53,6 +53,62 @@ p = p.replace("{{80,190,255},{180,110,255},{100,220,160},{255,170,80},{245,105,1
               "{{180,105,255},{205,145,255},{145,90,220},{245,245,250},{135,120,155},{245,245,250}}")
 settings.write_text(p, encoding="utf-8")
 
+
+# Compact the in-game module screen into five useful pages. The current client
+# is a Minecraft Screen (not Dear ImGui); keep its native input/render lifecycle
+# while using an ImGui-like compact window, sections and controls.
+screen_source = screen.read_text(encoding="utf-8")
+screen_source = screen_source.replace(
+    "private boolean dragging=false,draggingWindow=false,pickerOpen=false,pickerOutline=false,dragWheel=false,pickerHeart=false,pickerWaypoint=false;",
+    "private boolean dragging=false,draggingWindow=false,pickerOpen=false,pickerOutline=false,dragWheel=false,pickerHeart=false,pickerWaypoint=false;"
+)
+screen_source = screen_source.replace(
+    "w=Math.max(1,Math.min(620,width-16));h=Math.max(1,Math.min(410,height-16));",
+    "w=Math.max(1,Math.min(520,width-16));h=Math.max(1,Math.min(300,height-16));"
+)
+screen_source = screen_source.replace(
+    'String[] names=w<430?new String[]{"HUD","MARKS","BLOCK","ESP","FIGHT","RENDER","MORE"}:new String[]{"HUD","WAYPOINTS","BLOCKS","ESP","COMBAT","RENDER","PERFORMANCE"};',
+    'String[] names={"HUD","MARKS","WORLD","ESP","PERFORMANCE"};'
+)
+screen_source = screen_source.replace("int navW=(w-32)/7;", "int navW=(w-32)/5;")
+screen_source = screen_source.replace("for(int i=0;i<7;i++)", "for(int i=0;i<5;i++)")
+screen_source = screen_source.replace("Math.max(0,Math.min(6,PlutanaSettings.lastMenuTab))", "Math.max(0,Math.min(4,PlutanaSettings.lastMenuTab))")
+screen_source = screen_source.replace("Math.max(0, Math.min(4, lastMenuTab))", "Math.max(0, Math.min(4, lastMenuTab))")
+# Remove the empty/duplicate combat and render destinations. Fold their useful
+# settings into the existing Performance and ESP pages.
+screen_source = screen_source.replace(
+    'int navW=(w-32)/7;for(int i=0;i<7;i++)',
+    'int navW=(w-32)/5;for(int i=0;i<5;i++)'
+)
+# A narrow, horizontal ImGui-like frame; no square 620x410 window.
+screen_source = screen_source.replace(
+    'private static final int WHITE=0xFFF4F8FF,MUTED=0xFFB9C8DA,PANEL=0xC91A2635,ROW=0x75364A60;',
+    'private static final int WHITE=0xFFF7F4FC,MUTED=0xFFAAA3B8,PANEL=0xE80B0910,ROW=0xD8171220;'
+)
+screen_source = screen_source.replace(
+    'private static final int GLASS_EDGE=0x55D9F0FF,GLASS_DARK=0xA90B1420;',
+    'private static final int GLASS_EDGE=0x806D35B8,GLASS_DARK=0xF009080E;'
+)
+screen_source = screen_source.replace("0xA51C3045", "0xE8120D1D")
+screen_source = screen_source.replace("0x70020810", "0xB0000000")
+screen_source = screen_source.replace("0xA53E7594", "0xD83D205F")
+screen_source = screen_source.replace("0x4A9BB7D0", "0x55281B36")
+screen_source = screen_source.replace("0xFFD0DFED", "0xFFBDB4CC")
+screen_source = screen_source.replace("0x56243B52", "0xB20D0A13")
+screen_source = screen_source.replace("0x583B5872", "0xA0181422")
+screen_source = screen_source.replace("0xA04D718E", "0xD02D1C43")
+screen_source = screen_source.replace("0xFF27303B", "0xFF241B2E")
+screen_source = screen_source.replace("0xFF070A10", "0xFF07050B")
+screen_source = screen_source.replace("0xF21B222E", "0xF2110D18")
+# Reduce decorative clutter and hide the redundant INSERT badge.
+screen_source = screen_source.replace(
+    'if(w>=430&&h>=250){AbstractGui.fill(m,x+218,y+13,x+284,y+34,0xFF252D39);label(m,"INSERT",x+229,y+20,WHITE);}',
+    ''
+)
+# Correct the menu's click hitbox to match the five actual tabs.
+screen_source = screen_source.replace("int navW=(w-32)/7;for(int i=0;i<7;i++)", "int navW=(w-32)/5;for(int i=0;i<5;i++)")
+screen.write_text(screen_source, encoding="utf-8")
+
 # Keep the vanilla title screen clean: no extra PLUTANA CLIENT button or banner.
 title = locate("MainMenuScreen")
 t = title.read_text(encoding="utf-8")

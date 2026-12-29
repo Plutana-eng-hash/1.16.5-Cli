@@ -865,4 +865,4 @@ public final class PlutanaLoadingScreen {
         }
     }
 }
-'''
+''')

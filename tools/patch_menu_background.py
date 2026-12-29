@@ -38,8 +38,8 @@ body = source[start + 1:end]
 # Prefer to replace the panorama immediately after its background call. MCP mappings
 # differ slightly between 1.16.5 snapshots, so accept common background/panorama names.
 bg = re.search(
-    r"(?:this\\s*\\.\\s*)?(?:renderBackground|renderPanorama|renderSkybox)\\s*\\(\\s*" +
-    re.escape(name) + r"(?:\\s*,[^)]*)?\\)\\s*;",
+    r"(?:this\s*\.\s*)?(?:renderBackground|renderPanorama|renderSkybox)\s*\(\s*" +
+    re.escape(name) + r"(?:\s*,[^)]*)?\)\s*;",
     body
 )
 insert = """

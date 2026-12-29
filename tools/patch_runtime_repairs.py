@@ -140,9 +140,9 @@ e=entity.read_text(encoding="utf-8")
 # Entity is in net.minecraft.entity and cannot resolve PlutanaSettings without
 # an explicit import (unlike classes in the client package).
 if "import com.plutana.client.PlutanaSettings;" not in e:
-    package_match=re.search(r"^package\\s+[^;]+;",e,re.M)
+    package_match=re.search(r"^package\s+[^;]+;",e,re.M)
     if not package_match: raise SystemExit("Entity.java package declaration not found")
-    e=e[:package_match.end()]+"\\n\\nimport com.plutana.client.PlutanaSettings;"+e[package_match.end():]
+    e=e[:package_match.end()]+"\n\nimport com.plutana.client.PlutanaSettings;"+e[package_match.end():]
 dm=re.search(r"public\s+ITextComponent\s+getDisplayName\s*\(\s*\)",e)
 if not dm:
     print("WARNING: Entity.getDisplayName mapping not found; NameProtect display hook skipped")

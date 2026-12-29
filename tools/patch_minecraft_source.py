@@ -118,6 +118,7 @@ public final class PlutanaSettings {
     public static int customAccentColor = 0;
     public static boolean entityEsp = false, espPlayers = false, espMobs = false, espItems = false;
     public static boolean xrayEnabled = false, xrayGlass = false;
+     public static int worldVisualRange = 96;
     public static int espMode = 1; // Default to the implemented 3D-box ESP mode
     public static boolean watermark = false, keystrokes = false, cpsCounter = false;
     public static boolean sessionTimer = false, armorDisplay = false, targetInfo = false;
@@ -189,6 +190,7 @@ public final class PlutanaSettings {
             espItems = Boolean.parseBoolean(p.getProperty("entity.items", "false"));
             xrayEnabled = Boolean.parseBoolean(p.getProperty("world.xray", "false"));
             xrayGlass = Boolean.parseBoolean(p.getProperty("world.xrayGlass", "false"));
+             worldVisualRange = Math.max(16, Math.min(128, Integer.parseInt(p.getProperty("world.visualRange", "96"))));
             watermark = Boolean.parseBoolean(p.getProperty("hud.watermark", "false"));
             keystrokes = Boolean.parseBoolean(p.getProperty("hud.keystrokes", "false"));
             cpsCounter = Boolean.parseBoolean(p.getProperty("hud.cps", "false"));
@@ -247,6 +249,7 @@ public final class PlutanaSettings {
         p.setProperty("entity.items", Boolean.toString(espItems));
         p.setProperty("world.xray", Boolean.toString(xrayEnabled));
         p.setProperty("world.xrayGlass", Boolean.toString(xrayGlass));
+         p.setProperty("world.visualRange", Integer.toString(worldVisualRange));
         p.setProperty("hud.watermark", Boolean.toString(watermark));
         p.setProperty("hud.keystrokes", Boolean.toString(keystrokes));
         p.setProperty("hud.cps", Boolean.toString(cpsCounter));
@@ -764,8 +767,14 @@ if len(candidates) != 1:
     raise SystemExit("Expected one WorldRenderer block-outline method by Entity/BlockPos/BlockState signature, found " + str(len(candidates)) + ". Candidate signatures: " + " || ".join(diagnostics[:80]))
 op, cl = candidates[0]
 body = r[op + 1:cl]
-if "PlutanaSettings.blockOutlineEnabled" not in body:
-    body = "\n        PlutanaSettings.load();\n        if (!PlutanaSettings.blockOutlineEnabled) return;\n" + body
+signature = next((m.group(0) for m in re.finditer(method_pattern, r, re.S) if method_span(r, re.escape(m.group(0)), "WorldRenderer block-outline method")[0] == op), "")
+entity_match = re.search(r"\bEntity\s+(\w+)", signature)
+pos_match = re.search(r"\bBlockPos\s+(\w+)", signature)
+if not entity_match or not pos_match:
+    raise SystemExit("Could not identify camera Entity and BlockPos parameters for distance-aware block outline")
+entity_name, outline_pos = entity_match.group(1), pos_match.group(1)
+if "PlutanaSettings.worldVisualRange" not in body:
+    body = "\n        PlutanaSettings.load();\n        if (!PlutanaSettings.blockOutlineEnabled) return;\n        if (" + entity_name + " != null && " + entity_name + ".getDistanceSq(" + outline_pos + ".getX()+0.5D," + outline_pos + ".getY()+0.5D," + outline_pos + ".getZ()+0.5D) > (double)PlutanaSettings.worldVisualRange*PlutanaSettings.worldVisualRange) return;\n" + body
 try:
     body = replace_outline_call(body)
 except SystemExit:
@@ -780,15 +789,15 @@ renderer.write_text(r, encoding="utf-8")
 # X-ray is applied during chunk compilation, not only in the menu or HUD.
 block_dispatcher = locate("BlockRendererDispatcher")
 bd = add_import(block_dispatcher.read_text(encoding="utf-8"), "com.plutana.client.PlutanaSettings")
-xray_pattern = r"(?:public|protected)\s+boolean\s+\w+\s*\(\s*BlockState\s+(\w+)\s*,\s*BlockPos\s+\w+[^)]*\)"
+xray_pattern = r"(?:public|protected)\s+boolean\s+\w+\s*\(\s*BlockState\s+(\w+)\s*,\s*BlockPos\s+(\w+)[^)]*\)"
 xm = re.search(xray_pattern, bd, re.S)
 if not xm:
     raise SystemExit("Could not locate BlockRendererDispatcher.renderBlock(BlockState, BlockPos, ...)")
-state_name = xm.group(1)
+state_name, xray_pos = xm.group(1), xm.group(2)
 _, xray_open, xray_close = method_span(bd, xray_pattern, "BlockRendererDispatcher.renderBlock")
 xray_body = bd[xray_open + 1:xray_close]
-if "PlutanaSettings.xrayEnabled" not in xray_body:
-    xray_body = "\n        PlutanaSettings.load();\n        if (PlutanaSettings.xrayEnabled && !PlutanaSettings.isXrayBlock(" + state_name + ")) return false;\n" + xray_body
+if "PlutanaSettings.worldVisualRange" not in xray_body:
+    xray_body = "\n        PlutanaSettings.load();\n        net.minecraft.client.entity.player.ClientPlayerEntity plutanaXrayPlayer = net.minecraft.client.Minecraft.getInstance().player;\n        if (PlutanaSettings.xrayEnabled && (plutanaXrayPlayer == null || plutanaXrayPlayer.getDistanceSq(" + xray_pos + ".getX()+0.5D," + xray_pos + ".getY()+0.5D," + xray_pos + ".getZ()+0.5D) > (double)PlutanaSettings.worldVisualRange*PlutanaSettings.worldVisualRange || !PlutanaSettings.isXrayBlock(" + state_name + "))) return false;\n" + xray_body
     bd = bd[:xray_open + 1] + xray_body + bd[xray_close:]
 block_dispatcher.write_text(bd, encoding="utf-8")
 

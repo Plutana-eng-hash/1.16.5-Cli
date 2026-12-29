@@ -101,6 +101,7 @@ checks = [
     (hooks, "boolean enabled=PlutanaSettings.espChests||", "block ESP activation independent of entity ESP"),
     (hooks, "boolean drawObjects=PlutanaSettings.espItems||", "block ESP rendering independent of entity ESP"),
     (hooks, "NetherPortalBlock.AXIS", "orientation-aware Nether portal ESP geometry"),
+    (hooks, "if(!(storage||sign||ore||spawner||portal||search||base))continue;", "live ESP category filtering while rescanning"),
     (screen, "private int edgeAlpha(int color,double coverage)", "antialiased rounded menu edges"),
     (screen, "Math.min(right,xx+1.0D)-Math.max(left,(double)xx)", "fractional pixel coverage for rounded menu edges"),
     (screen, "roundRect(m,x1,y1,x2,y2,9,color)", "rounded outer menu frame"),

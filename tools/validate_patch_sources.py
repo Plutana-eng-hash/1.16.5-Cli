@@ -167,6 +167,19 @@ checks = [
     (reload_screen, "PlutanaLoadingScreen.render(", "loading screen render hook"),
     (world_renderer, "PlutanaHooks.renderEntityEsp(", "active world-pass ESP invocation"),
 ]
+checks.extend([
+    (hooks, "ProjectileHelper.getEntityHitResult", "trajectory entity collision prediction"),
+    (hooks, "if(speed>0.01D)", "trajectory requires a nonzero charged launch"),
+    (hooks, "hitEntity?entityHit.getHitVec():hit.getHitVec()", "trajectory entity contact marker"),
+    (hooks, "updateAutoTool(Minecraft mc)", "working Auto Tool mining implementation"),
+    (hooks, "updateAutoTool(mc)", "Auto Tool tick/render invocation"),
+    (settings, "autoTool", "persisted Auto Tool setting"),
+    (screen, "Auto Tool", "Auto Tool menu toggle"),
+    (settings, "espGlowStrength", "persisted adjustable ESP glow strength"),
+    (settings, "espItemGlow", "persisted dropped-item glow setting"),
+    (hooks, "PlutanaSettings.espMobGlow&&e instanceof LivingEntity", "mob glow strength renderer"),
+    (hooks, "PlutanaSettings.espItemGlow", "dropped-item vanilla glow"),
+])
 for source, needle, description in checks:
     if needle not in source:
         raise SystemExit("Missing generated " + description)

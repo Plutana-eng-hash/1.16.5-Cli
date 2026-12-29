@@ -563,7 +563,7 @@ h=once(h,
   net.minecraft.client.renderer.IRenderTypeBuffer.Impl buffers=mc.getRenderTypeBuffers().getBufferSource();""",
 """  if(mc==null||mc.world==null||mc.player==null||camera==null)return;
   updateNoLight(mc);
-  boolean drawLiving=(PlutanaSettings.entityEsp&&PlutanaSettings.espMode!=0)||PlutanaSettings.renderProphuntEsp;
+  boolean drawLiving=(PlutanaSettings.entityEsp&&(PlutanaSettings.espPlayers||PlutanaSettings.espMobs))||PlutanaSettings.renderProphuntEsp;
   boolean drawObjects=PlutanaSettings.espItems||PlutanaSettings.espChests||PlutanaSettings.espSigns||PlutanaSettings.espOres||PlutanaSettings.espSpawners||PlutanaSettings.espPortals||PlutanaSettings.renderSearch||PlutanaSettings.renderBaseFinder;
   boolean drawTrajectory=PlutanaSettings.renderTrajectories;
   if(!drawLiving&&!drawObjects&&!drawTrajectory)return;
@@ -734,6 +734,15 @@ render_body=h[render_open+1:render_close]
 entity_loop="for(Entity e:mc.world.getAllEntities()){"
 if render_body.count(entity_loop)!=1: raise SystemExit("Could not isolate entity ESP loop for player pass routing")
 render_body=render_body.replace(entity_loop,entity_loop+"\n   if(e instanceof PlayerEntity)continue;",1)
+# Mob snap lines must be drawn from the camera origin to each live mob.
+# This loop is separate from the player pass above, so both categories render.
+render_body=render_body.replace(
+    entity_loop+"\n   if(e instanceof PlayerEntity)continue;",
+    entity_loop+"\n   if(e instanceof PlayerEntity)continue;\n   if(PlutanaSettings.entityEsp&&PlutanaSettings.espMobs&&PlutanaSettings.espMobTracers&&e instanceof LivingEntity&&e.isAlive()&&e!=mc.player&&mc.player.getDistanceSq(e)<=256.0D){ net.minecraft.util.math.AxisAlignedBB mb=e.getBoundingBox(); espLine(matrices,vb,0.0D,0.0D,0.0D,(mb.minX+mb.maxX)*0.5D-view.x,(mb.minY+mb.maxY)*0.5D-view.y,(mb.minZ+mb.maxZ)*0.5D-view.z,0.25F,0.85F,1.0F); }",
+    1)
+if "for(Entity target:ESP_RENDER_CACHE)" in h:
+    h=h.replace("for(Entity target:ESP_RENDER_CACHE)","for(Entity target:mc.world.getAllEntities()",1)
+
 h=h[:render_open+1]+render_body+h[render_close:]
 hooks_path.write_text(h,encoding="utf-8")
 

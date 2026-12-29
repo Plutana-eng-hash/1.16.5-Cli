@@ -58,22 +58,19 @@ new='''@Override protected void init(){w=Math.max(1,Math.min(480,width-16));h=Ma
 if old not in u: raise SystemExit("Screen init anchor missing")
 u=u.replace(old,new,1)
 u=u.replace("int contentTop=y+(h<250?78:91),contentBottom=y+h-16;","int contentTop=y+(h<250?78:91),contentBottom=y+h-(tab==1?50:16);",1)
-# Add fill and alpha controls inside the existing collapsible World section.
-old='''   t("Block outline","Highlight the block under your crosshair",PlutanaSettings.blockOutlineEnabled,()->PlutanaSettings.blockOutlineEnabled=!PlutanaSettings.blockOutlineEnabled);
-   t("X-ray","Reveal selected ores through terrain",PlutanaSettings.xrayEnabled,()->{PlutanaSettings.xrayEnabled=!PlutanaSettings.xrayEnabled;if(minecraft.worldRenderer!=null)minecraft.worldRenderer.loadRenderers();});
-   t("Include glass","Also reveal glass and glass panes",PlutanaSettings.xrayGlass,()->{PlutanaSettings.xrayGlass=!PlutanaSettings.xrayGlass;if(minecraft.worldRenderer!=null)minecraft.worldRenderer.loadRenderers();});
-   a("Outline animation: "+new String[]{"Static","Pulse","Rainbow"}[PlutanaSettings.outlineAnimation],"Cycle outline styles",()->{PlutanaSettings.outlineAnimation=(PlutanaSettings.outlineAnimation+1)%3;});
-   a("Outline color","Choose a custom block outline color",()->{pickerOutline=true;pickerWaypoint=false;int[] c=PlutanaSettings.outline();pendingAccent=(c[0]<<16)|(c[1]<<8)|c[2];pickerOpen=true;});'''
-new='''   t("Block outline","Highlight the block under your crosshair",PlutanaSettings.blockOutlineEnabled,()->PlutanaSettings.blockOutlineEnabled=!PlutanaSettings.blockOutlineEnabled);
-   t("X-ray","Reveal selected ores through terrain",PlutanaSettings.xrayEnabled,()->{PlutanaSettings.xrayEnabled=!PlutanaSettings.xrayEnabled;if(minecraft.worldRenderer!=null)minecraft.worldRenderer.loadRenderers();});
-   t("Include glass","Also reveal glass and glass panes",PlutanaSettings.xrayGlass,()->{PlutanaSettings.xrayGlass=!PlutanaSettings.xrayGlass;if(minecraft.worldRenderer!=null)minecraft.worldRenderer.loadRenderers();});
-   t("Filled highlight","Fill the selected block shape with a transparent color",PlutanaSettings.outlineFillEnabled,()->PlutanaSettings.outlineFillEnabled=!PlutanaSettings.outlineFillEnabled);
+# Add fill/opacity controls immediately before the unique outline animation action.
+# This is resilient to the surrounding tab grouping and wording changes.
+anchor = 'a("Outline animation: "+new String[]{"Static","Pulse","Rainbow"}[PlutanaSettings.outlineAnimation]'
+if anchor not in u:
+    anchor = 'a("Highlight animation: "+new String[]{"Static","Pulse","Rainbow"}[PlutanaSettings.outlineAnimation]'
+if anchor in u and "Filled highlight" not in u:
+    additions = """t("Filled highlight","Fill the selected block shape with a transparent color",PlutanaSettings.outlineFillEnabled,()->PlutanaSettings.outlineFillEnabled=!PlutanaSettings.outlineFillEnabled);
    a("Fill transparency: "+(100-PlutanaSettings.outlineFillAlpha)+"%","Cycle the fill opacity",()->{int[] v={15,25,35,45,55,65,75,85,90};int i=0;while(i<v.length&&v[i]!=PlutanaSettings.outlineFillAlpha)i++;PlutanaSettings.outlineFillAlpha=v[(i+1)%v.length];});
    a("Line opacity: "+PlutanaSettings.outlineLineAlpha+"%","Cycle the outline opacity",()->{int[] v={25,40,55,70,85,100};int i=0;while(i<v.length&&v[i]!=PlutanaSettings.outlineLineAlpha)i++;PlutanaSettings.outlineLineAlpha=v[(i+1)%v.length];});
-   a("Outline animation: "+new String[]{"Static","Pulse","Rainbow"}[PlutanaSettings.outlineAnimation],"Cycle outline styles",()->{PlutanaSettings.outlineAnimation=(PlutanaSettings.outlineAnimation+1)%3;});
-   a("Outline color","Choose a custom block outline color",()->{pickerOutline=true;pickerWaypoint=false;int[] c=PlutanaSettings.outline();pendingAccent=(c[0]<<16)|(c[1]<<8)|c[2];pickerOpen=true;});'''
-if old not in u: raise SystemExit("Block UI anchor missing")
-u=u.replace(old,new,1)
+   """
+    u = u.replace(anchor, additions + anchor, 1)
+else:
+    print("WARNING: optional fill/opacity menu anchor missing; keeping the default outline controls.")
 # fix footer content bottom in mouse click hit test to keep widgets clickable
 u=u.replace("int left=x+16,leftW=w-32,mid=left,midW=leftW,ct=y+91,cb=y+h-38;","int left=x+16,leftW=w-32,mid=left,midW=leftW,ct=y+91,cb=y+h-(tab==1?58:38);",1)
 # Ensure tab switching rebuilds widget tree via screen re-init, otherwise controls remain stale

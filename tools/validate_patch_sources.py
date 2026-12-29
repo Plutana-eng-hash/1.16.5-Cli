@@ -41,6 +41,16 @@ checks = [
     (screen, "expandedRows.contains(r.n)", "visible expand/collapse state"),
     (screen, 'ot("Player ESP","Player ESP"', "player ESP module group"),
     (screen, 'ot("Player ESP","Player Tracers"', "player tracer sub-options"),
+    (screen, 'ot("Player ESP","Skeleton ESP"', "player skeleton ESP toggle"),
+    (screen, 'od("Player ESP","Player box"', "2D/3D player box selector"),
+    (screen, 'od("Player ESP","Player color"', "player ESP color selector"),
+    (screen, 'ot("Trajectory ESP","Trajectory ESP"', "trajectory ESP toggle"),
+    (screen, 'ot("Trajectory ESP","Hit point"', "trajectory impact marker toggle"),
+    (screen, 'od("Trajectory ESP","Line color"', "trajectory line color selector"),
+    (settings, "trajectoryHitPoint", "persisted trajectory hit-point setting"),
+    (settings, "espPlayerSkeleton", "persisted player skeleton setting"),
+    (settings, "espPlayerBoxMode", "persisted player box mode"),
+    (settings, "trajectoryColor", "persisted trajectory color"),
     (screen, 'ot("Chest ESP","Holiday Chests"', "chest category sub-options"),
     (screen, 'od("Block outline","Highlight animation"', "block outline dropdown options"),
     (screen, 'ot("X-ray","Include glass"', "X-ray sub-options"),
@@ -180,7 +190,15 @@ if 'String[] marks={"■","●","◆","●","★","◉","▣"};' in screen:
     raise SystemExit("Tab icons must be removed")
 if "getDeclaredFields()" in loading:
     raise SystemExit("Loading screen must not guess progress by scanning arbitrary float fields")
-if "ESP style:" in screen or "Skeleton" in screen:
+if "ESP style:" in screen:
     raise SystemExit("Menu advertises an ESP rendering style that is not implemented")
+for source, token, description in (
+    (hooks, "RayTraceContext.BlockMode.COLLIDER", "block-collision trajectory prediction"),
+    (hooks, "trajectoryHitPoint", "trajectory hit-point rendering"),
+    (hooks, "espPlayerSkeleton", "player skeleton rendering"),
+    (hooks, "espPlayerBoxMode", "player 2D/3D box rendering"),
+):
+    if token not in source:
+        raise SystemExit("Missing " + description)
 
 print("Patch validation passed: Freecam ownership/interpolation, independent chest ESP, no Camera No Clip toggle, icon-free multi-accent menu with a single-level ESP options group, persisted settings, and loading screen. Optional MCP name/weather/hurt-camera mappings are reported separately when unavailable.")

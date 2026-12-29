@@ -258,6 +258,54 @@ public sealed class LauncherForm : Form
         UpdateVersionDetails();
     }
 
+
+    private async Task CheckForLauncherUpdatesAsync()
+    {
+        if (updateButton == null || updateStatus == null || IsDisposed) return;
+        updateButton.Enabled = false;
+        updateButton.Text = "CHECKING...";
+        updateStatus.Text = "CHECKING FOR UPDATES...";
+        updateStatus.ForeColor = Muted;
+        launcherUpdateAvailable = false;
+        try
+        {
+            using var client = new HttpClient();
+            client.Timeout = TimeSpan.FromSeconds(12);
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("Plutana-Launcher-UpdateCheck/1.0");
+            client.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
+            using var response = await client.GetAsync("https://api.github.com/repos/Plutana-eng-hash/1.16.5-Cli/releases/tags/plutana-client-installer-windows");
+            response.EnsureSuccessStatusCode();
+            using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+            var root = document.RootElement;
+            var releaseName = root.TryGetProperty("name", out var nameNode) ? nameNode.GetString() ?? "" : "";
+            var match = Regex.Match(releaseName, @"v(\d+\.\d+\.\d+)", RegexOptions.IgnoreCase);
+            if (!match.Success) throw new InvalidDataException("The published release does not contain a valid launcher version.");
+            var remoteText = match.Groups[1].Value;
+            var localText = Assembly.GetExecutingAssembly().GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
+                ?? Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "0.0.0";
+            localText = localText.Split('+')[0];
+            if (!Version.TryParse(remoteText, out var remoteVersion) || !Version.TryParse(localText, out var localVersion))
+                throw new InvalidDataException("Could not compare launcher version numbers.");
+            latestReleasePage = root.TryGetProperty("html_url", out var urlNode) ? urlNode.GetString() ?? latestReleasePage : latestReleasePage;
+            launcherUpdateAvailable = remoteVersion > localVersion;
+            updateStatus.Text = launcherUpdateAvailable ? "UPDATE AVAILABLE  •  v" + remoteText : "UP TO DATE  •  v" + localText;
+            updateStatus.ForeColor = launcherUpdateAvailable ? Color.FromArgb(190, 150, 255) : Color.FromArgb(115, 205, 145);
+            updateButton.Text = launcherUpdateAvailable ? "GET LATEST INSTALLER" : "CHECK AGAIN";
+            Program.Log("Launcher update check: local=" + localText + ", latest=" + remoteText + ", available=" + launcherUpdateAvailable);
+        }
+        catch (Exception ex)
+        {
+            updateStatus.Text = "UPDATE CHECK UNAVAILABLE";
+            updateStatus.ForeColor = Color.FromArgb(225, 165, 95);
+            updateButton.Text = "RETRY UPDATE CHECK";
+            Program.Log("Launcher update check failed: " + ex.Message);
+        }
+        finally
+        {
+            if (!IsDisposed && updateButton != null) updateButton.Enabled = true;
+        }
+    }
+
     private void BuildVersions()
     {
         Heading("VERSIONS", 0);

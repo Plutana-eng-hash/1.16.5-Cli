@@ -147,8 +147,9 @@ internal sealed class ControllerService : IDisposable
 
                 ApplyKey(ref a, lx < -Deadzone, 0x41); ApplyKey(ref d, lx > Deadzone, 0x44);
                 ApplyKey(ref w, ly < -Deadzone, 0x57); ApplyKey(ref s, ly > Deadzone, 0x53);
-                PollMappedActions();
+                bool capturing = CaptureAction != null;
                 PollCapture();
+                if (!capturing) PollMappedActions();
                 previousButtons = ReadButtonMask();
 
                 // SDL normalizes L2/R2 to 0..32767. They are never read as mouse-look axes.

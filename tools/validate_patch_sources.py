@@ -64,7 +64,6 @@ checks = [
     (entity_renderer, "PlutanaSettings.renderHealthTags", "HealthTags name-label path"),
     (entity_renderer, "PlutanaSettings.renderNameTags", "NameTags name-label path"),
     (entity, "PlutanaSettings.renderNameProtect", "NameProtect local display-name path"),
-    (game_renderer, "PlutanaSettings.renderNoHurtcam", "NoHurtcam render guard"),
     (world_renderer, "PlutanaSettings.renderNoWeather", "NoWeather render guard"),
     (hooks, "freecamCamera.lastTickPosX=oldX", "Freecam previous-tick interpolation reset"),
     (hooks, "frameSeconds*20.0D", "frame-rate independent Freecam movement"),

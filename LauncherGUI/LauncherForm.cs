@@ -53,6 +53,10 @@ public sealed class LauncherForm : Form
     private string corePath = "";
     private string currentPage = "Home";
     private string skinLookup = "Player";
+    private Button? updateButton;
+    private Label? updateStatus;
+    private string latestReleasePage = "https://github.com/Plutana-eng-hash/1.16.5-Cli/releases/tag/plutana-client-installer-windows";
+    private bool launcherUpdateAvailable;
 
     private sealed class VersionEntry
     {
@@ -87,7 +91,7 @@ public sealed class LauncherForm : Form
         LoadSettings();
         LoadVersions();
         ShowPage("Home");
-        Shown += (_, _) => { Program.Log("Launcher window shown."); UpdateAvatar(username.Text); };
+        Shown += (_, _) => { Program.Log("Launcher window shown."); UpdateAvatar(username.Text); _ = CheckForLauncherUpdatesAsync(); };
         FormClosing += (_, _) => { SaveSettings(); controllerRefresh.Stop(); controllerService.Dispose(); if (launcherBackground != null) { if (launcherAnimationHandler != null) ImageAnimator.StopAnimate(launcherBackground, launcherAnimationHandler); launcherBackground.Dispose(); } };
         controllerRefresh.Tick += (_, _) => RefreshControllerStatus();
         controllerRefresh.Start();
@@ -237,6 +241,16 @@ public sealed class LauncherForm : Form
         versionDetails.Location = new Point(22, 94); versionCard.Controls.Add(versionDetails);
         var manage = MakeButton("MANAGE VERSIONS", Surface2, White, 155, 38); manage.Location = new Point(430, 48); manage.Click += (_, _) => ShowPage("Versions"); versionCard.Controls.Add(manage);
         launchButton.Location = new Point(22, 124); versionCard.Controls.Add(launchButton);
+        updateStatus = MakeLabel("CHECKING FOR UPDATES...", 8, true, Muted);
+        updateStatus.Location = new Point(430, 98); versionCard.Controls.Add(updateStatus);
+        updateButton = MakeButton("CHECK FOR UPDATES", Surface2, White, 190, 38);
+        updateButton.Location = new Point(430, 124);
+        updateButton.Click += async (_, _) =>
+        {
+            if (launcherUpdateAvailable) Process.Start(new ProcessStartInfo(latestReleasePage) { UseShellExecute = true });
+            else await CheckForLauncherUpdatesAsync();
+        };
+        versionCard.Controls.Add(updateButton);
 
         var hint = MakeLabel("Versions are loaded from  versions\\<client-folder>\\  (JAR + JSON inside each folder).", 8.5f, false, Muted);
         hint.Location = new Point(2, 444); pageHost.Controls.Add(hint);

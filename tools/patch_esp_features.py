@@ -62,7 +62,7 @@ s=once(s,"public static boolean entityEsp = false, espPlayers = true, espMobs = 
     public static boolean renderNoOverlay=false, renderNoWeather=false, renderPlayerFinder=false;
     public static boolean renderProphuntEsp=false, renderRadar=false, renderRemoteView=false, renderSearch=false;
     public static boolean renderTrajectories=false, renderTrueSight=false;
-    public static boolean trajectoryHitPoint=true, espPlayerSkeleton=false;
+    public static boolean trajectoryHitPoint=true, espPlayerSkeleton=false, espMobSkeleton=false, espPlayerGlow=false, espMobGlow=false;\n    public static int espMobBoxMode=1;
     public static int trajectoryColor=0, espPlayerBoxMode=1, espPlayerColor=0;
     public static int hotkeyPlayerEsp=0, hotkeyMobEsp=0, hotkeyChestEsp=0, hotkeyItemEsp=0;
     public static int hotkeyTrajectoryEsp=0, hotkeyRemoteView=0, hotkeyFreecam=0;
@@ -116,7 +116,7 @@ s=once(s,'espItems = Boolean.parseBoolean(p.getProperty("entity.items", "true"))
              renderTrajectories=Boolean.parseBoolean(p.getProperty("render.trajectories","false"));
             trajectoryHitPoint=Boolean.parseBoolean(p.getProperty("render.trajectoryHitPoint","true"));
             trajectoryColor=Math.max(0,Math.min(5,Integer.parseInt(p.getProperty("render.trajectoryColor","0"))));
-            espPlayerSkeleton=Boolean.parseBoolean(p.getProperty("entity.playerSkeleton","false"));
+            espPlayerSkeleton=Boolean.parseBoolean(p.getProperty("entity.playerSkeleton","false"));\n            espMobSkeleton=Boolean.parseBoolean(p.getProperty("entity.mobSkeleton","false"));\n            espPlayerGlow=Boolean.parseBoolean(p.getProperty("entity.playerGlow","false"));\n            espMobGlow=Boolean.parseBoolean(p.getProperty("entity.mobGlow","false"));\n            espMobBoxMode=Math.max(0,Math.min(1,Integer.parseInt(p.getProperty("entity.mobBoxMode","1"))));
             espPlayerBoxMode=Math.max(0,Math.min(1,Integer.parseInt(p.getProperty("entity.playerBoxMode","1"))));
             espPlayerColor=Math.max(0,Math.min(5,Integer.parseInt(p.getProperty("entity.playerColor","0"))));
             renderTrueSight=Boolean.parseBoolean(p.getProperty("render.trueSight","false"));""","ESP settings load")
@@ -168,7 +168,7 @@ s=once(s,'p.setProperty("entity.items", Boolean.toString(espItems));',
         p.setProperty("render.trajectories",Boolean.toString(renderTrajectories));
         p.setProperty("render.trajectoryHitPoint",Boolean.toString(trajectoryHitPoint));
         p.setProperty("render.trajectoryColor",Integer.toString(trajectoryColor));
-        p.setProperty("entity.playerSkeleton",Boolean.toString(espPlayerSkeleton));
+        p.setProperty("entity.playerSkeleton",Boolean.toString(espPlayerSkeleton));\n        p.setProperty("entity.mobSkeleton",Boolean.toString(espMobSkeleton));\n        p.setProperty("entity.playerGlow",Boolean.toString(espPlayerGlow));\n        p.setProperty("entity.mobGlow",Boolean.toString(espMobGlow));\n        p.setProperty("entity.mobBoxMode",Integer.toString(espMobBoxMode));
         p.setProperty("entity.playerBoxMode",Integer.toString(espPlayerBoxMode));
         p.setProperty("entity.playerColor",Integer.toString(espPlayerColor));
         p.setProperty("render.trueSight",Boolean.toString(renderTrueSight));""","ESP settings save")
@@ -745,7 +745,7 @@ render_body=render_body.replace(entity_loop,entity_loop+"\n   if(e instanceof Pl
 # This loop is separate from the player pass above, so both categories render.
 render_body=render_body.replace(
     entity_loop+"\n   if(e instanceof PlayerEntity)continue;",
-    entity_loop+"\n   if(e instanceof PlayerEntity)continue;\n   if(PlutanaSettings.entityEsp&&PlutanaSettings.espMobs&&PlutanaSettings.espMobTracers&&e instanceof LivingEntity&&e.isAlive()&&e!=mc.player&&mc.player.getDistanceSq(e)<=256.0D){ net.minecraft.util.math.AxisAlignedBB mb=e.getBoundingBox(); espLine(matrices,vb,0.0D,0.0D,0.0D,(mb.minX+mb.maxX)*0.5D-view.x,(mb.minY+mb.maxY)*0.5D-view.y,(mb.minZ+mb.maxZ)*0.5D-view.z,0.25F,0.85F,1.0F); }",
+    entity_loop+"\n   if(e instanceof PlayerEntity)continue;\n   if(PlutanaSettings.entityEsp&&PlutanaSettings.espMobs&&PlutanaSettings.espMobTracers&&e instanceof LivingEntity&&e.isAlive()&&e!=mc.player&&mc.player.getDistanceSq(e)<=256.0D){ net.minecraft.util.math.AxisAlignedBB mb=e.getBoundingBox(); espLine(matrices,vb,0.0D,0.0D,0.0D,(mb.minX+mb.maxX)*0.5D-view.x,(mb.minY+mb.maxY)*0.5D-view.y,(mb.minZ+mb.maxZ)*0.5D-view.z,0.72F,0.42F,0.96F); }",
     1)
 if "for(Entity target:ESP_RENDER_CACHE)" in h:
     h=h.replace("for(Entity target:ESP_RENDER_CACHE)","for(Entity target:mc.world.getAllEntities())",1)

@@ -35,7 +35,6 @@ public sealed class LauncherForm : Form
     private readonly TrackBar controllerTrigger = new() { Minimum = 5, Maximum = 90, Value = 35, TickFrequency = 5, Width = 260 };
     private readonly CheckBox invertLookY = new() { Text = "Invert right stick Y", AutoSize = true, ForeColor = White, BackColor = Surface };
     private readonly Label controllerDevice = new() { AutoSize = true, ForeColor = Muted, Text = "Scanning connected devices..." };
-    private Label? controllerMapping;
     private readonly FlowLayoutPanel controllerBindingsPanel = new() { FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoScroll = true, BackColor = Surface, Width = 730, Height = 410 };
     private readonly Label controllerCaptureStatus = new() { AutoSize = true, ForeColor = Color.FromArgb(190, 150, 255), Text = "Select CHANGE, then press a controller button." };
     private readonly Dictionary<string, Button> controllerBindingButtons = new(StringComparer.OrdinalIgnoreCase);
@@ -73,6 +72,13 @@ public sealed class LauncherForm : Form
         Font = new Font("Segoe UI", 9.5f);
         FormBorderStyle = FormBorderStyle.None;
         MaximizeBox = false;
+        controllerService.BindingCaptured += (action, button) =>
+        {
+            if (controllerBindingButtons.TryGetValue(action, out var change)) change.Text = "CHANGE";
+            controllerCaptureStatus.Text = action + " assigned to " + ControllerService.GetButtonName(button) + ".";
+            RefreshBindingRows();
+            SaveSettings();
+        };
         BuildShell();
         LoadSettings();
         LoadVersions();
@@ -324,6 +330,15 @@ public sealed class LauncherForm : Form
             controllerBindingsPanel.Controls.Add(row);
         }
         controllerBindingsPanel.ResumeLayout();
+    }
+
+    private void RefreshControllerStatus()
+    {
+        if (IsDisposed) return;
+        var devices = ControllerService.GetConnectedDevices();
+        controllerDevice.Text = devices.Count == 0
+            ? "No supported controller detected. Connect an Xbox, DualShock or DualSense controller."
+            : string.Join("  •  ", devices);
     }
 
     private static readonly string[] ControllerActionOrder =

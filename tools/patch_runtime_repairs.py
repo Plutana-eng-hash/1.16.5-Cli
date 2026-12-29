@@ -22,7 +22,7 @@ def span(src, match, label):
             if c=="*" and n=="/": block=False; i+=1
         elif quote:
             if esc: esc=False
-            elif c=="\": esc=True
+            elif c=="\\": esc=True
             elif c==quote: quote=None
         elif c=="/" and n=="/": line=True; i+=1
         elif c=="/" and n=="*": block=True; i+=1

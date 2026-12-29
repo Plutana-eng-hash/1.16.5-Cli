@@ -158,7 +158,7 @@ jobs:
         shell: pwsh
         run: |
           choco install innosetup --yes --no-progress
-          $iscc = "$env:ProgramFiles(x86)\Inno Setup 6\ISCC.exe"
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
           if (!(Test-Path $iscc)) { $iscc = "$env:ProgramFiles\Inno Setup 6\ISCC.exe" }
           if (!(Test-Path $iscc)) { throw "Inno Setup compiler was not installed" }
           Write-Host "Inno Setup compiler: $iscc"
@@ -187,14 +187,14 @@ jobs:
         if: github.event_name != 'pull_request'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: plutana-launcher-windows
-          name: Plutana Client (Windows x64)
+          tag_name: plutana-client-installer-windows
+          name: Plutana Client Installer (Windows x64)
           body: |
-            Complete portable Plutana Client 1.16.5 package.
-            Extract the ZIP, then manually run Plutana-Launcher.exe.
-            The build never auto-starts the launcher or Minecraft.
-            Includes the matching client JAR and JSON, portable Java 8, animated purple launcher background, index.html, the launcher menu preview gallery images, and local .minecraft folder.
-            Keep the folder contents together.
-          files: dist/Plutana-Client-Windows-x64.zip
+            Single-file Windows installer for Plutana Client 1.16.5.
+            Run the installer, choose the destination folder, and optionally select the desktop shortcut.
+            The default is a per-user install under LocalAppData; no administrator access is required.
+            Includes the launcher, matching client JAR and JSON, portable Java 8, SDL2/controller mappings, animated launcher background, menu assets, and required folders.
+            The installer does not automatically start the launcher or Minecraft.
+          files: dist/Plutana-Client-Setup.exe
           overwrite_files: true
           make_latest: false

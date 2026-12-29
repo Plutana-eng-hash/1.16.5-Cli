@@ -61,8 +61,8 @@ checks = [
     (screen, "private void roundRect(MatrixStack", "rounded capsule toggle renderer"),
     (screen, "Math.min(620,width-16)", "compact menu width"),
     (screen, "Math.min(390,height-16)", "compact menu height"),
-    (screen, "contentL+31", "indented nested option labels"),
-    (screen, "contentL+23,ry+21", "visible parent-to-child connector"),
+    (screen, "contentL+23", "indented nested option labels"),
+    (screen, "contentL+23,ry+19", "visible parent-to-child connector"),
 
     (screen, "0xFF9B5DE5", "purple toggle accent"),
 

@@ -184,6 +184,39 @@ jobs:
           path: mcp/projects/mcp/build/mcp/downloadJson
           key: plutana-vanilla-minecraft-1.16.5-a5379686-v2
 
+      - name: Populate original Mojang 1.16.5 download cache on cache miss
+        if: steps.vanilla-jar-cache.outputs.cache-hit != 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import hashlib, json, urllib.request
+          from pathlib import Path
+          out = Path("mcp/projects/mcp/build/mcp/downloadJson")
+          out.mkdir(parents=True, exist_ok=True)
+          def get_json(url):
+              with urllib.request.urlopen(url, timeout=60) as response:
+                  return json.loads(response.read().decode("utf-8"))
+          manifest = get_json("https://piston-meta.mojang.com/mc/game/version_manifest_v2.json")
+          version = next((v for v in manifest["versions"] if v["id"] == "1.16.5"), None)
+          if version is None:
+              raise SystemExit("Mojang version manifest has no 1.16.5 entry")
+          metadata = get_json(version["url"])
+          if metadata.get("id") != "1.16.5":
+              raise SystemExit("Mojang returned unexpected version metadata")
+          client = metadata.get("downloads", {}).get("client")
+          if not client or not client.get("url") or not client.get("sha1"):
+              raise SystemExit("Mojang 1.16.5 metadata is missing client download/hash")
+          (out / "version.json").write_text(json.dumps(metadata), encoding="utf-8")
+          with urllib.request.urlopen(client["url"], timeout=120) as response:
+              jar = response.read()
+          actual = hashlib.sha1(jar).hexdigest()
+          if actual.lower() != client["sha1"].lower():
+              raise SystemExit("Original vanilla client JAR SHA-1 mismatch")
+          (out / "client.jar").write_bytes(jar)
+          print("Downloaded and SHA-1 verified original Mojang Minecraft 1.16.5 client.jar.")
+          PY
+
       - name: Validate cached Mojang version metadata
         shell: bash
         run: |

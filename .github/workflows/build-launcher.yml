@@ -166,7 +166,7 @@ jobs:
           }
           Write-Host "Removed website files, nested archives, XML docs, debug symbols, and standalone SVG files."
 
-      - name: Verify package without running the EXE
+      - name: Verify package and create one flat ZIP without website files
         shell: pwsh
         run: |
           $root = (Resolve-Path "dist/Plutana-Client").Path
@@ -176,14 +176,21 @@ jobs:
           if ($manifest.id -ne "Plutana-1.16.5") { throw "Version folder JSON ID does not match its JAR" }
           $java = Get-ChildItem (Join-Path $root "portable-java") -Filter java.exe -Recurse | Select-Object -First 1
           if (!$java) { throw "Portable Java runtime is missing" }
-          $zip = (Join-Path (Resolve-Path "dist").Path "Plutana-Client-Windows-x64.zip")
+          $zip = Join-Path (Resolve-Path "dist").Path "Plutana-Client-Windows-x64.zip"
           if (Test-Path $zip) { Remove-Item $zip -Force }
           Add-Type -AssemblyName System.IO.Compression.FileSystem
           [System.IO.Compression.ZipFile]::CreateFromDirectory($root, $zip, [System.IO.Compression.CompressionLevel]::Optimal, $false)
           $archive = [System.IO.Compression.ZipFile]::OpenRead($zip)
           try {
             $entries = @($archive.Entries | ForEach-Object { $_.FullName })
-            if ($entries | Where-Object { $_ -match '(^|/)[^/]+\.zip
+            if ($entries | Where-Object { $_ -match '(^|/)[^/]+\.zip$' }) { throw "Nested ZIP archive detected in final package" }
+            if ($entries | Where-Object { $_ -match '\.(html?|css|m?js|map|webmanifest)$' }) { throw "Website file detected in final package" }
+            foreach ($name in $required) {
+              $entryName = $name.Replace("\","/")
+              if ($entries -notcontains $entryName) { throw "Final ZIP is missing $name" }
+            }
+          } finally { $archive.Dispose() }
+          Write-Host "Created one flat Windows package ZIP. No website files or nested ZIPs. The launcher EXE was not started during this build."
 
       - name: Upload one Windows package ZIP
         uses: actions/upload-artifact@v4
@@ -200,72 +207,12 @@ jobs:
           tag_name: plutana-launcher-windows
           name: Plutana Client (Windows x64)
           body: |
-            Complete portable Plutana Client 1.16.5 package using the newest successful main-branch standalone client build.
-            Extract the ZIP, then manually run Plutana-Launcher.exe.
+            Complete portable Plutana Client 1.16.5 package.
+            Extract this one ZIP, then manually run Plutana-Launcher.exe.
             The build never auto-starts the launcher or Minecraft.
-            Includes the newest successful client JAR and JSON, portable Java 8, and local .minecraft folder. Unused SVG previews, XML documentation, and debug symbols are excluded.
-            Keep the folder contents together.
-          files: dist/Plutana-Client-Windows-x64.zip
-          overwrite_files: true
-          make_latest: false
- }) { throw "Nested ZIP archive detected in final package" }
-            if ($entries | Where-Object { $_ -match '\.(html?|css|m?js|map|webmanifest)
-
-      - name: Upload portable client folder (single-archive artifact)
-        uses: actions/upload-artifact@v4
-        with:
-          name: Plutana-Client-Windows-x64
-          path: dist/Plutana-Client/
-          if-no-files-found: error
-          include-hidden-files: true
-          retention-days: 30
-
-      - name: Publish portable client release
-        if: github.event_name != 'pull_request'
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: plutana-launcher-windows
-          name: Plutana Client (Windows x64)
-          body: |
-            Complete portable Plutana Client 1.16.5 package using the newest successful main-branch standalone client build.
-            Extract the ZIP, then manually run Plutana-Launcher.exe.
-            The build never auto-starts the launcher or Minecraft.
-            Includes the newest successful client JAR and JSON, portable Java 8, and local .minecraft folder. Unused SVG previews, XML documentation, and debug symbols are excluded.
-            Keep the folder contents together.
-          files: dist/Plutana-Client-Windows-x64.zip
-          overwrite_files: true
-          make_latest: false
- }) { throw "Website file detected in final package" }
-            foreach ($name in $required) {
-              if ($entries -notcontains $name.Replace("\\","/")) { throw "Final ZIP is missing $name" }
-            }
-            if ($entries -notcontains "portable-java/") {
-              if (!($entries | Where-Object { $_ -like "portable-java/*/bin/java.exe" })) { throw "Portable Java runtime is missing from final ZIP" }
-            }
-          } finally { $archive.Dispose() }
-          Write-Host "Created one flat Windows package ZIP. No website files or nested ZIPs. The launcher EXE was not started during this build."
-
-      - name: Upload portable client folder (single-archive artifact)
-        uses: actions/upload-artifact@v4
-        with:
-          name: Plutana-Client-Windows-x64
-          path: dist/Plutana-Client/
-          if-no-files-found: error
-          include-hidden-files: true
-          retention-days: 30
-
-      - name: Publish portable client release
-        if: github.event_name != 'pull_request'
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: plutana-launcher-windows
-          name: Plutana Client (Windows x64)
-          body: |
-            Complete portable Plutana Client 1.16.5 package using the newest successful main-branch standalone client build.
-            Extract the ZIP, then manually run Plutana-Launcher.exe.
-            The build never auto-starts the launcher or Minecraft.
-            Includes the newest successful client JAR and JSON, portable Java 8, and local .minecraft folder. Unused SVG previews, XML documentation, and debug symbols are excluded.
-            Keep the folder contents together.
+            Includes the launcher, matching client JAR and JSON, portable Java 8, and local .minecraft folder.
+            Website files and nested ZIP archives are excluded.
+            Keep the extracted folder contents together.
           files: dist/Plutana-Client-Windows-x64.zip
           overwrite_files: true
           make_latest: false

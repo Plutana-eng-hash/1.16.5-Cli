@@ -57,7 +57,9 @@ checks = [
     (hooks, "PLUTANA_ESP_LINES", "always-visible ESP line renderer"),
     (hooks, 'new RenderState.DepthTestState("always", 519)', "through-wall ESP depth test"),
     (hooks, "new RenderState.WriteMaskState(true, false)", "ESP depth-buffer write protection"),
-    (camera, "if (PlutanaSettings.renderCameraNoClip) return", "third-person CameraNoClip bypass"),
+    (screen, 't("Freecam"', "Freecam toggle remains available"),
+    (hooks, "freecamCamera.lastTickPosX=oldX", "Freecam previous-tick interpolation reset"),
+    (hooks, "mc.getRenderViewEntity()!=freecamCamera", "Freecam render-view ownership guard"),
     (hooks, "scanEspBlocks", "block ESP scanner"),
     (hooks, "blockScanCursor+4096", "bounded incremental block scanning"),
     (hooks, "lastBlockEspCompleteTick", "periodic block ESP cache refresh"),
@@ -97,9 +99,13 @@ if "mc.player.getDistanceSq(e)<=espCacheRange*espCacheRange" not in hooks:
 if "mc.player.getDistanceSq(candidate)<=1024.0D" not in hooks:
     raise SystemExit("Radar cache is not limited to nearby entities")
 
+if "renderCameraNoClip" in settings or 't("CameraNoClip"' in screen or "renderCameraNoClip" in camera:
+    raise SystemExit("Removed Camera No Clip toggle/hook is still present")
+if 'String[] marks={"■","●","◆","●","★","◉","▣"};' in screen:
+    raise SystemExit("Tab icons must be removed")
 if "getDeclaredFields()" in loading:
     raise SystemExit("Loading screen must not guess progress by scanning arbitrary float fields")
 if "ESP style:" in screen or "Skeleton" in screen:
     raise SystemExit("Menu advertises an ESP rendering style that is not implemented")
 
-print("Patch validation passed: compact dark-purple menu, Freecam interpolation, name tags, ESP, persisted settings, and loading screen.")
+print("Patch validation passed: Freecam ownership/interpolation, no Camera No Clip toggle, icon-free purple menu, name tags, ESP, persisted settings, and loading screen.")

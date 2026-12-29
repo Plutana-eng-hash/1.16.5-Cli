@@ -59,6 +59,11 @@ checks = [
     (screen, 't("PlayerFinder"', "PlayerFinder toggle"),
 
     (screen, "private void roundRect(MatrixStack", "rounded capsule toggle renderer"),
+    (screen, "Math.min(620,width-16)", "compact menu width"),
+    (screen, "Math.min(390,height-16)", "compact menu height"),
+    (screen, "contentL+31", "indented nested option labels"),
+    (screen, "contentL+23,ry+21", "visible parent-to-child connector"),
+
     (screen, "0xFF9B5DE5", "purple toggle accent"),
 
     (screen, "Circle size:", "FOV circle size control"),
@@ -120,6 +125,11 @@ if "mc.player.getDistanceSq(e)<=espCacheRange*espCacheRange" not in hooks:
     raise SystemExit("ESP cache is not distance-limited in Performance mode")
 if "mc.player.getDistanceSq(candidate)<=1024.0D" not in hooks:
     raise SystemExit("Radar cache is not limited to nearby entities")
+
+if 'label(m,"PLUTANA CLIENT",contentL+5,y+14,WHITE)' in screen or 'label(m,"Insert  •  Toggle menu",contentL+5,y+31,MUTED)' in screen:
+    raise SystemExit("Redundant PLUTANA CLIENT / Insert menu banner is still visible")
+if 'hasChildren(r)' not in screen or 'if(r.parent!=null)' not in screen:
+    raise SystemExit("Nested dropdown hierarchy or parent connector is missing")
 
 if "renderCameraNoClip" in settings or 't("CameraNoClip"' in screen or "renderCameraNoClip" in camera:
     raise SystemExit("Removed Camera No Clip toggle/hook is still present")

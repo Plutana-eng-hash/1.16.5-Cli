@@ -79,6 +79,7 @@ s=once(s,'espItems = Boolean.parseBoolean(p.getProperty("entity.items", "true"))
             espOres = Boolean.parseBoolean(p.getProperty("entity.ores", "false"));
             espSpawners = Boolean.parseBoolean(p.getProperty("entity.spawners", "false"));
             espPortals = Boolean.parseBoolean(p.getProperty("entity.portals", "false"));
+            entityEsp = entityEsp || espPlayers || espMobs || espItems || espChests;
             noFog = Boolean.parseBoolean(p.getProperty("visuals.noFog", "false"));
             noLight = Boolean.parseBoolean(p.getProperty("visuals.noLight", "false"));
             noGuiBackground = Boolean.parseBoolean(p.getProperty("visuals.noGuiBackground", "false"));

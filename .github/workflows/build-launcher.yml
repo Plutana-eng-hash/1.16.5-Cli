@@ -42,6 +42,14 @@ jobs:
         with:
           dotnet-version: '8.0.x'
 
+      - name: Set up Python for animated launcher artwork
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+
+      - name: Install launcher GIF tooling
+        run: python -m pip install --disable-pip-version-check Pillow
+
       - name: Build launcher engine
         working-directory: Launcher
         shell: pwsh
@@ -57,6 +65,7 @@ jobs:
           dotnet publish LauncherGUI/PlutanaLauncher.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=false -p:DebugType=None -p:DebugSymbols=false -p:PublishReadyToRun=false -p:EmbeddedCorePath="$PWD/LauncherGUI/LauncherCore.exe" -o "$PWD/dist/Plutana-Client"
           if (!(Test-Path dist/Plutana-Client/Plutana-Launcher.exe)) { throw "Launcher EXE was not created" }
           if ((Get-Item dist/Plutana-Client/Plutana-Launcher.exe).Length -lt 100000) { throw "Launcher EXE is unexpectedly small" }
+          python tools/prepare_launcher_background.py "$PWD/dist/Plutana-Client/assets/launcher_background.gif"
 
       - name: Package matching Minecraft client files
         shell: pwsh
@@ -113,7 +122,7 @@ jobs:
         shell: pwsh
         run: |
           $root = (Resolve-Path "dist/Plutana-Client").Path
-          $required = @("Plutana-Launcher.exe","versions/Plutana-1.16.5/Plutana-1.16.5.jar","versions/Plutana-1.16.5/Plutana-1.16.5.json","index.html","menu-preview.svg","menu-versions.svg","menu-settings.svg","menu-hud.svg","README.txt")
+          $required = @("assets/launcher_background.gif","Plutana-Launcher.exe","versions/Plutana-1.16.5/Plutana-1.16.5.jar","versions/Plutana-1.16.5/Plutana-1.16.5.json","index.html","menu-preview.svg","menu-versions.svg","menu-settings.svg","menu-hud.svg","README.txt")
           foreach ($name in $required) { if (!(Test-Path (Join-Path $root $name))) { throw "Missing package file: $name" } }
           $manifest = Get-Content (Join-Path $root "versions/Plutana-1.16.5/Plutana-1.16.5.json") -Raw | ConvertFrom-Json
           if ($manifest.id -ne "Plutana-1.16.5") { throw "Version folder JSON ID does not match its JAR" }
@@ -141,7 +150,7 @@ jobs:
             Complete portable Plutana Client 1.16.5 package.
             Extract the ZIP, then manually run Plutana-Launcher.exe.
             The build never auto-starts the launcher or Minecraft.
-            Includes the matching client JAR and JSON, portable Java 8, index.html, the launcher menu preview gallery images, and local .minecraft folder.
+            Includes the matching client JAR and JSON, portable Java 8, animated purple launcher background, index.html, the launcher menu preview gallery images, and local .minecraft folder.
             Keep the folder contents together.
           files: dist/Plutana-Client-Windows-x64.zip
           overwrite_files: true

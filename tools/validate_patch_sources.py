@@ -38,9 +38,9 @@ checks = [
     (screen, "private void od(String parent", "nested dropdown helper"),
     (screen, "private List<Row> visibleRows()", "expanded-row visibility model"),
     (screen, "expandedRows.contains(r.n)", "visible expand/collapse state"),
-    (screen, 'ot("Entity ESP","Players"', "player ESP options group"),
-    (screen, 'ot("Entity ESP","Player Tracers"', "player tracer sub-options"),
-    (screen, 'ot("Entity ESP","Holiday Chests"', "chest category sub-options"),
+    (screen, 'ot("Player ESP","Player ESP"', "player ESP module group"),
+    (screen, 'ot("Player ESP","Player Tracers"', "player tracer sub-options"),
+    (screen, 'ot("Chest ESP","Holiday Chests"', "chest category sub-options"),
     (screen, 'od("Block outline","Highlight animation"', "block outline dropdown options"),
     (screen, 'ot("X-ray","Include glass"', "X-ray sub-options"),
     (screen, 'ot("Waypoint HUD","Beacon light columns"', "waypoint HUD sub-options"),
@@ -61,7 +61,7 @@ checks = [
     (game_renderer, "PlutanaSettings.renderNoHurtcam", "NoHurtcam guard in actual damage-camera routine"),
     (hooks, "freecamCamera.prevRotationYaw=freecamCamera.rotationYaw", "Freecam mouse-look interpolation"),
     (screen, 't("Freecam"', "Freecam remains in the menu"),
-    (screen, 'ot("Entity ESP","Chests"', "expandable chest ESP module"),
+    (screen, 'ot("Chest ESP","Chest ESP"', "expandable chest ESP module"),
     (screen, 't("PlayerFinder"', "PlayerFinder toggle"),
 
     (screen, "private void roundRect(MatrixStack", "rounded capsule toggle renderer"),
@@ -80,6 +80,7 @@ checks = [
     (hooks, "renderFovCircle(", "HUD FOV circle invocation"),
     (hooks, "renderEntityEsp", "entity ESP renderer"),
     (hooks, "PlutanaSettings.espPlayerTracers", "player tracer implementation"),
+    (hooks, "(e instanceof PlayerEntity?PlutanaSettings.espPlayerTracers:PlutanaSettings.espMobTracers)", "independent player and mob tracer routing"),
     (hooks, "PlutanaSettings.espMobTracers", "mob tracer implementation"),
     (hooks, "PlutanaSettings.espItemTracers", "item tracer implementation"),
     (hooks, "PlutanaSettings.espChestTracers", "chest tracer implementation"),
@@ -152,9 +153,9 @@ if 'label(m,"PLUTANA CLIENT",contentL+5,y+14,WHITE)' in screen or 'label(m,"Inse
     raise SystemExit("Redundant PLUTANA CLIENT / Insert menu banner is still visible")
 if 'hasChildren(r)' not in screen or 'if(r.parent!=null)' not in screen:
     raise SystemExit("Nested dropdown hierarchy or parent connector is missing")
-for nested_parent in ('ot("Players"', 'ot("Mobs"', 'ot("Chests"', 'ot("Dropped items"'):
-    if nested_parent in screen:
-        raise SystemExit("ESP child toggle incorrectly creates another dropdown: " + nested_parent)
+for nested_parent in ('ot("Player ESP","Player Tracers"', 'ot("Mob ESP","Mob Tracers"', 'ot("Chest ESP","Chest Tracers"', 'ot("Item ESP","Item Tracers"'):
+    if nested_parent not in screen:
+        raise SystemExit("ESP module is missing its direct child option: " + nested_parent)
 
 if "renderCameraNoClip" in settings or 't("CameraNoClip"' in screen or "renderCameraNoClip" in camera:
     raise SystemExit("Removed Camera No Clip toggle/hook is still present")

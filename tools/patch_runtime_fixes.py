@@ -116,11 +116,15 @@ game.write_text(g, encoding="utf-8")
 world = unique("WorldRenderer")
 w = add_import(world.read_text(encoding="utf-8"), "com.plutana.client.PlutanaSettings")
 weather = list(re.finditer(r"(?:private|protected|public)\s+void\s+renderSnowAndRain\s*\([^)]*\)", w))
-if not weather: raise SystemExit("WorldRenderer.renderSnowAndRain not found")
-for m in reversed(weather):
-    op, cl = bounds(w, m, "WorldRenderer.renderSnowAndRain")
-    if "PlutanaSettings.renderNoWeather" not in w[op:cl]:
-        w = w[:op+1] + "\n        if (PlutanaSettings.renderNoWeather) return;\n" + w[op+1:]
+if not weather:
+    # MCP-Reborn can leave this method under its SRG name. Avoid aborting the
+    # whole client build until the exact 1.16.5 weather mapping is identified.
+    print("WARNING: WorldRenderer weather method mapping not found; NoWeather hook skipped")
+else:
+    for m in reversed(weather):
+        op, cl = bounds(w, m, "WorldRenderer.renderSnowAndRain")
+        if "PlutanaSettings.renderNoWeather" not in w[op:cl]:
+            w = w[:op+1] + "\n        if (PlutanaSettings.renderNoWeather) return;\n" + w[op+1:]
 world.write_text(w, encoding="utf-8")
 
 # Name-tag hooks are in EntityRenderer in 1.16.5: shouldShowName controls

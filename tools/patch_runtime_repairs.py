@@ -307,8 +307,8 @@ screen_src=screen_src.replace("railW=126","railW=116")
 screen_path.write_text(screen_src,encoding="utf-8")
 
 # Last-stage cleanup after all hook mutations.
- hooks_path=unique("PlutanaHooks")
- hooks_src=hooks_path.read_text(encoding="utf-8")
- hooks_src="\n".join(line for line in hooks_src.splitlines() if line.strip()!="ting();")+"\n"
- hooks_path.write_text(hooks_src,encoding="utf-8")
+hooks_path=unique("PlutanaHooks")
+hooks_src=hooks_path.read_text(encoding="utf-8")
+hooks_src="\n".join(line for line in hooks_src.splitlines() if line.strip()!="ting();")+"\n"
+hooks_path.write_text(hooks_src,encoding="utf-8")
 print("Applied Freecam interpolation/ownership repair, removed Camera No Clip, removed false PlayerFinder packet guesses, and applied compact black/purple text-only navigation.")

@@ -32,15 +32,13 @@ def add_import(source, statement):
     if not package: raise SystemExit("Missing package declaration")
     return source[:package.end()] + "\n\n" + line + source[package.end():]
 
-# Give the existing custom module menu the blue-glass visual language from
-# the supplied reference, while retaining all existing tabs and settings.
+# Apply the requested black / purple / white palette. Keep this transform
+# idempotent because CI may run the patch script repeatedly during debugging.
 screen = locate("PlutanaScreen")
 s = screen.read_text(encoding="utf-8")
-s = s.replace("PANEL=0xF0141922,ROW=0xFF202A36", "PANEL=0xE8243B5B,ROW=0xD832527D")
-s = s.replace("private static final int WHITE=0xFFFFFFFF,MUTED=0xFFD0D8E4,PANEL=0xF0141922,ROW=0xFF202A36;",
-              "private static final int WHITE=0xFFF5FAFF,MUTED=0xFFD4E5F5,PANEL=0xE8243B5B,ROW=0xD832527D;")
-s = s.replace("private static final int WHITE=0xFFFFFFFF,MUTED=0xFFD0D8E4,PANEL=0xF0141922,ROW=0xFF202A36;",
-              "private static final int WHITE=0xFFF5FAFF,MUTED=0xFFD4E5F5,PANEL=0xE8243B5B,ROW=0xD832527D;")
+s = s.replace("PANEL=0xF0141922,ROW=0xFF202A36", "PANEL=0xF009080E,ROW=0xD8171220")
+s = s.replace("PANEL=0xE8243B5B,ROW=0xD832527D", "PANEL=0xF009080E,ROW=0xD8171220")
+s = s.replace("WHITE=0xFFF5FAFF,MUTED=0xFFD4E5F5", "WHITE=0xFFF7F4FC,MUTED=0xFFAAA3B8")
 screen.write_text(s, encoding="utf-8")
 
 settings = locate("PlutanaSettings")

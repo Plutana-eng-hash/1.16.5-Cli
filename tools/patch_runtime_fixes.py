@@ -229,12 +229,16 @@ s = s.replace("Math.min(430,height-16)", "Math.min(390,height-16)")
 s = s.replace("int contentTop=header+10,contentBottom=y+h-14;", "int contentTop=header+7,contentBottom=y+h-12;")
 s = s.replace("top=contentTop+35;", "top=contentTop+30;")
 # Give nested options a clear parent-child branch and a modestly deeper left inset.
-# Patch the post-compaction coordinates (patch_final_fixes.py has already
-# reduced row text width and shifted its baselines).
-s = s.replace('label(m,fit(r.n,listW-120),contentL+(r.parent==null?17:27),ry+5,WHITE);',
-              'if(r.parent!=null){AbstractGui.fill(m,contentL+11,ry+2,contentL+12,ry+36,0x665B3A88);AbstractGui.fill(m,contentL+11,ry+18,contentL+23,ry+19,0x995B3A88);}\n   label(m,fit(r.n,listW-120),contentL+(r.parent==null?17:31),ry+5,WHITE);')
-s = s.replace('label(m,fit(r.d,listW-120),contentL+(r.parent==null?17:27),ry+18,MUTED);',
-              'label(m,fit(r.d,listW-120),contentL+(r.parent==null?17:31),ry+18,MUTED);')
+# Apply indentation to the final rendered row strings. This regex accepts
+# both pre- and post-compaction widths/baselines so later layout tweaks cannot
+# silently disable the hierarchy styling.
+s = re.sub(r'(label\\(m,fit\\(r\\.n,[^,]+,)(?:contentL\\+\\(r\\.parent==null\\?17:\\d+\\)|contentL\\+17)(,ry\\+(?:5|7),WHITE\\);)',
+           r'\\1contentL+(r.parent==null?17:31)\\2', s)
+s = re.sub(r'(label\\(m,fit\\(r\\.d,[^,]+,)(?:contentL\\+\\(r\\.parent==null\\?17:\\d+\\)|contentL\\+17)(,ry\\+(?:18|23),MUTED\\);)',
+           r'\\1contentL+(r.parent==null?17:31)\\2', s)
+if "if(r.parent!=null){AbstractGui.fill(m,contentL+11" not in s:
+    s = s.replace('label(m,fit(r.n,',
+                  'if(r.parent!=null){AbstractGui.fill(m,contentL+11,ry+2,contentL+12,ry+36,0x665B3A88);AbstractGui.fill(m,contentL+11,ry+18,contentL+23,ry+19,0x995B3A88);}\\n   label(m,fit(r.n,', 1)
 
 screen.write_text(s, encoding="utf-8")
 

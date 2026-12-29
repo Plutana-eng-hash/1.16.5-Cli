@@ -6,6 +6,7 @@ on:
     paths:
       - 'Launcher/**'
       - 'LauncherGUI/**'
+      - 'installer/**'
       - 'index.html'
       - 'menu-preview.svg'
       - 'menu-versions.svg'
@@ -16,6 +17,7 @@ on:
     paths:
       - 'Launcher/**'
       - 'LauncherGUI/**'
+      - 'installer/**'
       - 'index.html'
       - '.github/workflows/build-launcher.yml'
   workflow_dispatch:
@@ -150,15 +152,34 @@ jobs:
           if ($manifest.id -ne "Plutana-1.16.5") { throw "Version folder JSON ID does not match its JAR" }
           $java = Get-ChildItem (Join-Path $root "portable-java") -Filter java.exe -Recurse | Select-Object -First 1
           if (!$java) { throw "Portable Java runtime is missing" }
-          $zip = "dist/Plutana-Client-Windows-x64.zip"
-          Compress-Archive -Path (Join-Path $root "*") -DestinationPath $zip -Force
-          Write-Host "Package created. The launcher EXE was not started during this build."
+          Write-Host "All installer payload files verified. The launcher EXE was not started during this build."
 
-      - name: Upload complete portable client folder
+      - name: Install Inno Setup
+        shell: pwsh
+        run: |
+          choco install innosetup --yes --no-progress
+          $iscc = "$env:ProgramFiles(x86)\Inno Setup 6\ISCC.exe"
+          if (!(Test-Path $iscc)) { $iscc = "$env:ProgramFiles\Inno Setup 6\ISCC.exe" }
+          if (!(Test-Path $iscc)) { throw "Inno Setup compiler was not installed" }
+          Write-Host "Inno Setup compiler: $iscc"
+
+      - name: Build single-file Windows installer
+        shell: pwsh
+        run: |
+          $iscc = "$env:ProgramFiles(x86)\Inno Setup 6\ISCC.exe"
+          if (!(Test-Path $iscc)) { $iscc = "$env:ProgramFiles\Inno Setup 6\ISCC.exe" }
+          & $iscc "/DSourceDir=dist\Plutana-Client" "installer\Plutana-Client.iss"
+          if ($LASTEXITCODE -ne 0) { throw "Inno Setup compilation failed with exit code $LASTEXITCODE" }
+          $setup = "dist\Plutana-Client-Setup.exe"
+          if (!(Test-Path $setup)) { throw "Single-file installer was not created" }
+          if ((Get-Item $setup).Length -lt 100000000) { Write-Warning "Installer is smaller than expected; verify the bundled Java runtime and client payload." }
+          Write-Host "Created installer: $setup ($((Get-Item $setup).Length) bytes)"
+
+      - name: Upload single-file Windows installer
         uses: actions/upload-artifact@v4
         with:
-          name: Plutana-Client-Windows-x64
-          path: dist/Plutana-Client-Windows-x64.zip
+          name: Plutana-Client-Setup-Windows-x64
+          path: dist/Plutana-Client-Setup.exe
           if-no-files-found: error
           retention-days: 30
 

@@ -382,8 +382,8 @@ h=once(h,"public static void renderEntityEsp(MatrixStack matrices, net.minecraft
   long tick=mc.player.ticksExisted;
   if(lastBlockEspScan==tick)return;
   lastBlockEspScan=tick;
-  boolean enabled=PlutanaSettings.espChests||PlutanaSettings.espSigns||PlutanaSettings.espOres||
-   PlutanaSettings.espSpawners||PlutanaSettings.espPortals||PlutanaSettings.renderSearch||PlutanaSettings.renderBaseFinder;
+  boolean enabled=PlutanaSettings.entityEsp&&(PlutanaSettings.espChests||PlutanaSettings.espSigns||PlutanaSettings.espOres||
+   PlutanaSettings.espSpawners||PlutanaSettings.espPortals||PlutanaSettings.renderSearch||PlutanaSettings.renderBaseFinder);
   if(!enabled){ESP_BLOCK_CACHE.clear();blockScanCursor=0;blockScanComplete=false;blockScanCenter=null;return;}
   int range=Math.max(8,Math.min(32,PlutanaSettings.espBlockRange));
   String config=range+":"+PlutanaSettings.espChests+":"+PlutanaSettings.espSigns+":"+
@@ -448,7 +448,7 @@ h=once(h,
 """  if(mc==null||mc.world==null||mc.player==null||camera==null)return;
   updateNoLight(mc);
   boolean drawLiving=(PlutanaSettings.entityEsp&&PlutanaSettings.espMode!=0)||PlutanaSettings.renderProphuntEsp;
-  boolean drawObjects=PlutanaSettings.espItems||PlutanaSettings.espChests||PlutanaSettings.espSigns||PlutanaSettings.espOres||PlutanaSettings.espSpawners||PlutanaSettings.espPortals||PlutanaSettings.renderSearch||PlutanaSettings.renderBaseFinder;
+  boolean drawObjects=PlutanaSettings.entityEsp&&(PlutanaSettings.espItems||PlutanaSettings.espChests||PlutanaSettings.espSigns||PlutanaSettings.espOres||PlutanaSettings.espSpawners||PlutanaSettings.espPortals||PlutanaSettings.renderSearch||PlutanaSettings.renderBaseFinder);
   boolean drawTrajectory=PlutanaSettings.renderTrajectories;
   if(!drawLiving&&!drawObjects&&!drawTrajectory)return;
   scanEspBlocks(mc);

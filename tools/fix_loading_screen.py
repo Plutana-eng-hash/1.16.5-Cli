@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Install the minimal forest-background loading screen with a plain white progress bar."""
+"""Install the animated Background.gif loading screen with no text panel or backdrop."""
 from pathlib import Path
 
 ROOT = Path("src/main/java")
@@ -12,33 +12,48 @@ import com.mojang.blaze3d.matrix.MatrixStack;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.AbstractGui;
 import net.minecraft.util.ResourceLocation;
-import java.io.InputStream;
-import java.io.IOException;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.client.renderer.texture.NativeImage;
+import java.io.InputStream;
+import java.io.IOException;
 
-/** Minimal loading screen: existing forest background and a white progress bar only. */
+/** Full-screen animated Background.gif atlas; only the progress fill is drawn over it. */
 public final class PlutanaLoadingScreen {
-    private static final ResourceLocation FOREST =
-            new ResourceLocation("plutana_client", "textures/gui/loading_forest.png");
-    private static boolean forestAttempted = false;
+    private static final ResourceLocation ATLAS =
+            new ResourceLocation("plutana_client", "textures/gui/loading_background_atlas.png");
+    private static final int FRAME_WIDTH = 768;
+    private static final int FRAME_HEIGHT = 384;
+    private static final int COLUMNS = 6;
+    private static final int FRAME_COUNT = 111;
+    private static final long FRAME_NANOS = 30000000L;
+    private static DynamicTexture texture;
+    private static int atlasWidth, atlasHeight;
+    private static long animationStart = 0L;
+
     private PlutanaLoadingScreen() {}
 
-    /** Load the bundled artwork directly so it remains available during resource reload. */
-    private static void ensureForestTexture(Minecraft mc) {
-        if (forestAttempted) return;
-        forestAttempted = true;
+    private static void ensureAtlas(Minecraft mc) {
+        if (texture != null) return;
         try (InputStream stream = PlutanaLoadingScreen.class.getResourceAsStream(
-                "/assets/plutana_client/textures/gui/loading_forest.png")) {
-            if (stream == null) throw new IOException("Bundled loading_forest.png is missing");
+                "/assets/plutana_client/textures/gui/loading_background_atlas.png")) {
+            if (stream == null) throw new IOException("Background.gif atlas is missing");
             NativeImage image = NativeImage.read(stream);
-            mc.getTextureManager().loadTexture(FOREST, new DynamicTexture(image));
-        } catch (Throwable ignored) {
-            // Keep the fallback if the packaged background cannot be read.
+            atlasWidth = image.getWidth();
+            atlasHeight = image.getHeight();
+            if (atlasWidth != FRAME_WIDTH * COLUMNS ||
+                atlasHeight != FRAME_HEIGHT * ((FRAME_COUNT + COLUMNS - 1) / COLUMNS)) {
+                image.close();
+                throw new IOException("Background.gif atlas dimensions do not match its frame layout");
+            }
+            texture = new DynamicTexture(image);
+            mc.getTextureManager().loadTexture(ATLAS, texture);
+            animationStart = System.nanoTime();
+        } catch (Throwable failure) {
+            texture = null;
         }
     }
 
-    /** Read the smoothed progress field without depending on its mapped name. */
+    /** Read Minecraft's smoothed progress without depending on mapped field names. */
     public static float progressFromScreen(Object screen) {
         if (screen == null) return 0.0F;
         float value = 0.0F;
@@ -48,9 +63,7 @@ public final class PlutanaLoadingScreen {
                 try {
                     field.setAccessible(true);
                     float candidate = field.getFloat(screen);
-                    if (!Float.isNaN(candidate) && !Float.isInfinite(candidate)) {
-                        value = Math.max(value, candidate);
-                    }
+                    if (!Float.isNaN(candidate) && !Float.isInfinite(candidate)) value = Math.max(value, candidate);
                 } catch (Throwable ignored) {}
             }
         }
@@ -62,26 +75,31 @@ public final class PlutanaLoadingScreen {
         if (mc == null || mc.getMainWindow() == null) return;
         int width = mc.getMainWindow().getScaledWidth();
         int height = mc.getMainWindow().getScaledHeight();
-
-        // Preserve the existing forest image as the full-screen background.
         try {
-            ensureForestTexture(mc);
-            mc.getTextureManager().bindTexture(FOREST);
-            AbstractGui.blit(matrices, 0, 0, width, height, 0.0F, 0.0F, 736, 414, 736, 414);
+            ensureAtlas(mc);
+            if (texture != null) {
+                long elapsed = Math.max(0L, System.nanoTime() - animationStart);
+                int frame = (int)((elapsed / FRAME_NANOS) % FRAME_COUNT);
+                int u = (frame % COLUMNS) * FRAME_WIDTH;
+                int v = (frame / COLUMNS) * FRAME_HEIGHT;
+                mc.getTextureManager().bindTexture(ATLAS);
+                AbstractGui.blit(matrices, 0, 0, width, height, (float)u, (float)v,
+                    FRAME_WIDTH, FRAME_HEIGHT, atlasWidth, atlasHeight);
+            } else {
+                AbstractGui.fill(matrices, 0, 0, width, height, 0xFF050907);
+            }
         } catch (Throwable missingTexture) {
             AbstractGui.fill(matrices, 0, 0, width, height, 0xFF050907);
         }
 
-        // Draw only the growing white bar. There is no track, panel, tint, or label.
+        // No text backing, panel, progress track, tint, or extra labels.
         int barWidth = Math.min(240, Math.max(120, width - 48));
         int left = (width - barWidth) / 2;
         int top = Math.max(8, height - 28);
         int filled = Math.max(0, Math.min(barWidth, Math.round(barWidth * progress)));
-        if (filled > 0) {
-            AbstractGui.fill(matrices, left, top, left + filled, top + 3, 0xFFFFFFFF);
-        }
+        if (filled > 0) AbstractGui.fill(matrices, left, top, left + filled, top + 3, 0xFFFFFFFF);
     }
 }
 '''
 (pkg / "PlutanaLoadingScreen.java").write_text(java, encoding="utf-8")
-print("Installed minimal forest loading background and white progress bar")
+print("Installed animated Background.gif loading screen with no text background.")

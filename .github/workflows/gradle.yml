@@ -170,8 +170,13 @@ jobs:
           test -f src/main/java/com/plutana/client/PlutanaScreen.java
           test -f src/main/java/com/plutana/client/PlutanaLoadingScreen.java
 
-      # Cache the ORIGINAL Mojang 1.16.5 client download used as MCP's build input.
-      # This is vanilla client.jar + version.json, not the modified Plutana output.
+      # Clean first: Gradle clean removes mcp/build, including MCP's vanilla
+      # download directory. Restore the immutable Mojang input only after clean.
+      - name: Clean generated build outputs
+        working-directory: mcp
+        run: ./gradlew --no-daemon clean
+
+      # Cache only the ORIGINAL Mojang client.jar + version.json, never Plutana's JAR.
       - name: Restore original Minecraft 1.16.5 client JAR
         id: vanilla-jar-cache
         uses: actions/cache/restore@v4
@@ -182,7 +187,7 @@ jobs:
       - name: Compile and install the modified standalone client
         working-directory: mcp
         run: |
-          ./gradlew --no-daemon --stacktrace clean build installClient \
+          ./gradlew --no-daemon --stacktrace build installClient \
             -PversionName=Plutana-1.16.5 \
             -PmcDir="$GITHUB_WORKSPACE/dist/game"
 

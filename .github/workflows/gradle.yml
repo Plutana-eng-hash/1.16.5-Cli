@@ -145,7 +145,7 @@ jobs:
           lines=p.read_text(encoding="utf-8").splitlines()
           print("PLUTANA SCREEN BUILD METHOD DIAGNOSTIC")
           for i,line in enumerate(lines,1):
-              if 145 <= i <= 190: print(f"{i}: {line}")
+              if 110 <= i <= 190: print(f"{i}: {line}")
           PY
           # Verify the unlock is in the decompiled Minecraft source that gets compiled.
           python - <<'PY'

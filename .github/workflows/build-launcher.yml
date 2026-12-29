@@ -1,6 +1,24 @@
 name: Build Plutana Client Package (Windows x64)
 
-on: [push, pull_request, workflow_dispatch]
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'Launcher/**'
+      - 'LauncherGUI/**'
+      - 'index.html'
+      - 'menu-preview.svg'
+      - 'menu-versions.svg'
+      - 'menu-settings.svg'
+      - 'menu-hud.svg'
+      - '.github/workflows/build-launcher.yml'
+  pull_request:
+    paths:
+      - 'Launcher/**'
+      - 'LauncherGUI/**'
+      - 'index.html'
+      - '.github/workflows/build-launcher.yml'
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -44,110 +62,6 @@ jobs:
         shell: pwsh
         run: |
           $root = (Resolve-Path "dist/Plutana-Client").Path
-          # Bundle SDL2 so the EXE can use standardized Xbox and PlayStation gamepad input.
-          $sdlZip = Join-Path $env:RUNNER_TEMP "SDL2-devel.zip"
-          Invoke-WebRequest "https://github.com/libsdl-org/SDL/releases/download/release-2.32.10/SDL2-devel-2.32.10-VC.zip" -OutFile $sdlZip
-          $sdlDir = Join-Path $env:RUNNER_TEMP "SDL2-devel"
-          Expand-Archive -Path $sdlZip -DestinationPath $sdlDir -Force
-          $sdlDll = Get-ChildItem $sdlDir -Filter SDL2.dll -Recurse | Where-Object { $_.Directory.Name -eq "x64" } | Select-Object -First 1
-          if (!$sdlDll) { throw "SDL2 x64 runtime DLL was not found in the official development archive" }
-          Copy-Item $sdlDll.FullName (Join-Path $root "SDL2.dll")
-          Invoke-WebRequest "https://raw.githubusercontent.com/mdqinc/SDL_GameControllerDB/master/gamecontrollerdb.txt" -OutFile (Join-Path $root "gamecontrollerdb.txt")
-          if ((Get-Item (Join-Path $root "gamecontrollerdb.txt")).Length -lt 10000) { throw "Controller mapping database download is incomplete" }
-          $release = "https://github.com/Plutana-eng-hash/1.16.5-Cli/releases/download/plutana-client-1.16.5-standalone"
-          $versionDir = Join-Path $root "versions/Plutana-1.16.5"
-          New-Item -ItemType Directory -Force $versionDir | Out-Null
-          Invoke-WebRequest "$release/Plutana-1.16.5.jar" -OutFile (Join-Path $versionDir "Plutana-1.16.5.jar")
-          Invoke-WebRequest "$release/Plutana-1.16.5.json" -OutFile (Join-Path $versionDir "Plutana-1.16.5.json")
-          if ((Get-Item (Join-Path $versionDir "Plutana-1.16.5.jar")).Length -lt 1000000) { throw "Client JAR download is incomplete" }
-          $manifest = Get-Content (Join-Path $versionDir "Plutana-1.16.5.json") -Raw | ConvertFrom-Json
-          if ($manifest.id -ne "Plutana-1.16.5") { throw "Client JSON does not match the expected Plutana version" }
-          if (!(Test-Path "index.html")) { throw "index.html is missing" }
-          Copy-Item "index.html" (Join-Path $root "index.html")
-          if (!(Test-Path "menu-preview.svg")) { throw "menu-preview.svg is missing" }
-          foreach ($image in @("menu-preview.svg","menu-versions.svg","menu-settings.svg","menu-hud.svg")) {
-            if (!(Test-Path $image)) { throw "$image is missing" }
-            Copy-Item $image (Join-Path $root $image)
-          }
-          New-Item -ItemType Directory -Force (Join-Path $root ".minecraft") | Out-Null
-          New-Item -ItemType Directory -Force (Join-Path $root "portable-java") | Out-Null
-          Set-Content (Join-Path $root "README.txt") @"
-          PLUTANA CLIENT 1.16.5
-
-          Run Plutana-Launcher.exe manually to open the launcher.
-          The build does not automatically start the launcher or Minecraft.
-
-          Keep these files together in this folder:
-            Plutana-Launcher.exe
-            SDL2.dll
-            gamecontrollerdb.txt
-            versions\Plutana-1.16.5\Plutana-1.16.5.jar
-            versions\Plutana-1.16.5\Plutana-1.16.5.json
-            portable-java\
-            .minecraft\
-
-          SDL2.dll and gamecontrollerdb.txt provide native Xbox and PlayStation controller detection and mappings.
-          index.html is the simple Plutana Client page.
-          Minecraft data and launcher logs are stored beside the EXE.
-          "@
-
-      - name: Install portable Java 8 (Windows x64)
-        shell: pwsh
-        run: |
-          $root = (Resolve-Path "dist/Plutana-Client").Path
-          $javaRoot = Join-Path $root "portable-java"
-          $zip = Join-Path $env:RUNNER_TEMP "temurin8.zip"
-          $url = "https://api.adoptium.net/v3/binary/latest/8/ga/windows/x64/jre/hotspot/normal/eclipse"
-          Invoke-WebRequest $url -OutFile $zip
-          Expand-Archive -Path $zip -DestinationPath $javaRoot -Force
-          $java = Get-ChildItem $javaRoot -Filter java.exe -Recurse | Where-Object { $_.FullName -match '[\\/]bin[\\/]java\.exe$' } | Select-Object -First 1
-          if (!$java) { throw "Portable Java 8 extraction did not contain bin/java.exe" }
-          Write-Host "Portable Java found: $($java.FullName)"
-
-      - name: Verify package without running the EXE
-        shell: pwsh
-        run: |
-          $root = (Resolve-Path "dist/Plutana-Client").Path
-          $required = @("Plutana-Launcher.exe","versions/Plutana-1.16.5/Plutana-1.16.5.jar","versions/Plutana-1.16.5/Plutana-1.16.5.json","index.html","menu-preview.svg","menu-versions.svg","menu-settings.svg","menu-hud.svg","README.txt","SDL2.dll","gamecontrollerdb.txt")
-          foreach ($name in $required) { if (!(Test-Path (Join-Path $root $name))) { throw "Missing package file: $name" } }
-          if ((Get-Item (Join-Path $root "SDL2.dll")).Length -lt 1000000) { throw "SDL2 runtime DLL is incomplete" }
-          if ((Get-Item (Join-Path $root "gamecontrollerdb.txt")).Length -lt 10000) { throw "Controller mapping database is incomplete" }
-          $manifest = Get-Content (Join-Path $root "versions/Plutana-1.16.5/Plutana-1.16.5.json") -Raw | ConvertFrom-Json
-          if ($manifest.id -ne "Plutana-1.16.5") { throw "Version folder JSON ID does not match its JAR" }
-          $java = Get-ChildItem (Join-Path $root "portable-java") -Filter java.exe -Recurse | Select-Object -First 1
-          if (!$java) { throw "Portable Java runtime is missing" }
-          $zip = "dist/Plutana-Client-Windows-x64.zip"
-          Compress-Archive -Path (Join-Path $root "*") -DestinationPath $zip -Force
-          Write-Host "Package created. The launcher EXE was not started during this build."
-
-      - name: Upload complete portable client folder
-        uses: actions/upload-artifact@v4
-        with:
-          name: Plutana-Client-Windows-x64
-          path: dist/Plutana-Client-Windows-x64.zip
-          if-no-files-found: error
-          retention-days: 30
-
-      - name: Publish portable client release
-        if: github.ref == 'refs/heads/main'
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: plutana-launcher-windows
-          name: Plutana Client (Windows x64)
-          body: |
-            Complete portable Plutana Client 1.16.5 package.
-            Extract the ZIP, then manually run Plutana-Launcher.exe.
-            The build never auto-starts the launcher or Minecraft.
-            Includes the matching client JAR and JSON, portable Java 8, index.html, the launcher menu preview gallery images, and local .minecraft folder.
-            Keep the folder contents together.
-          files: dist/Plutana-Client-Windows-x64.zip
-          overwrite_files: true
-          make_latest: false
- } | Select-Object -First 1
-          if (!$sdlDll) { throw "SDL2 x64 runtime DLL was not found in the official development archive" }
-          Copy-Item $sdlDll.FullName (Join-Path $root "SDL2.dll")
-          Invoke-WebRequest "https://raw.githubusercontent.com/mdqinc/SDL_GameControllerDB/master/gamecontrollerdb.txt" -OutFile (Join-Path $root "gamecontrollerdb.txt")
-          if ((Get-Item (Join-Path $root "gamecontrollerdb.txt")).Length -lt 10000) { throw "Controller mapping database download is incomplete" }
           $release = "https://github.com/Plutana-eng-hash/1.16.5-Cli/releases/download/plutana-client-1.16.5-standalone"
           $versionDir = Join-Path $root "versions/Plutana-1.16.5"
           New-Item -ItemType Directory -Force $versionDir | Out-Null

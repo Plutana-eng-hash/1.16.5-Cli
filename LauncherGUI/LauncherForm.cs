@@ -44,6 +44,7 @@ public sealed class LauncherForm : Form
     private readonly Dictionary<string, (Panel Row, Panel Fill, Label State)> downloadRows = new(StringComparer.OrdinalIgnoreCase);
     private readonly RichTextBox log = new() { ReadOnly = true, BackColor = Color.FromArgb(7, 7, 7), ForeColor = Color.FromArgb(220, 220, 220), BorderStyle = BorderStyle.None, Font = new Font("Consolas", 9.5f), Dock = DockStyle.Fill };
     private Image? launcherBackground;
+    private EventHandler? launcherAnimationHandler;
     private readonly string settingsPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Plutana", "launcher.json");
     private readonly List<VersionEntry> versions = new();
     private Process? activeProcess;
@@ -85,7 +86,7 @@ public sealed class LauncherForm : Form
         LoadVersions();
         ShowPage("Home");
         Shown += (_, _) => { Program.Log("Launcher window shown."); UpdateAvatar(username.Text); };
-        FormClosing += (_, _) => { SaveSettings(); controllerRefresh.Stop(); controllerService.Dispose(); if (launcherBackground != null) { launcherBackground.Dispose(); } };
+        FormClosing += (_, _) => { SaveSettings(); controllerRefresh.Stop(); controllerService.Dispose(); if (launcherBackground != null) { if (launcherAnimationHandler != null) ImageAnimator.StopAnimate(launcherBackground, launcherAnimationHandler); launcherBackground.Dispose(); } };
         controllerRefresh.Tick += (_, _) => RefreshControllerStatus();
         controllerRefresh.Start();
     }
@@ -109,6 +110,12 @@ public sealed class LauncherForm : Form
             {
                 launcherBackground = Image.FromFile(backgroundPath);
                 backgroundView.Image = launcherBackground;
+                launcherAnimationHandler = (_, _) =>
+                {
+                    if (!backgroundView.IsDisposed) backgroundView.Invalidate();
+                };
+                if (ImageAnimator.CanAnimate(launcherBackground))
+                    ImageAnimator.Animate(launcherBackground, launcherAnimationHandler);
                 Program.Log("Launcher animated background loaded: " + backgroundPath);
             }
             else

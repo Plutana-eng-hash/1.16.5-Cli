@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Native performance improvements for the standalone Plutana 1.16.5 client."""
-# Menu profile label uses a Java-safe conditional expression.
+# Menu profile label uses a Java-safe conditional expression. Generated menu source is logged before compilation.
 from pathlib import Path
 import re, sys
 root=Path(sys.argv[1] if len(sys.argv)>1 else "mcp/src/main/java")

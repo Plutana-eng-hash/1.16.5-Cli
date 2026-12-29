@@ -150,16 +150,25 @@ if "import com.plutana.client.PlutanaSettings;" not in game_src:
     game_src=game_src[:pm.end()]+"\n\nimport com.plutana.client.PlutanaSettings;"+game_src[pm.end():]
 hurt_methods=list(re.finditer(r"(?:(?:private|protected|public)\s+)?void\s+(?:bobHurt|func_228380_a_|m_228380_a_)\s*\([^)]*\)",game_src))
 if not hurt_methods:
-    candidates=list(re.finditer(r"(?:(?:private|protected|public)\s+)?void\s+[A-Za-z_$][\w$]*\s*\(\s*MatrixStack\s+[A-Za-z_$][\w$]*\s*,\s*float\s+[A-Za-z_$][\w$]*\s*\)",game_src))
+    candidates=list(re.finditer(r"(?:(?:private|protected|public)\s+)?void\s+[A-Za-z_$][\w$]*\s*\(\s*MatrixStack\s+([A-Za-z_$][\w$]*)\s*,\s*float\s+([A-Za-z_$][\w$]*)\s*\)",game_src))
+    # MCP-Reborn 1.16.5 preserves the SRG bobHurt parameter identifiers
+    # p_228380_1_ / p_228380_2_; bobView uses p_228383_* instead.
+    mapped=[candidate for candidate in candidates
+            if "228380" in candidate.group(1) or "228380" in candidate.group(2)]
     verified=[]
     for candidate in candidates:
         op,cl=span(game_src,candidate,"candidate hurt-camera method")
         body=game_src[op+1:cl]
         if "hurtTime" in body and "hurtDir" in body and "hurtDuration" in body:
             verified.append(candidate)
-    if len(verified)!=1:
-        raise SystemExit("Could not uniquely identify the 1.16.5 hurt-camera method; refusing a build with unverified NoHurtcam.")
-    hurt_methods=verified
+    selected=mapped if len(mapped)==1 else verified
+    if len(selected)!=1:
+        details=[]
+        for candidate in candidates:
+            op,cl=span(game_src,candidate,"candidate")
+            details.append(candidate.group(0).replace("\n"," ")+" :: "+game_src[op+1:cl][:700].replace("\n"," "))
+        raise SystemExit("Could not uniquely identify 1.16.5 bobHurt; candidates="+repr(details))
+    hurt_methods=selected
 for hm in reversed(hurt_methods):
     op,cl=span(game_src,hm,"GameRenderer.bobHurt")
     if "PlutanaSettings.renderNoHurtcam" not in game_src[op+1:cl]:

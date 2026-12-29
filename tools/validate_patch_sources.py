@@ -67,6 +67,12 @@ checks = [
     (hooks, "renderFovCircle(MatrixStack matrices)", "screen-space FOV circle renderer"),
     (hooks, "renderFovCircle(", "HUD FOV circle invocation"),
     (hooks, "renderEntityEsp", "entity ESP renderer"),
+    (hooks, "PlutanaSettings.espPlayerTracers", "player tracer implementation"),
+    (hooks, "PlutanaSettings.espMobTracers", "mob tracer implementation"),
+    (hooks, "PlutanaSettings.espItemTracers", "item tracer implementation"),
+    (hooks, "PlutanaSettings.espChestTracers", "chest tracer implementation"),
+    (hooks, "boolean tracer=item?PlutanaSettings.espItemTracers", "shared entity/item tracer routing"),
+
     (hooks, "PLUTANA_ESP_LINES", "always-visible ESP line renderer"),
     (hooks, 'new RenderState.DepthTestState("always", 519)', "through-wall ESP depth test"),
     (hooks, "new RenderState.WriteMaskState(true, false)", "ESP depth-buffer write protection"),

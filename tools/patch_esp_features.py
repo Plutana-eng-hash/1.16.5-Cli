@@ -535,18 +535,36 @@ hooks_path.write_text(h,encoding="utf-8")
 # Keep the real player stationary while Freecam reads the same physical key states.
 input_path=next(root.rglob("MovementInputFromOptions.java"))
 input_src=add_import(input_path.read_text(encoding="utf-8"),"com.plutana.client.PlutanaSettings")
-input_method=re.search(r"public\s+void\s+tick\s*\([^)]*\)",input_src,re.S)
-if not input_method:
-    input_method=re.search(r"public\s+void\s+updatePlayerMoveState\s*\([^)]*\)",input_src,re.S)
-if input_method:
-    op,cl=method_bounds(input_src,input_method)
-    if "PlutanaSettings.renderFreecam" not in input_src[op:cl]:
-        # MCP-Reborn's 1.16.5 mappings expose forwardImpulse/leftImpulse,
-        # jumping and shiftKeyDown (not the older moveForward/moveStrafe names).
-        input_src=input_src[:cl]+"\n        if (PlutanaSettings.renderFreecam) { this.forwardImpulse=0.0F; this.leftImpulse=0.0F; this.jumping=false; this.shiftKeyDown=false; }\n    "+input_src[cl:]
-        input_path.write_text(input_src,encoding="utf-8")
-else:
-    raise SystemExit("Could not locate MovementInputFromOptions.tick(boolean); refusing a Freecam build that can move the real player.")
+# MCP-Reborn's decompiler can rename the input update method. Identify it
+# by the movement fields it actually writes, rather than assuming a mapping.
+method_candidates=[]
+for candidate in re.finditer(r"(?:(?:public|protected|private)\s+)?(?:final\s+)?void\s+[A-Za-z_$][\w$]*\s*\([^)]*\)",input_src,re.S):
+    op,cl=method_bounds(input_src,candidate)
+    body=input_src[op+1:cl]
+    modern=("forwardImpulse" in body and "leftImpulse" in body)
+    legacy=("moveForward" in body and "moveStrafe" in body)
+    if modern or legacy:
+        method_candidates.append((candidate,op,cl,modern,legacy,body))
+if len(method_candidates)!=1:
+    signatures=[x[0].group(0).replace("\n"," ") for x in method_candidates]
+    raise SystemExit("Could not uniquely identify MovementInputFromOptions movement update method; candidates="+repr(signatures))
+candidate,op,cl,modern,legacy,body=method_candidates[0]
+if "PlutanaSettings.renderFreecam" not in body:
+    if modern:
+        neutralize="this.forwardImpulse=0.0F; this.leftImpulse=0.0F;"
+    else:
+        neutralize="this.moveForward=0.0F; this.moveStrafe=0.0F;"
+    if "jumping" in input_src:
+        neutralize+=" this.jumping=false;"
+    elif "jump" in input_src:
+        neutralize+=" this.jump=false;"
+    if "shiftKeyDown" in input_src:
+        neutralize+=" this.shiftKeyDown=false;"
+    elif "sneak" in input_src:
+        neutralize+=" this.sneak=false;"
+    input_src=input_src[:cl]+"\\n        if (PlutanaSettings.renderFreecam) { "+neutralize+" }\\n    "+input_src[cl:]
+    input_path.write_text(input_src,encoding="utf-8")
+
 
 # Disable fog at its actual 1.16.5 fog setup point.
 fog_path=next(root.rglob("FogRenderer.java"))

@@ -220,8 +220,20 @@ new = 'if(r.type==0){if(hasChildren(r))label(m,expandedRows.contains(r.n)?"v":">
 if old in s: s = s.replace(old, new, 1)
 elif "roundRect(m,sx,ry+12" not in s:
     raise SystemExit("Toggle drawing anchor not found; rounded toggles not applied")
-# Reduce width slightly while respecting narrow screens.
-s = s.replace("Math.min(680,width-16)", "Math.min(660,width-16)")
+# Remove the redundant in-menu shortcut banner; the Insert key remains the actual shortcut.
+s = s.replace('  label(m,"PLUTANA CLIENT",contentL+5,y+14,WHITE);label(m,"Insert  •  Toggle menu",contentL+5,y+31,MUTED);', '')
+# Compact the overall panel and reclaim the space previously occupied by the banner.
+s = s.replace("Math.min(680,width-16)", "Math.min(620,width-16)")
+s = s.replace("Math.min(430,height-16)", "Math.min(390,height-16)")
+# The menu content is now tighter, so bring the content list upward slightly.
+s = s.replace("int contentTop=header+10,contentBottom=y+h-14;", "int contentTop=header+7,contentBottom=y+h-12;")
+s = s.replace("top=contentTop+35;", "top=contentTop+30;")
+# Give nested options a clear parent-child branch and a modestly deeper left inset.
+s = s.replace('label(m,fit(r.n,listW-150),contentL+(r.parent==null?17:27),ry+7,WHITE);',
+              'if(r.parent!=null){AbstractGui.fill(m,contentL+11,ry+2,contentL+12,ry+40,0x665B3A88);AbstractGui.fill(m,contentL+11,ry+20,contentL+23,ry+21,0x995B3A88);}\n   label(m,fit(r.n,listW-150),contentL+(r.parent==null?17:31),ry+7,WHITE);')
+s = s.replace('label(m,fit(r.d,listW-150),contentL+(r.parent==null?17:27),ry+23,MUTED);',
+              'label(m,fit(r.d,listW-150),contentL+(r.parent==null?17:31),ry+23,MUTED);')
+
 screen.write_text(s, encoding="utf-8")
 
 print("Applied Freecam interpolation/look fix, preserved nested ESP settings, removed CameraNoClip, and restyled tabs/toggles. Optional MCP render hooks are reported separately.")

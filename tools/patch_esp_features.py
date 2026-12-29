@@ -603,6 +603,7 @@ insert="""  if(PlutanaSettings.renderTrajectories){
     if(crossbow){double t=Math.min(1.0D,usedTicks/25.0D);draw=net.minecraft.item.CrossbowItem.isCharged(held)?1.0D:t;if(draw<=0.0D)draw=0.001D;}
     double speed=bow?3.0D*draw:(crossbow?3.15D:
      (item instanceof net.minecraft.item.TridentItem?2.5D:(item instanceof net.minecraft.item.FishingRodItem?0.6D:(item instanceof net.minecraft.item.PotionItem?0.5D:1.5D))));
+    if(speed<=0.01D)continue;
     double gravity=(item instanceof net.minecraft.item.SnowballItem||item instanceof net.minecraft.item.EggItem||item instanceof net.minecraft.item.EnderPearlItem||item instanceof net.minecraft.item.FishingRodItem)?0.03D:0.05D;
     net.minecraft.util.math.vector.Vector3d look=mc.player.getLookVec().normalize();
     net.minecraft.util.math.vector.Vector3d worldPos=mc.player.getPositionVec().add(0.0D,mc.player.getEyeHeight()-0.12D,0.0D).add(look.scale(0.16D));

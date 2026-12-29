@@ -643,8 +643,12 @@ insert="""  if(PlutanaSettings.renderTrajectories){
      net.minecraft.util.math.vector.Vector3d entityPoint=null;
      double entityDistance=Double.MAX_VALUE;
      for(net.minecraft.entity.Entity candidate:mc.world.getEntitiesInAABBexcluding(mc.player,new net.minecraft.util.math.AxisAlignedBB(previous,next).grow(0.35D),e->e!=mc.player&&e.isAlive()&&e.canBeCollidedWith()&&!e.isSpectator())){
-      java.util.Optional<net.minecraft.util.math.vector.Vector3d> intercept=candidate.getBoundingBox().grow(0.3D).clip(previous,next);
-      if(intercept.isPresent()){double distance=previous.squareDistanceTo(intercept.get());if(distance<entityDistance){entityDistance=distance;entityPoint=intercept.get();}}
+      net.minecraft.util.math.AxisAlignedBB candidateBox=candidate.getBoundingBox().grow(0.3D);
+      double sx=previous.x,sy=previous.y,sz=previous.z,dx=next.x-sx,dy=next.y-sy,dz=next.z-sz;
+      double tMin=0.0D,tMax=1.0D;
+      double[] starts={sx,sy,sz},deltas={dx,dy,dz},mins={candidateBox.minX,candidateBox.minY,candidateBox.minZ},maxs={candidateBox.maxX,candidateBox.maxY,candidateBox.maxZ};
+      for(int axis=0;axis<3;axis++){if(Math.abs(deltas[axis])<1.0E-9D){if(starts[axis]<mins[axis]||starts[axis]>maxs[axis]){tMin=2.0D;break;}}else{double ta=(mins[axis]-starts[axis])/deltas[axis],tb=(maxs[axis]-starts[axis])/deltas[axis];if(ta>tb){double swap=ta;ta=tb;tb=swap;}tMin=Math.max(tMin,ta);tMax=Math.min(tMax,tb);if(tMin>tMax)break;}}
+      if(tMin<=tMax&&tMin<=1.0D){net.minecraft.util.math.vector.Vector3d candidatePoint=previous.add(dx*tMin,dy*tMin,dz*tMin);double distance=previous.squareDistanceTo(candidatePoint);if(distance<entityDistance){entityDistance=distance;entityPoint=candidatePoint;}}
      }
      boolean hitEntity=entityPoint!=null&&(hit.getType()!=net.minecraft.util.math.RayTraceResult.Type.BLOCK||entityDistance<previous.squareDistanceTo(hit.getHitVec()));
      net.minecraft.util.math.vector.Vector3d end=hitEntity?entityPoint:(hit.getType()==net.minecraft.util.math.RayTraceResult.Type.BLOCK?hit.getHitVec():next);

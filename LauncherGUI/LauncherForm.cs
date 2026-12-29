@@ -9,14 +9,14 @@ namespace PlutanaLauncher;
 public sealed class LauncherForm : Form
 {
     private static readonly Color Bg = Color.FromArgb(10, 10, 10);
-    private static readonly Color Surface = Color.FromArgb(20, 20, 20);
-    private static readonly Color Surface2 = Color.FromArgb(30, 30, 30);
-    private static readonly Color Line = Color.FromArgb(48, 48, 48);
+    private static readonly Color Surface = Color.FromArgb(14, 12, 19);
+    private static readonly Color Surface2 = Color.FromArgb(27, 21, 37);
+    private static readonly Color Line = Color.FromArgb(76, 51, 103);
     private static readonly Color White = Color.White;
-    private static readonly Color Muted = Color.FromArgb(155, 155, 155);
+    private static readonly Color Muted = Color.FromArgb(166, 155, 184);
 
-    private readonly Panel nav = new() { Dock = DockStyle.Left, Width = 196, BackColor = Color.FromArgb(14, 14, 14) };
-    private readonly Panel pageHost = new() { Dock = DockStyle.Fill, BackColor = Bg, Padding = new Padding(30, 24, 30, 24), AutoScroll = true };
+    private readonly Panel nav = new() { Dock = DockStyle.Left, Width = 156, BackColor = Color.FromArgb(9, 8, 13) };
+    private readonly Panel pageHost = new() { Dock = DockStyle.Fill, BackColor = Color.Transparent, Padding = new Padding(22, 18, 22, 18), AutoScroll = true };
     private readonly Label status = new() { AutoSize = true, ForeColor = Muted, Text = "READY" };
     private readonly Button launchButton = new() { Text = "PLAY  >", Width = 190, Height = 46 };
     private readonly TextBox username = new() { Text = "Player", Width = 260 };
@@ -43,7 +43,7 @@ public sealed class LauncherForm : Form
     private readonly FlowLayoutPanel downloadList = new() { Dock = DockStyle.Top, Height = 174, FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoScroll = true, BackColor = Surface };
     private readonly Dictionary<string, (Panel Row, Panel Fill, Label State)> downloadRows = new(StringComparer.OrdinalIgnoreCase);
     private readonly RichTextBox log = new() { ReadOnly = true, BackColor = Color.FromArgb(7, 7, 7), ForeColor = Color.FromArgb(220, 220, 220), BorderStyle = BorderStyle.None, Font = new Font("Consolas", 9.5f), Dock = DockStyle.Fill };
-    private readonly string settingsPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Plutana", "launcher.json");
+    private Image? launcherBackground;\n    private readonly string settingsPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Plutana", "launcher.json");
     private readonly List<VersionEntry> versions = new();
     private Process? activeProcess;
     private string corePath = "";
@@ -84,7 +84,7 @@ public sealed class LauncherForm : Form
         LoadVersions();
         ShowPage("Home");
         Shown += (_, _) => { Program.Log("Launcher window shown."); UpdateAvatar(username.Text); };
-        FormClosing += (_, _) => { SaveSettings(); controllerRefresh.Stop(); controllerService.Dispose(); };
+        FormClosing += (_, _) => { SaveSettings(); controllerRefresh.Stop(); controllerService.Dispose(); if (launcherBackground != null) { ImageAnimator.StopAnimate(launcherBackground, (_, _) => Invalidate()); launcherBackground.Dispose(); } };
         controllerRefresh.Tick += (_, _) => RefreshControllerStatus();
         controllerRefresh.Start();
     }
@@ -112,7 +112,7 @@ public sealed class LauncherForm : Form
 
         root.Controls.Add(pageHost);
         root.Controls.Add(nav);
-        var brand = new Label { Text = "PLUTANA", Font = new Font("Segoe UI", 20, FontStyle.Bold), ForeColor = White, AutoSize = true, Location = new Point(18, 24) };
+        var brand = new Label { Text = "PLUTANA", Font = new Font("Segoe UI", 17, FontStyle.Bold), ForeColor = White, AutoSize = true, Location = new Point(16, 24) };
         nav.Controls.Add(brand);
         AddNav("HOME", "Home", 82);
         AddNav("VERSIONS", "Versions", 130);
@@ -138,7 +138,7 @@ public sealed class LauncherForm : Form
 
     private void AddNav(string text, string page, int y)
     {
-        var b = new Button { Text = text, Tag = page, Location = new Point(12, y), Size = new Size(168, 38), TextAlign = ContentAlignment.MiddleLeft, FlatStyle = FlatStyle.Flat, BackColor = nav.BackColor, ForeColor = Muted, Font = new Font("Segoe UI", 8.5f, FontStyle.Bold), Cursor = Cursors.Hand, Padding = new Padding(12, 0, 0, 0) };
+        var b = new Button { Text = text, Tag = page, Location = new Point(10, y), Size = new Size(136, 36), TextAlign = ContentAlignment.MiddleLeft, FlatStyle = FlatStyle.Flat, BackColor = nav.BackColor, ForeColor = Muted, Font = new Font("Segoe UI", 8.5f, FontStyle.Bold), Cursor = Cursors.Hand, Padding = new Padding(10, 0, 0, 0) };
         b.FlatAppearance.BorderSize = 0;
         b.FlatAppearance.MouseOverBackColor = Surface2;
         b.Click += (_, _) => ShowPage(page);

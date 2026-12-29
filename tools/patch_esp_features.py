@@ -62,7 +62,7 @@ s=once(s,"public static boolean entityEsp = false, espPlayers = false, espMobs =
     public static boolean renderHealthTags=false, renderNameProtect=false, renderNameTags=false, renderNoHurtcam=false;
     public static boolean renderNoOverlay=false, renderNoWeather=false, renderPlayerFinder=false;
     public static boolean renderProphuntEsp=false, renderRadar=false, renderRemoteView=false, renderSearch=false;
-    public static boolean renderTrajectories=false, renderTrueSight=false;
+    public static boolean renderTrajectories=false, renderTrueSight=false, autoTool=false;
     public static boolean trajectoryHitPoint=true, espPlayerSkeleton=false, espMobSkeleton=false, espPlayerGlow=false, espMobGlow=false;\n    public static int espMobBoxMode=1, espGlowStrength=2;
     public static int trajectoryColor=0, espPlayerBoxMode=1, espPlayerColor=0;
     public static int hotkeyPlayerEsp=0, hotkeyMobEsp=0, hotkeyChestEsp=0, hotkeyItemEsp=0;
@@ -115,7 +115,7 @@ s=once(s,'espItems = Boolean.parseBoolean(p.getProperty("entity.items", "false")
             hotkeyNightVision=Integer.parseInt(p.getProperty("hotkey.nightVision","0"));
             hotkeyClearWeather=Integer.parseInt(p.getProperty("hotkey.clearWeather","0"));
             renderSearch=Boolean.parseBoolean(p.getProperty("render.search","false"));
-             renderTrajectories=Boolean.parseBoolean(p.getProperty("render.trajectories","false"));
+             renderTrajectories=Boolean.parseBoolean(p.getProperty("render.trajectories","false"));\\n            autoTool=Boolean.parseBoolean(p.getProperty("items.autoTool","false"));
             trajectoryHitPoint=Boolean.parseBoolean(p.getProperty("render.trajectoryHitPoint","true"));
             trajectoryColor=Math.max(0,Math.min(5,Integer.parseInt(p.getProperty("render.trajectoryColor","0"))));
             espPlayerSkeleton=Boolean.parseBoolean(p.getProperty("entity.playerSkeleton","false"));\n            espMobSkeleton=Boolean.parseBoolean(p.getProperty("entity.mobSkeleton","false"));\n            espPlayerGlow=Boolean.parseBoolean(p.getProperty("entity.playerGlow","false"));\n            espMobGlow=Boolean.parseBoolean(p.getProperty("entity.mobGlow","false"));\n            espMobBoxMode=Math.max(0,Math.min(1,Integer.parseInt(p.getProperty("entity.mobBoxMode","1"))));\\n            espGlowStrength=Math.max(1,Math.min(4,Integer.parseInt(p.getProperty("entity.glowStrength","2"))));
@@ -168,7 +168,7 @@ s=once(s,'p.setProperty("entity.items", Boolean.toString(espItems));',
         p.setProperty("hotkey.nightVision",Integer.toString(hotkeyNightVision));
         p.setProperty("hotkey.clearWeather",Integer.toString(hotkeyClearWeather));
         p.setProperty("render.search",Boolean.toString(renderSearch));
-        p.setProperty("render.trajectories",Boolean.toString(renderTrajectories));
+        p.setProperty("render.trajectories",Boolean.toString(renderTrajectories));\\n        p.setProperty("items.autoTool",Boolean.toString(autoTool));
         p.setProperty("render.trajectoryHitPoint",Boolean.toString(trajectoryHitPoint));
         p.setProperty("render.trajectoryColor",Integer.toString(trajectoryColor));
         p.setProperty("entity.playerSkeleton",Boolean.toString(espPlayerSkeleton));\n        p.setProperty("entity.mobSkeleton",Boolean.toString(espMobSkeleton));\n        p.setProperty("entity.playerGlow",Boolean.toString(espPlayerGlow));\n        p.setProperty("entity.mobGlow",Boolean.toString(espMobGlow));\n        p.setProperty("entity.mobBoxMode",Integer.toString(espMobBoxMode));\\n        p.setProperty("entity.glowStrength",Integer.toString(espGlowStrength));
@@ -265,7 +265,7 @@ u=once(u,
    ot("Chest ESP","Chest Tracers","Draw snap lines to detected storage",PlutanaSettings.espChestTracers,()->PlutanaSettings.espChestTracers=!PlutanaSettings.espChestTracers);
    t("Ore ESP","Outline nearby ores and ancient debris",PlutanaSettings.espOres,()->PlutanaSettings.espOres=!PlutanaSettings.espOres);
    t("Spawner ESP","Outline monster spawners",PlutanaSettings.espSpawners,()->PlutanaSettings.espSpawners=!PlutanaSettings.espSpawners);
-   t("Portal ESP","Outline portal blocks",PlutanaSettings.espPortals,()->PlutanaSettings.espPortals=!PlutanaSettings.espPortals);
+   t("Portal ESP","Outline portal blocks",PlutanaSettings.espPortals,()->PlutanaSettings.espPortals=!PlutanaSettings.espPortals);\\n   t("Auto Tool","Switch to the fastest suitable hotbar tool while mining",PlutanaSettings.autoTool,()->PlutanaSettings.autoTool=!PlutanaSettings.autoTool);
    a("Block ESP Range: "+PlutanaSettings.espBlockRange+" blocks","Cycle storage, ores, spawners and signs scan range",()->{int[] v={16,24,32,48,64};int i=0;while(i<v.length&&v[i]!=PlutanaSettings.espBlockRange)i++;PlutanaSettings.espBlockRange=v[(i+1)%v.length];});
     a("Entity ESP Range: "+PlutanaSettings.espEntityRange+" blocks","Cycle player and mob detection distance",()->{int[] v={32,48,64,96,128};int i=0;while(i<v.length&&v[i]!=PlutanaSettings.espEntityRange)i++;PlutanaSettings.espEntityRange=v[(i+1)%v.length];});
     a("Block Visual Range: "+PlutanaSettings.worldVisualRange+" blocks","Distance limit for the targeted block outline and X-ray",()->{int[] v={32,48,64,96,128};int i=0;while(i<v.length&&v[i]!=PlutanaSettings.worldVisualRange)i++;PlutanaSettings.worldVisualRange=v[(i+1)%v.length];PlutanaSettings.save();});
@@ -770,6 +770,31 @@ if "for(Entity target:ESP_RENDER_CACHE)" in h:
     h=h.replace("for(Entity target:ESP_RENDER_CACHE)","for(Entity target:mc.world.getAllEntities())",1)
 
 h=h[:render_open+1]+render_body+h[render_close:]
+
+auto_tool_method = r"""
+ private static void updateAutoTool(Minecraft mc){
+  if(!PlutanaSettings.autoTool||mc==null||mc.player==null||mc.world==null||
+   !mc.gameSettings.keyBindAttack.isKeyDown()||!(mc.objectMouseOver instanceof net.minecraft.util.math.BlockRayTraceResult))return;
+  net.minecraft.util.math.BlockPos pos=((net.minecraft.util.math.BlockRayTraceResult)mc.objectMouseOver).getPos();
+  net.minecraft.block.BlockState state=mc.world.getBlockState(pos);
+  if(state.isAir(mc.world,pos))return;
+  int bestSlot=mc.player.inventory.currentItem;
+  float bestScore=-1.0F;
+  for(int slot=0;slot<9;slot++){
+   net.minecraft.item.ItemStack stack=mc.player.inventory.getStackInSlot(slot);
+   if(stack==null||stack.isEmpty())continue;
+   float score=stack.getDestroySpeed(state)+(stack.canHarvestBlock(state)?100.0F:0.0F);
+   if(score>bestScore){bestScore=score;bestSlot=slot;}
+  }
+  if(bestSlot!=mc.player.inventory.currentItem)mc.player.inventory.currentItem=bestSlot;
+ }
+"""
+if "private static void updateAutoTool(Minecraft mc)" not in h:
+    marker=" public static void render(MatrixStack s){"
+    if h.count(marker)!=1: raise SystemExit("AutoTool could not locate HUD render method in generated hooks")
+    h=h.replace(marker,auto_tool_method+"\n"+marker,1)
+h=h.replace("  updateNightLighting(mc);","  updateNightLighting(mc);\n  updateAutoTool(mc);",1)
+
 hooks_path.write_text(h,encoding="utf-8")
 
 # Keep the real player stationary while Freecam reads the same physical key states.

@@ -13,7 +13,7 @@ internal sealed class ControllerService : IDisposable
     private IntPtr controller;
     private int activeIndex = -1;
     private bool enabled, w, a, s, d, attack, use;
-    private ushort previousButtons;
+    private uint previousButtons;
     private readonly Dictionary<string, bool> mappedHeld = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, int> bindings = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -147,10 +147,9 @@ internal sealed class ControllerService : IDisposable
 
                 ApplyKey(ref a, lx < -Deadzone, 0x41); ApplyKey(ref d, lx > Deadzone, 0x44);
                 ApplyKey(ref w, ly < -Deadzone, 0x57); ApplyKey(ref s, ly > Deadzone, 0x53);
-                ApplyKey(ref jump, Button(BUTTON_A), 0x20);
-                ApplyKey(ref sneak, Button(BUTTON_B), 0x10);
-                ApplyKey(ref inventory, Button(BUTTON_X), 0x45);
-                ApplyKey(ref drop, Button(BUTTON_Y), 0x51);
+                PollMappedActions();
+                PollCapture();
+                previousButtons = ReadButtonMask();
 
                 // SDL normalizes L2/R2 to 0..32767. They are never read as mouse-look axes.
                 float leftTrigger = NormalizeTrigger(SDL_GameControllerGetAxis(controller, AXIS_LEFT_TRIGGER));
@@ -158,18 +157,7 @@ internal sealed class ControllerService : IDisposable
                 ApplyMouse(ref use, leftTrigger >= TriggerThreshold, 1);
                 ApplyMouse(ref attack, rightTrigger >= TriggerThreshold, 0);
 
-                ushort buttons = 0;
-                if (Button(BUTTON_LEFT_SHOULDER)) buttons |= 0x0100;
-                if (Button(BUTTON_RIGHT_SHOULDER)) buttons |= 0x0200;
-                if (Button(BUTTON_DPAD_UP)) buttons |= 0x0001;
-                if (Button(BUTTON_DPAD_DOWN)) buttons |= 0x0002;
-                if (Button(BUTTON_DPAD_LEFT)) buttons |= 0x0004;
-                if (Button(BUTTON_DPAD_RIGHT)) buttons |= 0x0008;
-                if ((buttons & 0x0100) != 0 && (previousButtons & 0x0100) == 0) MouseWheel(-120);
-                if ((buttons & 0x0200) != 0 && (previousButtons & 0x0200) == 0) MouseWheel(120);
-                if ((buttons & 0x0001) != 0 && (previousButtons & 0x0001) == 0) MouseWheel(120);
-                if ((buttons & 0x0002) != 0 && (previousButtons & 0x0002) == 0) MouseWheel(-120);
-                previousButtons = buttons;
+                // Hotbar and utility buttons are handled by the remappable action table.
 
                 int mx = Math.Abs(rx) < Deadzone ? 0 : (int)(rx * LookSensitivity * 7);
                 int my = Math.Abs(ry) < Deadzone ? 0 : (int)(ry * LookSensitivity * 7 * (InvertLookY ? -1 : 1));
@@ -207,10 +195,10 @@ internal sealed class ControllerService : IDisposable
     }
     public static string GetButtonName(int button) => button >= 0 && button < ButtonNames.Length ? ButtonNames[button] : "Unassigned";
 
-    private ushort ReadButtonMask()
+    private uint ReadButtonMask()
     {
-        ushort mask = 0;
-        for (int i = 0; i <= 15; i++) if (Button(i)) mask |= (ushort)(1 << i);
+        uint mask = 0;
+        for (int i = 0; i <= 20; i++) if (Button(i)) mask |= 1u << i;
         return mask;
     }
 
@@ -223,7 +211,7 @@ internal sealed class ControllerService : IDisposable
         {
             if (!Button(i)) continue;
             anyDown = true;
-            if ((previousButtons & (1 << i)) == 0) pressed = i;
+            if ((previousButtons & (1u << i)) == 0) pressed = i;
         }
         if (!anyDown) captureArmed = true;
         else if (captureArmed && pressed >= 0)

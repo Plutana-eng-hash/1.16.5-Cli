@@ -126,6 +126,26 @@ jobs:
           print("Verified multiplayer button, server permission method, and online-chat permission field in Minecraft source.")
           PY
           python ../tools/fix_loading_screen.py
+          # Validate the compact dark-purple UI and a real packaged animated atlas before compiling.
+          python - <<'PY'
+          from pathlib import Path
+          from PIL import Image, ImageChops
+          root = Path("src/main/java/com/plutana/client")
+          menu = (root / "PlutanaScreen.java").read_text(encoding="utf-8")
+          loading = (root / "PlutanaLoadingScreen.java").read_text(encoding="utf-8")
+          assert "Math.min(480,width-16)" in menu and "Math.min(280,height-16)" in menu, "Menu is not the compact landscape layout"
+          assert 'String[] names={"HUD","MARKS","WORLD","ESP","PERF"};' in menu, "Menu must have exactly five tabs"
+          assert "HUD MODULES" in menu and "BLOCK HIGHLIGHTS" in menu and "ENTITY ESP" in menu, "Collapsible setting groups are missing"
+          assert "0xF009080E" in menu and "0x806D35B8" in menu, "Black/purple menu palette is missing"
+          assert "DynamicTexture" not in loading and "bindTexture(ATLAS)" in loading, "Loading atlas must use the normal resource manager"
+          atlas_path = Path("src/main/resources/assets/plutana_client/textures/gui/loading_background_atlas.png")
+          atlas = Image.open(atlas_path).convert("RGB")
+          assert atlas.size == (2304, 3648), f"Unexpected loading atlas size: {atlas.size}"
+          frame_a = atlas.crop((0, 0, 384, 192))
+          frame_b = atlas.crop((384, 0, 768, 192))
+          assert ImageChops.difference(frame_a, frame_b).getbbox() is not None, "Loading atlas frames are identical; animation is not moving"
+          print("Verified compact five-tab UI, collapsible groups, black/purple palette, and animated loading atlas.")
+          PY
           test -f src/main/java/com/plutana/client/PlutanaScreen.java
           test -f src/main/java/com/plutana/client/PlutanaLoadingScreen.java
           grep -q "plutanaDirtMenuBackground" $(find src/main/java -name MainMenuScreen.java)

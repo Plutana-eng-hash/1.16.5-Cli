@@ -249,14 +249,46 @@ internal sealed class ControllerService : IDisposable
         }
         public static List<string> GetHidGamepadNames()
         {
-            var names=new List<string>();uint count=0;GetRawInputDeviceList(IntPtr.Zero,ref count,(uint)Marshal.SizeOf<RAWINPUTDEVICELIST>());
+            var names=new List<string>();
+            // Read Windows' own Plug-and-Play friendly names (including Bluetooth names
+            // such as "Wireless Controller" and "Xbox Wireless Controller").
+            try
+            {
+                Type? locatorType=Type.GetTypeFromProgID("WbemScripting.SWbemLocator");
+                if(locatorType!=null)
+                {
+                    dynamic locator=Activator.CreateInstance(locatorType)!;
+                    dynamic service=locator.ConnectServer(".", @"root\\cimv2");
+                    dynamic devices=service.ExecQuery("SELECT Name, PNPDeviceID FROM Win32_PnPEntity");
+                    foreach(dynamic device in devices)
+                    {
+                        string name=Convert.ToString(device.Name)??"";
+                        string id=Convert.ToString(device.PNPDeviceID)??"";
+                        bool sony=id.Contains("VID_054C",StringComparison.OrdinalIgnoreCase);
+                        bool xbox=id.Contains("VID_045E",StringComparison.OrdinalIgnoreCase);
+                        if((sony||xbox)&&!string.IsNullOrWhiteSpace(name)&&!names.Contains(name,StringComparer.OrdinalIgnoreCase))
+                            names.Add(name);
+                    }
+                    if(Marshal.IsComObject(devices))Marshal.FinalReleaseComObject(devices);
+                    if(Marshal.IsComObject(service))Marshal.FinalReleaseComObject(service);
+                    if(Marshal.IsComObject(locator))Marshal.FinalReleaseComObject(locator);
+                }
+            }
+            catch(Exception ex){Program.Log("Windows Bluetooth/PnP name lookup unavailable: "+ex.Message);}
+            uint count=0;GetRawInputDeviceList(IntPtr.Zero,ref count,(uint)Marshal.SizeOf<RAWINPUTDEVICELIST>());
             if(count==0)return names;IntPtr mem=Marshal.AllocHGlobal((int)(count*(uint)Marshal.SizeOf<RAWINPUTDEVICELIST>()));
             try{uint got=count;if(GetRawInputDeviceList(mem,ref got,(uint)Marshal.SizeOf<RAWINPUTDEVICELIST>())==(uint)-1)return names;
                 int size=Marshal.SizeOf<RAWINPUTDEVICELIST>();
                 for(int i=0;i<got;i++){var d=Marshal.PtrToStructure<RAWINPUTDEVICELIST>(IntPtr.Add(mem,i*size));if(d.dwType!=RIM_TYPEHID)continue;
                     string path=GetDeviceName(d.hDevice);if(string.IsNullOrWhiteSpace(path))continue;
                     if(path.Contains("IG_",StringComparison.OrdinalIgnoreCase)||path.Contains("VID_045E",StringComparison.OrdinalIgnoreCase)||path.Contains("VID_054C",StringComparison.OrdinalIgnoreCase)||path.Contains("VID_057E",StringComparison.OrdinalIgnoreCase)||path.Contains("VID_28DE",StringComparison.OrdinalIgnoreCase))
-                    {string label=path.Contains("VID_054C",StringComparison.OrdinalIgnoreCase)?"PlayStation HID controller (Sony)":path.Contains("VID_045E",StringComparison.OrdinalIgnoreCase)?"Xbox HID controller (Microsoft)":"HID game controller";if(!names.Contains(label))names.Add(label);}
+                    {
+                        bool sony=path.Contains("VID_054C",StringComparison.OrdinalIgnoreCase);
+                        bool xbox=path.Contains("VID_045E",StringComparison.OrdinalIgnoreCase);
+                        bool alreadyNamed=names.Any(n=>sony?(n.Contains("Wireless Controller",StringComparison.OrdinalIgnoreCase)||n.Contains("DualSense",StringComparison.OrdinalIgnoreCase)||n.Contains("DualShock",StringComparison.OrdinalIgnoreCase)):xbox?n.Contains("Xbox",StringComparison.OrdinalIgnoreCase):false);
+                        string label=sony?"Sony PlayStation controller (HID)":xbox?"Xbox HID controller (Microsoft)":"HID game controller";
+                        if(!alreadyNamed&&!names.Contains(label))names.Add(label);
+                    }
                 }}finally{Marshal.FreeHGlobal(mem);}return names;
         }
         private static string GetDeviceName(IntPtr h)
@@ -286,7 +318,7 @@ internal sealed class ControllerService : IDisposable
         }
         private static void ParseHidReport(byte[] d)
         {
-            int o=d[0]==0x31?2:d[0]==0x01?1:0;if(d.Length<o+9)return;
+            int o=d[0]==0x31?3:d[0]==0x01?1:0;if(d.Length<o+9)return;
             byte hat=(byte)(d[o+4]&0x0f),face=d[o+4],b2=d[o+5],b3=d[o+6];
             uint mask=0;
             if((face&0x10)!=0)mask|=1u<<0;if((face&0x20)!=0)mask|=1u<<1;if((face&0x40)!=0)mask|=1u<<2;if((face&0x80)!=0)mask|=1u<<3;

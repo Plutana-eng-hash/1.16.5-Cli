@@ -215,12 +215,12 @@ if "private static void renderFovCircle(MatrixStack matrices)" not in hooks:
     marker = " private static void updateNightLighting(Minecraft mc){"
     if marker not in hooks: raise SystemExit("Could not find HUD hook insertion point for FOV circle")
     hooks = hooks.replace(marker, circle_method + marker, 1)
-render_match = re.search(r"public static void render\\s*\\(\\s*MatrixStack\\s+(\\w+)[^)]*\\)", hooks)
+render_match = re.search(r"public static void render\s*\(\s*MatrixStack\s+(\w+)[^)]*\)", hooks)
 if not render_match:
     raise SystemExit("Could not locate PlutanaHooks.render(MatrixStack) HUD callback")
 if "renderFovCircle(" not in hooks[render_match.end():render_match.end()+1200]:
     op, cl = method_bounds(hooks, render_match)
-    hooks = hooks[:cl] + "\\n  renderFovCircle(" + render_match.group(1) + ");\\n " + hooks[cl:]
+    hooks = hooks[:cl] + "\n  renderFovCircle(" + render_match.group(1) + ");\n " + hooks[cl:]
 hooks = hooks.replace("  updateNightLighting(mc);\n  long tick=mc.player.ticksExisted;",
                       "  updateNightLighting(mc);\n  updateCombat(mc);\n  updateExtraCombat(mc);\n  long tick=mc.player.ticksExisted;", 1)
 hooks = hooks.replace(

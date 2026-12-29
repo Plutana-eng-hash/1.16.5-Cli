@@ -138,7 +138,20 @@ internal sealed class ControllerService : IDisposable
                     CloseController();
                     OpenFirstController();
                 }
-                if (!Enabled || !IsMinecraftForeground() || controller == IntPtr.Zero)
+                if (controller == IntPtr.Zero)
+                {
+                    ReleaseAll();
+                    return;
+                }
+                // Button capture must work while the launcher is foreground, even before Minecraft starts.
+                if (CaptureAction != null)
+                {
+                    PollCapture();
+                    previousButtons = ReadButtonMask();
+                    ReleaseAll();
+                    return;
+                }
+                if (!Enabled || !IsMinecraftForeground())
                 {
                     ReleaseAll();
                     return;
@@ -151,10 +164,7 @@ internal sealed class ControllerService : IDisposable
 
                 ApplyKey(ref a, lx < -Deadzone, 0x41); ApplyKey(ref d, lx > Deadzone, 0x44);
                 ApplyKey(ref w, ly < -Deadzone, 0x57); ApplyKey(ref s, ly > Deadzone, 0x53);
-                bool capturing = CaptureAction != null;
-                PollCapture();
-                if (!capturing) PollMappedActions();
-                previousButtons = ReadButtonMask();
+                PollMappedActions();
 
                 // SDL normalizes L2/R2 to 0..32767. They are never read as mouse-look axes.
                 float leftTrigger = NormalizeTrigger(SDL_GameControllerGetAxis(controller, AXIS_LEFT_TRIGGER));

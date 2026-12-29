@@ -109,6 +109,8 @@ hooks=hooks[:op+1]+body+hooks[cl:]
 hooks=hooks.replace("int scanInterval=PlutanaSettings.lowUpdateRate?12:4;","int scanInterval=PlutanaSettings.lowUpdateRate?12:(PlutanaSettings.performanceProfile==2?12:(PlutanaSettings.performanceProfile==1?4:2));",1)
 hooks=hooks.replace("long tick=mc.player.ticksExisted;int scanInterval=",
                     "if(espCacheWorld!=mc.world){ESP_RENDER_CACHE.clear();espCacheWorld=mc.world;lastEspTick=-1L;}long tick=mc.player.ticksExisted;int scanInterval=",1)
+# Remove the exact orphaned fragment emitted by an earlier partial patch.
+hooks=re.sub(r"(?m)^\\s*ting\\(\\);\\s*\\n","",hooks)
 hooks_path.write_text(hooks,encoding="utf-8")
 
 screen=screen_path.read_text(encoding="utf-8")

@@ -3,6 +3,7 @@ using System.Reflection;
 using System.Text.Json;
 using System.Text;
 using System.Text.RegularExpressions;
+using System.Drawing.Drawing2D;
 
 namespace PlutanaLauncher;
 
@@ -545,10 +546,37 @@ public sealed class LauncherForm : Form
         var l = MakeLabel(text, 8, true, Muted); l.Location = new Point(22, y); p.Controls.Add(l); y += 22;
     }
 
+    private static GraphicsPath RoundedRectangle(Rectangle bounds, int radius)
+    {
+        int d = radius * 2;
+        var path = new GraphicsPath();
+        path.AddArc(bounds.X, bounds.Y, d, d, 180, 90);
+        path.AddArc(bounds.Right - d, bounds.Y, d, d, 270, 90);
+        path.AddArc(bounds.Right - d, bounds.Bottom - d, d, d, 0, 90);
+        path.AddArc(bounds.X, bounds.Bottom - d, d, d, 90, 90);
+        path.CloseFigure();
+        return path;
+    }
+
     private Panel Card(int x, int y, int width, int height)
     {
         var p = new Panel { Location = new Point(x, y), Size = new Size(width, height), BackColor = Surface, Padding = new Padding(1) };
-        p.Paint += (_, e) => { using var pen = new Pen(Line); e.Graphics.DrawRectangle(pen, 0, 0, p.Width - 1, p.Height - 1); };
+        void Shape()
+        {
+            p.Region?.Dispose();
+            using var regionPath = RoundedRectangle(new Rectangle(0, 0, p.Width, p.Height), 13);
+            p.Region = new Region(regionPath);
+            p.Invalidate();
+        }
+        p.Paint += (_, e) =>
+        {
+            e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+            using var path = RoundedRectangle(new Rectangle(1, 1, p.Width - 3, p.Height - 3), 13);
+            using var pen = new Pen(Line);
+            e.Graphics.DrawPath(pen, path);
+        };
+        p.Resize += (_, _) => Shape();
+        Shape();
         return p;
     }
 
@@ -730,7 +758,17 @@ public sealed class LauncherForm : Form
     private static Button MakeButton(string text, Color back, Color fore, int width, int height)
     {
         var b = new Button { Text = text, Width = width, Height = height, BackColor = back, ForeColor = fore, FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 8.5f, FontStyle.Bold), Cursor = Cursors.Hand };
-        b.FlatAppearance.BorderSize = 0; b.FlatAppearance.MouseOverBackColor = ControlPaint.Light(back, .12f); return b;
+        b.FlatAppearance.BorderSize = 0;
+        b.FlatAppearance.MouseOverBackColor = ControlPaint.Light(back, .12f);
+        void ShapeButton()
+        {
+            b.Region?.Dispose();
+            using var path = RoundedRectangle(new Rectangle(0, 0, b.Width, b.Height), 8);
+            b.Region = new Region(path);
+        }
+        b.Resize += (_, _) => ShapeButton();
+        ShapeButton();
+        return b;
     }
 
     private static void StyleButton(Button b, Color back, Color fore) { b.BackColor = back; b.ForeColor = fore; b.FlatStyle = FlatStyle.Flat; b.FlatAppearance.BorderSize = 0; b.Cursor = Cursors.Hand; }

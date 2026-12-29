@@ -16,8 +16,8 @@ public sealed class LauncherForm : Form
     private static readonly Color White = Color.White;
     private static readonly Color Muted = Color.FromArgb(166, 155, 184);
 
-    private readonly Panel nav = new() { Dock = DockStyle.Left, Width = 184, BackColor = Color.FromArgb(9, 8, 13) };
-    private readonly Panel pageHost = new() { Dock = DockStyle.Fill, BackColor = Color.Transparent, Padding = new Padding(24, 18, 24, 18), AutoScroll = true };
+    private readonly Panel nav = new() { Width = 184, BackColor = Color.FromArgb(9, 8, 13) };
+    private readonly Panel pageHost = new() { BackColor = Color.Transparent, Padding = new Padding(24, 18, 24, 18), AutoScroll = true };
     private readonly Label status = new() { AutoSize = true, ForeColor = Muted, Text = "READY" };
     private readonly Button launchButton = new() { Text = "PLAY  >", Width = 190, Height = 46 };
     private readonly TextBox username = new() { Text = "Player", Width = 260 };
@@ -151,10 +151,22 @@ public sealed class LauncherForm : Form
         titleBar.Controls.Add(minimize); titleBar.Controls.Add(close);
         titleBar.Resize += (_, _) => { status.Left = titleBar.Width - 205; minimize.Left = titleBar.Width - 90; close.Left = titleBar.Width - 46; };
 
-        // Make the animated PictureBox the parent of every transparent UI layer.
-        // WinForms transparent controls reveal their parent, not a sibling PictureBox.
+        // Use explicit, non-overlapping bounds for the sidebar and page area.
+        // Dock=Fill combined with BringToFront caused pageHost to occupy the
+        // sidebar's space, so page controls were rendered underneath navigation.
         backgroundView.Controls.Add(pageHost);
         backgroundView.Controls.Add(nav);
+        void LayoutShell()
+        {
+            int top = titleBar.Bottom;
+            int sidebarWidth = Math.Min(nav.Width, Math.Max(0, backgroundView.ClientSize.Width / 3));
+            nav.SetBounds(0, top, sidebarWidth, Math.Max(0, backgroundView.ClientSize.Height - top));
+            pageHost.SetBounds(sidebarWidth, top,
+                Math.Max(0, backgroundView.ClientSize.Width - sidebarWidth),
+                Math.Max(0, backgroundView.ClientSize.Height - top));
+        }
+        backgroundView.Resize += (_, _) => LayoutShell();
+        LayoutShell();
         pageHost.BringToFront();
         nav.BringToFront();
         titleBar.BringToFront();

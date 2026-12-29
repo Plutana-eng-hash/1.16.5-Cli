@@ -329,13 +329,14 @@ h=once(h,"public static void renderEntityEsp(MatrixStack matrices, net.minecraft
    BlockPos pos=new BlockPos(x,y,z);
    if(!mc.world.isBlockLoaded(pos))continue;
    net.minecraft.block.Block block=mc.world.getBlockState(pos).getBlock();
-   boolean chest=block instanceof AbstractChestBlock;
-   boolean trapped=block instanceof TrappedChestBlock;
+   net.minecraft.util.ResourceLocation blockId=net.minecraft.util.registry.Registry.BLOCK.getKey(block);
+   String blockName=blockId==null?\"\":blockId.getPath();
+   boolean trapped=block instanceof TrappedChestBlock||\"trapped_chest\".equals(blockName);
+   boolean chest=block instanceof AbstractChestBlock||trapped||\"chest\".equals(blockName);
    boolean ender=block instanceof EnderChestBlock;
    boolean other=block instanceof BarrelBlock||block instanceof ShulkerBoxBlock;
    boolean holiday=chest&&isHolidayChest(mc,pos);
-   boolean storage=PlutanaSettings.espChests&&
-    ((chest&&(!trapped||PlutanaSettings.espTrappedChests)&&(!holiday||PlutanaSettings.espHolidayChests))||
+   boolean storage=((chest&&((trapped&&PlutanaSettings.espTrappedChests)||(!trapped&&PlutanaSettings.espChests&&(!holiday||PlutanaSettings.espHolidayChests))))||
      (ender&&PlutanaSettings.espEnderChests)||(other&&PlutanaSettings.espOtherContainers));
    net.minecraft.util.ResourceLocation blockId=net.minecraft.util.registry.Registry.BLOCK.getKey(block);
    String blockName=blockId==null?"":blockId.getPath();
@@ -410,9 +411,11 @@ h=once(h,
    if(voxel==null||voxel.isEmpty())continue;
    net.minecraft.util.math.AxisAlignedBB shape=voxel.getBoundingBox();
    net.minecraft.util.math.AxisAlignedBB box=shape.offset(pos.getX()-view.x,pos.getY()-view.y,pos.getZ()-view.z).grow(0.015D);
-   boolean chest=state.getBlock() instanceof AbstractChestBlock;
+   net.minecraft.util.ResourceLocation blockId=net.minecraft.util.registry.Registry.BLOCK.getKey(state.getBlock());
+   String blockName=blockId==null?\"\":blockId.getPath();
+   boolean trapped=state.getBlock() instanceof TrappedChestBlock||\"trapped_chest\".equals(blockName);
+   boolean chest=state.getBlock() instanceof AbstractChestBlock||trapped||\"chest\".equals(blockName);
    boolean holiday=chest&&PlutanaSettings.espHolidayChests&&isHolidayChest(mc,pos);
-   boolean trapped=state.getBlock() instanceof TrappedChestBlock;
    boolean ender=state.getBlock() instanceof EnderChestBlock;
    boolean container=state.getBlock() instanceof BarrelBlock||state.getBlock() instanceof ShulkerBoxBlock;
    net.minecraft.util.ResourceLocation blockId=net.minecraft.util.registry.Registry.BLOCK.getKey(state.getBlock());

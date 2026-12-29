@@ -214,7 +214,7 @@ u = u.replace(row_pattern, row_updated)
 rows_anchor = 'private final List<Row> rows=new ArrayList<Row>();'
 if u.count(rows_anchor) != 1:
     raise SystemExit("Expandable menu: rows field anchor mismatch")
-u = u.replace(rows_anchor, rows_anchor + ' private final Set<String> expandedRows=new HashSet<String>();')
+u = u.replace(rows_anchor, rows_anchor + ' private static final Set<String> expandedRows=new HashSet<String>();')
 methods_anchor = 'private void a(String n,String d,Runnable r){rows.add(new Row(n,d,false,false,r));}'
 methods_added = methods_anchor + '''
  private void ot(String parent,String n,String d,boolean v,Runnable r){Row q=new Row(n,d,true,v,r);q.parent=parent;rows.add(q);}

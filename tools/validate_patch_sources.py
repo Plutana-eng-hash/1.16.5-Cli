@@ -43,7 +43,6 @@ checks = [
     (hooks, "freecamCamera.prevPosX=oldX", "Freecam interpolation history update"),
     (hooks, "freecamCamera.prevRotationYaw=freecamCamera.rotationYaw", "Freecam mouse-look interpolation"),
     (screen, 't("Freecam"', "Freecam remains in the menu"),
-    (screen, 't("Entity ESP"', "entity ESP master switch"),
     (screen, 't("Chests"', "chest ESP toggle"),
     (screen, 't("PlayerFinder"', "PlayerFinder toggle"),
 

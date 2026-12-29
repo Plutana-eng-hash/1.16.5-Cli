@@ -325,7 +325,7 @@ if u.count(click_old) != 1:
     raise SystemExit("Expandable menu: click handler anchor mismatch")
 u = u.replace(click_old, click_new)
 toggle_draw = 'if(r.type==0){int sx=contentR-58;AbstractGui.fill(m,sx,ry+11,sx+39,ry+31,r.on?0xFF8D55C7:0xFF292431);AbstractGui.fill(m,r.on?sx+21:sx+3,ry+13,r.on?sx+35:sx+17,ry+29,0xFFF4F0FA);}'
-toggle_draw_new = 'if(r.type==0){if(hasChildren(r))label(m,expandedRows.contains(r.n)?"v":">",contentR-84,ry+16,MUTED);int sx=contentR-58;AbstractGui.fill(m,sx,ry+11,sx+39,ry+31,r.on?0xFF42B9C8:0xFF34495C);AbstractGui.fill(m,r.on?sx+21:sx+3,ry+13,r.on?sx+35:sx+17,ry+29,0xFFF4FAFF);}'
+toggle_draw_new = 'if(r.type==0){if(hasChildren(r))label(m,expandedRows.contains(r.n)?"v":">",contentR-84,ry+16,MUTED);int sx=contentR-58;AbstractGui.fill(m,sx,ry+11,sx+39,ry+31,r.on?0xFF8D55C7:0xFF292431);AbstractGui.fill(m,r.on?sx+21:sx+3,ry+13,r.on?sx+35:sx+17,ry+29,0xFFF4F0FA);}'
 if u.count(toggle_draw) != 1:
     raise SystemExit("Expandable menu: toggle renderer anchor mismatch")
 u = u.replace(toggle_draw, toggle_draw_new)

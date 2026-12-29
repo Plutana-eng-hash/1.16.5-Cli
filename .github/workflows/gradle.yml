@@ -12,7 +12,7 @@ permissions:
 # Keep only the newest client build active; older commits must not publish stale JARs.
 concurrency:
   group: plutana-client-build-v2-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   build-client:

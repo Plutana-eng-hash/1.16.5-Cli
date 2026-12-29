@@ -16,8 +16,8 @@ public sealed class LauncherForm : Form
     private static readonly Color White = Color.White;
     private static readonly Color Muted = Color.FromArgb(166, 155, 184);
 
-    private readonly Panel nav = new() { Dock = DockStyle.Left, Width = 176, BackColor = Color.FromArgb(9, 8, 13) };
-    private readonly Panel pageHost = new() { Dock = DockStyle.Fill, BackColor = Color.Transparent, Padding = new Padding(22, 18, 22, 18), AutoScroll = true };
+    private readonly Panel nav = new() { Dock = DockStyle.Left, Width = 184, BackColor = Color.FromArgb(9, 8, 13) };
+    private readonly Panel pageHost = new() { Dock = DockStyle.Fill, BackColor = Color.Transparent, Padding = new Padding(24, 18, 24, 18), AutoScroll = true };
     private readonly Label status = new() { AutoSize = true, ForeColor = Muted, Text = "READY" };
     private readonly Button launchButton = new() { Text = "PLAY  >", Width = 190, Height = 46 };
     private readonly TextBox username = new() { Text = "Player", Width = 260 };
@@ -37,7 +37,7 @@ public sealed class LauncherForm : Form
     private readonly TrackBar controllerTrigger = new() { Minimum = 5, Maximum = 90, Value = 35, TickFrequency = 5, Width = 260 };
     private readonly CheckBox invertLookY = new() { Text = "Invert right stick Y", AutoSize = true, ForeColor = White, BackColor = Surface };
     private readonly Label controllerDevice = new() { AutoSize = true, ForeColor = Muted, Text = "Scanning connected devices..." };
-    private readonly FlowLayoutPanel controllerBindingsPanel = new() { FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoScroll = true, BackColor = Surface, Width = 730, Height = 410 };
+    private readonly FlowLayoutPanel controllerBindingsPanel = new() { FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoScroll = true, BackColor = Surface, Width = 730, Height = 410, Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
     private readonly Label controllerCaptureStatus = new() { AutoSize = true, ForeColor = Color.FromArgb(190, 150, 255), Text = "Select CHANGE, then press a controller button." };
     private readonly Dictionary<string, Button> controllerBindingButtons = new(StringComparer.OrdinalIgnoreCase);
     private readonly ControllerService controllerService = new();
@@ -73,8 +73,8 @@ public sealed class LauncherForm : Form
         Text = "Plutana Launcher";
         Program.Log("LauncherForm constructor entered.");
         StartPosition = FormStartPosition.CenterScreen;
-        MinimumSize = new Size(980, 650);
-        Size = new Size(1120, 740);
+        MinimumSize = new Size(1180, 700);
+        Size = new Size(1380, 820);
         BackColor = Bg;
         ForeColor = White;
         Font = new Font("Segoe UI", 9.5f);
@@ -519,7 +519,7 @@ public sealed class LauncherForm : Form
         var deviceCard = Card(0, 76, 780, 108); pageHost.Controls.Add(deviceCard);
         var deviceTitle = MakeLabel("DETECTED DEVICE", 8, true, Muted); deviceTitle.Location = new Point(22, 16); deviceCard.Controls.Add(deviceTitle);
         controllerDevice.Location = new Point(22, 43); deviceCard.Controls.Add(controllerDevice);
-        var refresh = MakeButton("SCAN AGAIN", Surface2, White, 120, 34); refresh.Location = new Point(630, 36);
+        var refresh = MakeButton("SCAN AGAIN", Surface2, White, 120, 34); refresh.Location = new Point(deviceCard.Width - 142, 36); refresh.Anchor = AnchorStyles.Top | AnchorStyles.Right;
         refresh.Click += (_, _) => RefreshControllerStatus(); deviceCard.Controls.Add(refresh);
 
         var controls = Card(0, 198, 780, 260); pageHost.Controls.Add(controls);
@@ -539,7 +539,7 @@ public sealed class LauncherForm : Form
         var mapping = Card(0, 476, 780, 520); pageHost.Controls.Add(mapping);
         var mapTitle = MakeLabel("CUSTOM BUTTON MAPPING", 8, true, Muted); mapTitle.Location = new Point(22, 16); mapping.Controls.Add(mapTitle);
         var reset = MakeButton("RESET DEFAULTS", Surface2, White, 142, 32);
-        reset.Location = new Point(610, 10);
+        reset.Location = new Point(mapping.Width - 164, 10); reset.Anchor = AnchorStyles.Top | AnchorStyles.Right;
         reset.Click += (_, _) =>
         {
             controllerService.CancelCapture();
@@ -551,6 +551,9 @@ public sealed class LauncherForm : Form
         mapping.Controls.Add(reset);
         controllerCaptureStatus.Location = new Point(22, 43); mapping.Controls.Add(controllerCaptureStatus);
         controllerBindingsPanel.Location = new Point(22, 72);
+        controllerBindingsPanel.Width = mapping.ClientSize.Width - 44;
+        controllerBindingsPanel.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+        mapping.Resize += (_, _) => { controllerBindingsPanel.Width = mapping.ClientSize.Width - 44; RefreshBindingRows(); };
         mapping.Controls.Add(controllerBindingsPanel);
         var note = MakeLabel("Extra actions include sprint, swap hands, chat, pause, perspective, pick block, optional attack/use buttons, HUD toggle and screenshot. Leave optional buttons unassigned to keep L2/R2 as your primary attack/use controls.", 8.2f, false, Muted);
         note.MaximumSize = new Size(760, 0); note.Location = new Point(2, 1008); pageHost.Controls.Add(note);
@@ -565,13 +568,13 @@ public sealed class LauncherForm : Form
         controllerBindingButtons.Clear();
         foreach (var binding in controllerService.Bindings.OrderBy(x => Array.IndexOf(ControllerActionOrder, x.Key)))
         {
-            var row = new Panel { Width = 690, Height = 38, BackColor = Surface2, Margin = new Padding(0, 0, 0, 5) };
+            var row = new Panel { Width = Math.Max(690, controllerBindingsPanel.ClientSize.Width - 24), Height = 38, BackColor = Surface2, Margin = new Padding(0, 0, 0, 5), Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
             var label = MakeLabel(binding.Key, 8.5f, true, White);
-            label.Location = new Point(12, 9); label.Width = 350; row.Controls.Add(label);
+            label.Location = new Point(12, 9); label.Width = Math.Max(250, row.Width - 440); label.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right; row.Controls.Add(label);
             var current = MakeLabel(ControllerService.GetButtonName(binding.Value), 8, false, Muted);
-            current.Location = new Point(370, 10); current.Width = 180; row.Controls.Add(current);
+            current.Location = new Point(Math.Max(370, row.Width - 300), 10); current.Width = 180; current.Anchor = AnchorStyles.Top | AnchorStyles.Right; row.Controls.Add(current);
             var change = MakeButton("CHANGE", Surface, Color.FromArgb(205, 180, 255), 100, 28);
-            change.Location = new Point(575, 5);
+            change.Location = new Point(row.Width - 115, 5); change.Anchor = AnchorStyles.Top | AnchorStyles.Right;
             change.Click += (_, _) =>
             {
                 controllerService.BeginCapture(binding.Key);
@@ -631,7 +634,8 @@ public sealed class LauncherForm : Form
 
     private Panel Card(int x, int y, int width, int height)
     {
-        var p = new Panel { Location = new Point(x, y), Size = new Size(width, height), BackColor = Surface, Padding = new Padding(1) };
+        var responsiveWidth = Math.Max(width, pageHost.ClientSize.Width - pageHost.Padding.Horizontal - 8);
+        var p = new Panel { Location = new Point(x, y), Size = new Size(responsiveWidth, height), BackColor = Surface, Padding = new Padding(1), Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
         void Shape()
         {
             p.Region?.Dispose();

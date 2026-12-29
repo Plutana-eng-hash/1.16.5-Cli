@@ -148,7 +148,7 @@ internal sealed class ControllerService : IDisposable
         }
     }
 
-    private bool Button(int index) => SDL_GameControllerGetButton(controller, (byte)index) != 0;
+    private bool Button(int index) => SDL_GameControllerGetButton(controller, index) != 0;
     private void OpenFirstController()
     {
         int count = SDL_NumJoysticks();
@@ -245,7 +245,7 @@ internal sealed class ControllerService : IDisposable
     [DllImport("SDL2.dll", CallingConvention=CallingConvention.Cdecl)] private static extern IntPtr SDL_GameControllerName(IntPtr gameController);
     [DllImport("SDL2.dll", CallingConvention=CallingConvention.Cdecl)] private static extern IntPtr SDL_GameControllerNameForIndex(int joystickIndex);
     [DllImport("SDL2.dll", CallingConvention=CallingConvention.Cdecl)] private static extern short SDL_GameControllerGetAxis(IntPtr gameController, int axis);
-    [DllImport("SDL2.dll", CallingConvention=CallingConvention.Cdecl)] private static extern byte SDL_GameControllerGetButton(IntPtr gameController, byte button);
+    [DllImport("SDL2.dll", CallingConvention=CallingConvention.Cdecl)] private static extern byte SDL_GameControllerGetButton(IntPtr gameController, int button);
     [DllImport("SDL2.dll", CallingConvention=CallingConvention.Cdecl, CharSet=CharSet.Ansi)] private static extern int SDL_GameControllerAddMappingsFromFile([MarshalAs(UnmanagedType.LPUTF8Str)] string file);
     [DllImport("SDL2.dll", CallingConvention=CallingConvention.Cdecl)] private static extern IntPtr SDL_GetError();
     [DllImport("user32.dll")] private static extern uint SendInput(uint n, INPUT[] inputs, int size);

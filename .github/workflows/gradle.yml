@@ -170,12 +170,28 @@ jobs:
           test -f src/main/java/com/plutana/client/PlutanaScreen.java
           test -f src/main/java/com/plutana/client/PlutanaLoadingScreen.java
 
+      # Reuse the final standalone JAR when none of its inputs changed.
+      # A source/script/resource change automatically produces a new cache key.
+      - name: Restore compiled Plutana 1.16.5 client JAR
+        id: client-jar-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: dist/game/versions/Plutana-1.16.5
+          key: plutana-client-jar-v1-a5379686-${{ runner.os }}-${{ hashFiles('tools/**', 'src/main/resources/**', 'src/main/java/**', '.github/workflows/gradle.yml') }}
       - name: Compile and install the modified standalone client
+        if: steps.client-jar-cache.outputs.cache-hit != 'true'
         working-directory: mcp
         run: |
           ./gradlew --no-daemon --stacktrace clean build installClient \
             -PversionName=Plutana-1.16.5 \
             -PmcDir="$GITHUB_WORKSPACE/dist/game"
+
+      - name: Save compiled Plutana 1.16.5 client JAR for later downloads
+        if: steps.client-jar-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: dist/game/versions/Plutana-1.16.5
+          key: plutana-client-jar-v1-a5379686-${{ runner.os }}-${{ hashFiles('tools/**', 'src/main/resources/**', 'src/main/java/**', '.github/workflows/gradle.yml') }}
 
       - name: Verify the output is a modified vanilla client, not a mod
         shell: bash

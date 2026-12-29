@@ -82,17 +82,17 @@ screen_source = screen_source.replace(
 # options added by the ESP/combat/waypoint feature patches.
 screen_source = screen_source.replace(
     '  } else if(tab==2){',
-    '  } else if(tab==2){\\n   a("BLOCK HIGHLIGHTS  "+(worldExpanded?"v":">"),"Expand or collapse block highlighting options",()->worldExpanded=!worldExpanded);\\n   if(worldExpanded){',
+    '  } else if(tab==2){\n   a("BLOCK HIGHLIGHTS  "+(worldExpanded?"v":">"),"Expand or collapse block highlighting options",()->worldExpanded=!worldExpanded);\n   if(worldExpanded){',
     1
 )
 screen_source = screen_source.replace(
     '  } else if(tab==3){',
-    '    }\\n  } else if(tab==3){\\n   a("ENTITY ESP  "+(espExpanded?"v":">"),"Expand or collapse entity ESP options",()->espExpanded=!espExpanded);\\n   if(espExpanded){',
+    '    }\n  } else if(tab==3){\n   a("ENTITY ESP  "+(espExpanded?"v":">"),"Expand or collapse entity ESP options",()->espExpanded=!espExpanded);\n   if(espExpanded){',
     1
 )
 screen_source = screen_source.replace(
     '  } else if(tab==4){',
-    '    }\\n  } else if(tab==4){',
+    '    }\n  } else if(tab==4){',
     1
 )
 screen_source = screen_source.replace(

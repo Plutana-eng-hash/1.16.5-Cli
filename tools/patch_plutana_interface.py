@@ -45,50 +45,21 @@ screen.write_text(s, encoding="utf-8")
 
 settings = locate("PlutanaSettings")
 p = settings.read_text(encoding="utf-8")
-p = p.replace("public static int accentColorIndex = 5;", "public static int accentColorIndex = 0;")
-p = p.replace('p.getProperty("visuals.accentColor", "5")', 'p.getProperty("visuals.accentColor", "0")')
+p = p.replace("public static int accentColorIndex = 5;", "public static int accentColorIndex = 3;")
+p = p.replace('p.getProperty("visuals.accentColor", "3")', 'p.getProperty("visuals.accentColor", "0")')
 p = p.replace("{{80,190,255},{180,110,255},{255,190,70},{100,230,150},{255,255,255},{255,100,130}}",
-              "{{48,205,232},{80,155,255},{100,230,190},{180,145,255},{255,190,90},{255,120,155}}")
+              "{{180,105,255},{205,145,255},{145,90,220},{245,245,250},{135,120,155},{225,205,245}}")
 p = p.replace("{{80,190,255},{180,110,255},{100,220,160},{255,170,80},{245,105,145},{245,247,250}}",
-              "{{48,205,232},{80,155,255},{100,230,190},{180,145,255},{255,190,90},{245,247,250}}")
+              "{{180,105,255},{205,145,255},{145,90,220},{245,245,250},{135,120,155},{245,245,250}}")
 settings.write_text(p, encoding="utf-8")
 
-# Add a small, persistent PLUTANA entry point to the actual vanilla title screen.
+# Keep the vanilla title screen clean: no extra PLUTANA CLIENT button or banner.
 title = locate("MainMenuScreen")
 t = title.read_text(encoding="utf-8")
-t = add_import(t, "net.minecraft.client.gui.widget.button.Button")
-t = add_import(t, "net.minecraft.util.text.StringTextComponent")
-t = add_import(t, "com.plutana.client.PlutanaScreen")
-
-init_pattern = r"(?:public|protected)\s+void\s+init\s*\(\s*\)"
-_, init_open, init_close = method_span(t, init_pattern, "MainMenuScreen.init()")
-body = t[init_open + 1:init_close]
-if "PLUTANA_CLIENT_ENTRY" not in body:
-    button = """
-        // PLUTANA_CLIENT_ENTRY: open the same in-game module menu from the title screen.
-        this.addButton(new Button(this.width - 112, 10, 102, 22,
-            new StringTextComponent("PLUTANA CLIENT"),
-            button -> this.minecraft.displayGuiScreen(new PlutanaScreen(this))));
-        """
-    t = t[:init_close] + button + t[init_close:]
-
-# Add a compact glass identity panel after vanilla's title-screen rendering.
-render_pattern = r"(?:public|protected)\s+void\s+render\s*\(\s*MatrixStack\s+(\w+)\s*,\s*int\s+\w+\s*,\s*int\s+\w+\s*,\s*float\s+\w+\s*\)"
-render_match = re.search(render_pattern, t, re.S)
-if not render_match:
-    raise SystemExit("Could not locate MainMenuScreen MatrixStack render method")
-stack = render_match.group(1)
-_, render_open, render_close = method_span(t, render_pattern, "MainMenuScreen.render()")
-body = t[render_open + 1:render_close]
-if "PLUTANA_TITLE_GLASS" not in body:
-    overlay = """
-        // PLUTANA_TITLE_GLASS: restrained title-screen branding, preserving vanilla panorama and buttons.
-        net.minecraft.client.gui.AbstractGui.fill(MATRIX, 12, 12, 174, 58, 0xA91A3045);
-        net.minecraft.client.gui.AbstractGui.fill(MATRIX, 12, 12, 174, 13, 0xFF65CBE0);
-        net.minecraft.client.gui.AbstractGui.fill(MATRIX, 13, 14, 173, 15, 0x36FFFFFF);
-        this.font.drawStringWithShadow(MATRIX, "PLUTANA", 22, 22, 0xFFF5FAFF);
-        this.font.drawStringWithShadow(MATRIX, "CLIENT  /  MINECRAFT 1.16.5", 22, 39, 0xFFC8D8E8);
-        """.replace("MATRIX", stack)
-    t = t[:render_close] + overlay + t[render_close:]
+t = t.replace("import net.minecraft.client.gui.widget.button.Button;\\n", "")
+t = t.replace("import net.minecraft.util.text.StringTextComponent;\\n", "")
+t = t.replace("import com.plutana.client.PlutanaScreen;\\n", "")
+t = re.sub(r"\\s*// PLUTANA_CLIENT_ENTRY:.*?\\}\\)\\);", "", t, flags=re.S)
+t = re.sub(r"\\s*// PLUTANA_TITLE_GLASS:.*?0xFFC8D8E8\\);", "", t, flags=re.S)
 title.write_text(t, encoding="utf-8")
 print("Applied Plutana blue-glass module palette and branded vanilla title-screen entry point.")

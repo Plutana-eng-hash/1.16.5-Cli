@@ -197,22 +197,39 @@ hooks_path.write_text(hooks, encoding="utf-8")
 
 renderer_path = next(root.rglob("WorldRenderer.java"))
 renderer = add_import(renderer_path.read_text(encoding="utf-8"), "com.plutana.client.PlutanaHooks")
-methods = [m for m in re.finditer(
-    r"(?:(?:public|protected|private)\s+)?void\s+(?:renderLevel|render)\s*\([^)]*\)", renderer, re.S)
-           if "MatrixStack" in m.group(0) and "ActiveRenderInfo" in m.group(0)]
-if len(methods) == 1:
-    sig = methods[0]
-    matrix = re.search(r"MatrixStack\s+(\w+)", sig.group(0))
-    camera = re.search(r"ActiveRenderInfo\s+(\w+)", sig.group(0))
-    if matrix and camera and "PlutanaHooks.renderEntityEsp(" not in renderer[sig.start():]:
-        op, cl = method_bounds(renderer, sig)
-        renderer = renderer[:cl] + "\n        PlutanaHooks.renderEntityEsp(" + matrix.group(1) + ", " + camera.group(1) + ");\n    " + renderer[cl:]
-        renderer_path.write_text(renderer, encoding="utf-8")
-        print("Added the live entity ESP render hook.")
-    elif not matrix or not camera:
-        print("WARNING: renderer parameters did not match; skipping optional ESP render hook.")
-    else:
-        print("ESP render hook already exists.")
+
+# MCP-Reborn's 1.16.5 snapshot uses an obfuscated render method name.
+# Identify the real world pass by its stable parameter types, not a guessed
+# method name such as render/renderLevel.
+methods = []
+for candidate in re.finditer(
+    r"(?:(?:public|protected|private)\\s+)?(?:static\\s+)?void\\s+([A-Za-z_$][\\w$]*)\\s*\\(([^)]*)\\)",
+    renderer, re.S
+):
+    signature = candidate.group(0)
+    parameters = candidate.group(2)
+    if "MatrixStack" in parameters and "ActiveRenderInfo" in parameters:
+        methods.append(candidate)
+
+if len(methods) != 1:
+    diagnostics = [m.group(0).replace("\\n", " ")[:700] for m in methods]
+    raise SystemExit(
+        "Expected exactly one WorldRenderer world-pass method with MatrixStack and ActiveRenderInfo; "
+        "found " + str(len(methods)) + ". Candidates: " + " || ".join(diagnostics)
+    )
+
+sig = methods[0]
+matrix = re.search(r"MatrixStack\\s+([A-Za-z_$][\\w$]*)", sig.group(2))
+camera = re.search(r"ActiveRenderInfo\\s+([A-Za-z_$][\\w$]*)", sig.group(2))
+if not matrix or not camera:
+    raise SystemExit("Could not identify MatrixStack/ActiveRenderInfo parameters in WorldRenderer world pass")
+
+op, cl = method_bounds(renderer, sig)
+body = renderer[op + 1:cl]
+if "PlutanaHooks.renderEntityEsp(" not in body:
+    call = "\\n        PlutanaHooks.renderEntityEsp(" + matrix.group(1) + ", " + camera.group(1) + ");\\n    "
+    renderer = renderer[:cl] + call + renderer[cl:]
+    renderer_path.write_text(renderer, encoding="utf-8")
+    print("Added the live ESP render hook to WorldRenderer." + sig.group(1) + ".")
 else:
-    print("WARNING: no matching WorldRenderer render signature; skipping optional ESP render hook so the client can still build.")
-print("Applied combat target assist and ESP settings.")
+    print("Live ESP render hook already exists in WorldRenderer." + sig.group(1) + ".")

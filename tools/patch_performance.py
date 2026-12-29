@@ -116,7 +116,7 @@ hooks_path.write_text(hooks,encoding="utf-8")
 screen=screen_path.read_text(encoding="utf-8")
 needle='  } else if(tab==6){\n    t("Low-update HUD","Refresh overlay data every five ticks",PlutanaSettings.lowUpdateRate,()->PlutanaSettings.lowUpdateRate=!PlutanaSettings.lowUpdateRate);'
 replacement='''  } else if(tab==6){
-    a("Client profile: "+new String[]{"Quality","Balanced","Performance"}[PlutanaSettings.performanceProfile],"Choose the refresh cost of optional client overlays",()->{PlutanaSettings.performanceProfile=(PlutanaSettings.performanceProfile+1)%3;PlutanaSettings.save();});
+    a("Client profile: "+(PlutanaSettings.performanceProfile==0?"Quality":PlutanaSettings.performanceProfile==1?"Balanced":"Performance"),"Choose the refresh cost of optional client overlays",()->{PlutanaSettings.performanceProfile=(PlutanaSettings.performanceProfile+1)%3;PlutanaSettings.save();});
     t("Low-update HUD","Reduce background overlay refresh frequency",PlutanaSettings.lowUpdateRate,()->PlutanaSettings.lowUpdateRate=!PlutanaSettings.lowUpdateRate);'''
 if "Client profile:" not in screen:
     if needle not in screen: raise SystemExit("Missing Performance tab UI anchor")

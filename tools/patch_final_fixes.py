@@ -93,6 +93,12 @@ screen = screen_path.read_text(encoding="utf-8")
 # Render options were merged into ESP; Performance becomes the sixth tab after its UI is generated.
 if '  } else if(tab==6){' in screen:
     screen = screen.replace('  } else if(tab==6){','  } else if(tab==5){',1)
+# The former Render page has already been folded into ESP. Keep the
+# Performance subtitle aligned with its new final tab index.
+screen = screen.replace(
+    'String[] subtitles={"Interface and overlays","Saved world markers","Block visuals and X-ray","Entity highlighting","Combat assistance","Visual effects","Client performance"};',
+    'String[] subtitles={"Interface and overlays","Saved world markers","Block visuals and X-ray","Entity highlighting","Combat assistance","Client performance"};'
+)
 for old, new in (
     ("Math.min(760,width-16)", "Math.min(680,width-16)"),
     ("Math.min(500,height-16)", "Math.min(430,height-16)"),

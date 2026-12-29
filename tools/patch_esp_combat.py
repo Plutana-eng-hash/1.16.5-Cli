@@ -158,7 +158,6 @@ render_body = render_body.rsplit('}', 1)[0].rstrip()
 screen = screen[:render_start] + screen[render_end:]
 esp_end = screen.find('  } else if(tab==4){')
 screen = screen[:esp_end] + '\n    section("Visuals and camera","World effects, camera tools and entity labels");' + render_body + '\n' + screen[esp_end:]
-screen = screen.replace('  } else if(tab==6){','  } else if(tab==5){',1)
 screen = screen.replace(
     'String[] names=w<430?new String[]{"HUD","MARKS","BLOCK","ENTITY","MORE"}:new String[]{"HUD","WAYPOINTS","BLOCKS","ENTITY","PERFORMANCE"};',
     'String[] names=w<560?new String[]{"HUD","MARKS","BLOCK","ESP","COMBAT","MORE"}:new String[]{"HUD","WAYPOINTS","BLOCKS","ESP","COMBAT","PERFORMANCE"};'

@@ -62,6 +62,8 @@ checks = [
     (screen, "private void slider(", "slider control implementation"),
     (screen, "updateMenuSlider", "draggable slider interaction"),
     (screen, "mouseScrolled(double mx,double my,double d)", "menu tab and content scrolling"),
+    (screen, "else if(tab==5){", "sixth tab content index"),
+    (screen, "Client performance", "performance tab subtitle"),
     (settings, "static void load()", "settings loader"),
     (settings, "static void save()", "settings persistence"),
     (screen, "Show FOV circle", "FOV circle visibility toggle"),
@@ -190,6 +192,8 @@ if 'String[] marks={"■","●","◆","●","★","◉","▣"};' in screen:
     raise SystemExit("Tab icons must be removed")
 if "getDeclaredFields()" in loading:
     raise SystemExit("Loading screen must not guess progress by scanning arbitrary float fields")
+if "else if(tab==6){" in screen:
+    raise SystemExit("Unreachable tab 6 content remains after six-tab navigation")
 if "ESP style:" in screen:
     raise SystemExit("Menu advertises an ESP rendering style that is not implemented")
 for source, token, description in (

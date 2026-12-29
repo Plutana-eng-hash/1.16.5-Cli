@@ -5,9 +5,13 @@ from PIL import Image
 import math
 
 source = Path("../Background.gif")
+fallback = Path("../src/main/resources/assets/plutana_client/textures/gui/loading_forest.png")
 target = Path("src/main/resources/assets/plutana_client/textures/gui/loading_background_atlas.png")
 if not source.is_file():
-    raise SystemExit("Missing ../Background.gif. Add the supplied looping animation to the repository root.")
+    if not fallback.is_file():
+        raise SystemExit("Missing Background.gif and fallback loading_forest.png")
+    source = fallback
+    print("Background.gif is not in the checkout; using the repository loading_forest.png fallback.")
 im = Image.open(source)
 frames = []
 for i in range(getattr(im, "n_frames", 1)):

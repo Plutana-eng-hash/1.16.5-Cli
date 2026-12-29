@@ -94,7 +94,7 @@ settings_path.write_text(settings, encoding="utf-8")
 
 screen_path = pkg / "PlutanaScreen.java"
 screen = screen_path.read_text(encoding="utf-8")
-screen = screen.replace("hudExpanded=true; private int sliderMode=-1;", "hudExpanded=true,combatExpanded=true,renderExpanded=false,performanceExpanded=true; private int sliderMode=-1;")
+screen = screen.replace("pickerWaypoint=false; private int sliderMode=-1;", "pickerWaypoint=false,combatExpanded=true,renderExpanded=false,performanceExpanded=true; private int sliderMode=-1;")
 old_perf = """  } else if(tab==4){
    t("Low-update HUD","Refresh overlay data every five ticks",PlutanaSettings.lowUpdateRate,()->PlutanaSettings.lowUpdateRate=!PlutanaSettings.lowUpdateRate);"""
 new_combat = """  } else if(tab==4){

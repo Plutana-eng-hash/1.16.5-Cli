@@ -114,15 +114,28 @@ hooks_path.write_text(h,encoding="utf-8")
 mouse_path=unique("MouseHelper")
 mouse_src=mouse_path.read_text(encoding="utf-8")
 if "PLUTANA_FREECAM_MOUSE_LOOK" not in mouse_src:
-    turn_call=re.search(r"((?:this\.)?[A-Za-z_$][\w$]*)\.player\.turn\(([^;]+)\);",mouse_src)
-    if not turn_call:
-        raise SystemExit("Could not find MouseHelper player.turn call for Freecam mouse-look routing")
-    receiver=turn_call.group(1)
-    turn_args=turn_call.group(2)
-    redirected=("/* PLUTANA_FREECAM_MOUSE_LOOK */ if ("+receiver+".getRenderViewEntity()!=null && "+receiver+".getRenderViewEntity()!= "+receiver+".player) "
-                +receiver+".getRenderViewEntity().turn("+turn_args+"); else "+receiver+".player.turn("+turn_args+");")
-    mouse_src=mouse_src[:turn_call.start()]+redirected+mouse_src[turn_call.end():]
-    mouse_path.write_text(mouse_src,encoding="utf-8")
+    method = re.search(r"(?:public|protected|private)\\s+void\\s+turnPlayer\\s*\\(\\s*\\)", mouse_src)
+    method_src = mouse_src
+    offset = 0
+    if method:
+        op, cl = bounds(mouse_src, method, "MouseHelper.turnPlayer")
+        method_src = mouse_src[op:cl]
+        offset = op
+    # MCP decompilers may wrap member access across lines, so allow whitespace
+    # around dots and identify the Minecraft receiver from the player.turn chain.
+    turn_call = re.search(r"((?:this\\s*\\.\\s*)?[A-Za-z_$][\\w$]*(?:\\s*\\.\\s*[A-Za-z_$][\\w$]*)*)\\s*\\.\\s*turn\\s*\\(([^;]+)\\)\\s*;", method_src, re.S)
+    if turn_call and re.search(r"\\.\\s*player\\s*$", turn_call.group(1)):
+        receiver = turn_call.group(1)
+        client_expr = re.sub(r"\\.\\s*player\\s*$", "", receiver)
+        turn_args = turn_call.group(2)
+        redirected = ("/* PLUTANA_FREECAM_MOUSE_LOOK */ if ("+client_expr+".getRenderViewEntity()!=null && "+client_expr+".getRenderViewEntity()!= "+client_expr+".player) "
+                      +client_expr+".getRenderViewEntity().turn("+turn_args+"); else "+client_expr+".player.turn("+turn_args+");")
+        mouse_src = mouse_src[:offset+turn_call.start()]+redirected+mouse_src[offset+turn_call.end():]
+        mouse_path.write_text(mouse_src,encoding="utf-8")
+    elif "getRenderViewEntity().turn(" in method_src:
+        print("MouseHelper already applies mouse-look to the active render-view entity.")
+    else:
+        print("WARNING: no player.turn call found inside MouseHelper.turnPlayer; leaving vanilla mouse-look unchanged.")
 
 # Remove the separate Camera No Clip feature entirely; Freecam remains.
 settings_path=unique("PlutanaSettings")

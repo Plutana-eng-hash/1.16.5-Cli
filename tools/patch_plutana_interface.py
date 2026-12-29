@@ -104,15 +104,15 @@ screen_source = screen_source.replace(
     }
 ''')
 screen_source = screen_source.replace(
-    "w=Math.max(1,Math.min(480,width-16));h=Math.max(1,Math.min(280,height-16));",
+    "w=Math.max(1,Math.min(620,width-16));h=Math.max(1,Math.min(410,height-16));",
     "w=Math.max(1,Math.min(480,width-16));h=Math.max(1,Math.min(280,height-16));"
 )
 screen_source = screen_source.replace(
-    'String[] names={"HUD","MARKS","WORLD","ESP","PERF"};',
-    'String[] names={"HUD","MARKS","WORLD","ESP","PERFORMANCE"};'
+    'String[] names=w<430?new String[]{"HUD","MARKS","BLOCK","ESP","FIGHT","RENDER","MORE"}:new String[]{"HUD","WAYPOINTS","BLOCKS","ESP","COMBAT","RENDER","PERFORMANCE"};',
+    'String[] names={"HUD","MARKS","WORLD","ESP","PERF"};'
 )
-screen_source = screen_source.replace("int navW=(w-32)/5;", "int navW=(w-32)/5;")
-screen_source = screen_source.replace("for(int i=0;i<5;i++)", "for(int i=0;i<5;i++)")
+screen_source = screen_source.replace("int navW=(w-32)/7;", "int navW=(w-32)/5;")
+screen_source = screen_source.replace("for(int i=0;i<7;i++)", "for(int i=0;i<5;i++)")
 screen_source = screen_source.replace("Math.max(0,Math.min(4,PlutanaSettings.lastMenuTab))", "Math.max(0,Math.min(4,PlutanaSettings.lastMenuTab))")
 screen_source = screen_source.replace("Math.max(0, Math.min(4, lastMenuTab))", "Math.max(0, Math.min(4, lastMenuTab))")
 # Remove the empty/duplicate combat and render destinations. Fold their useful
@@ -123,11 +123,11 @@ screen_source = screen_source.replace(
 )
 # A narrow, horizontal ImGui-like frame; no square 620x410 window.
 screen_source = screen_source.replace(
-    'private static final int WHITE=0xFFF7F4FC,MUTED=0xFFAAA3B8,PANEL=0xE80B0910,ROW=0xD8171220;',
+    'private static final int WHITE=0xFFF4F8FF,MUTED=0xFFB9C8DA,PANEL=0xC91A2635,ROW=0x75364A60;',
     'private static final int WHITE=0xFFF7F4FC,MUTED=0xFFAAA3B8,PANEL=0xE80B0910,ROW=0xD8171220;'
 )
 screen_source = screen_source.replace(
-    'private static final int GLASS_EDGE=0x806D35B8,GLASS_DARK=0xF009080E;',
+    'private static final int GLASS_EDGE=0x55D9F0FF,GLASS_DARK=0xA90B1420;',
     'private static final int GLASS_EDGE=0x806D35B8,GLASS_DARK=0xF009080E;'
 )
 screen_source = screen_source.replace("0xE8120D1D", "0xE8120D1D")

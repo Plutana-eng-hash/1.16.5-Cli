@@ -171,7 +171,7 @@ checks.extend([
     (hooks, "getEntitiesInAABBexcluding", "trajectory entity collision prediction"),
     (hooks, "getBoundingBox().grow(0.3D).clip(previous,next)", "trajectory entity hitbox intersection"),
     (hooks, "if(speed>0.01D)", "trajectory requires a nonzero charged launch"),
-    (hooks, "hitEntity?entityHit.getHitVec():hit.getHitVec()", "trajectory entity contact marker"),
+    (hooks, "hitEntity?entityPoint:hit.getHitVec()", "trajectory entity contact marker"),
     (hooks, "updateAutoTool(Minecraft mc)", "working Auto Tool mining implementation"),
     (hooks, "updateAutoTool(mc)", "Auto Tool tick/render invocation"),
     (settings, "autoTool", "persisted Auto Tool setting"),

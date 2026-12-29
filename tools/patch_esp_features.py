@@ -214,6 +214,7 @@ settings_path.write_text(s,encoding="utf-8")
 
 # Visible ESP tab: all entity/block/item ESP and rendering options are in this tab.
 u=screen_path.read_text(encoding="utf-8")
+u=add_import(u,"org.lwjgl.glfw.GLFW")
 # Keep the seven tab slots aligned with the seven content pages, including on
 # narrow scaled resolutions. Match the existing declaration rather than one
 # brittle historical spelling.
@@ -233,17 +234,21 @@ u=once(u,
 """   t("Player ESP","Highlight nearby player entities",PlutanaSettings.espPlayers,()->{PlutanaSettings.entityEsp=true;PlutanaSettings.espPlayers=!PlutanaSettings.espPlayers;});
    t("Mob ESP","Highlight nearby living mobs",PlutanaSettings.espMobs,()->{PlutanaSettings.entityEsp=true;PlutanaSettings.espMobs=!PlutanaSettings.espMobs;});
    t("Chest ESP","Highlight storage blocks and containers",PlutanaSettings.espChests,()->{PlutanaSettings.entityEsp=true;PlutanaSettings.espChests=!PlutanaSettings.espChests;});
+      ok("Chest ESP","Toggle key","Press a key to toggle Chest ESP","chestEsp");
    ot("Chest ESP","Holiday Chests","Detect named seasonal and event chests",PlutanaSettings.espHolidayChests,()->PlutanaSettings.espHolidayChests=!PlutanaSettings.espHolidayChests);
    ot("Chest ESP","Trapped Chests","Include trapped chests",PlutanaSettings.espTrappedChests,()->PlutanaSettings.espTrappedChests=!PlutanaSettings.espTrappedChests);
    ot("Chest ESP","Ender Chests","Include ender chests",PlutanaSettings.espEnderChests,()->PlutanaSettings.espEnderChests=!PlutanaSettings.espEnderChests);
    ot("Chest ESP","Other Containers","Include barrels and shulker boxes",PlutanaSettings.espOtherContainers,()->PlutanaSettings.espOtherContainers=!PlutanaSettings.espOtherContainers);
    ot("Chest ESP","Chest Tracers","Draw snap lines to detected storage",PlutanaSettings.espChestTracers,()->PlutanaSettings.espChestTracers=!PlutanaSettings.espChestTracers);
    
+      ok("Player ESP","Toggle key","Press a key to toggle Player ESP","playerEsp");
    ot("Player ESP","Player Tracers","Draw snap lines to players",PlutanaSettings.espPlayerTracers,()->PlutanaSettings.espPlayerTracers=!PlutanaSettings.espPlayerTracers);
    ot("Player ESP","Skeleton ESP","Draw a player skeleton guide",PlutanaSettings.espPlayerSkeleton,()->PlutanaSettings.espPlayerSkeleton=!PlutanaSettings.espPlayerSkeleton);
    od("Player ESP","Player box","Choose 2D camera-facing or 3D bounds",new String[]{"2D","3D"},PlutanaSettings.espPlayerBoxMode,()->PlutanaSettings.espPlayerBoxMode=(PlutanaSettings.espPlayerBoxMode+1)%2);
    od("Player ESP","Player color","Choose the player ESP color",new String[]{"White","Red","Cyan","Green","Purple","Yellow"},PlutanaSettings.espPlayerColor,()->PlutanaSettings.espPlayerColor=(PlutanaSettings.espPlayerColor+1)%6);
+      ok("Mob ESP","Toggle key","Press a key to toggle Mob ESP","mobEsp");
    ot("Mob ESP","Mob Tracers","Draw snap lines to mobs",PlutanaSettings.espMobTracers,()->PlutanaSettings.espMobTracers=!PlutanaSettings.espMobTracers);
+      ok("Item ESP","Toggle key","Press a key to toggle Item ESP","itemEsp");
    ot("Item ESP","Item Tracers","Draw snap lines to dropped items",PlutanaSettings.espItemTracers,()->PlutanaSettings.espItemTracers=!PlutanaSettings.espItemTracers);
    t("Ore ESP","Outline nearby ores and ancient debris",PlutanaSettings.espOres,()->PlutanaSettings.espOres=!PlutanaSettings.espOres);
    t("Spawner ESP","Outline monster spawners",PlutanaSettings.espSpawners,()->PlutanaSettings.espSpawners=!PlutanaSettings.espSpawners);
@@ -254,12 +259,13 @@ u=once(u,
    ot("Player ESP","Only current target","Limit ESP to the entity under your crosshair",PlutanaSettings.espOnlyTarget,()->PlutanaSettings.espOnlyTarget=!PlutanaSettings.espOnlyTarget);
    t("Target information","Show target name, health and distance",PlutanaSettings.targetInfo,()->PlutanaSettings.targetInfo=!PlutanaSettings.targetInfo);
    t("Trajectory ESP","Predict projectile paths to block impact",PlutanaSettings.renderTrajectories,()->PlutanaSettings.renderTrajectories=!PlutanaSettings.renderTrajectories);
+      ok("Trajectory ESP","Toggle key","Press a key to toggle Trajectory ESP","trajectoryEsp");
    ot("Trajectory ESP","Hit point","Mark the exact block collision point",PlutanaSettings.trajectoryHitPoint,()->PlutanaSettings.trajectoryHitPoint=!PlutanaSettings.trajectoryHitPoint);
    od("Trajectory ESP","Line color","Choose trajectory line color",new String[]{"Cyan","White","Red","Green","Purple","Yellow"},PlutanaSettings.trajectoryColor,()->PlutanaSettings.trajectoryColor=(PlutanaSettings.trajectoryColor+1)%6);
    t("No Fog","Disable world and distance fog",PlutanaSettings.noFog,()->PlutanaSettings.noFog=!PlutanaSettings.noFog);
-   t("No Light","Use full-bright gamma and disable ambient occlusion",PlutanaSettings.noLight,()->PlutanaSettings.noLight=!PlutanaSettings.noLight);
    t("No GUI Background","Remove the dark background behind menus",PlutanaSettings.noGuiBackground,()->PlutanaSettings.noGuiBackground=!PlutanaSettings.noGuiBackground);
-   t("Cave Viewer","Enable cave visibility with persistent night vision",PlutanaSettings.caveViewer,()->PlutanaSettings.caveViewer=!PlutanaSettings.caveViewer);""",
+   t("Night Vision","Apply persistent night vision until disabled",PlutanaSettings.nightLighting,()->PlutanaSettings.nightLighting=!PlutanaSettings.nightLighting);
+   ok("Night Vision","Toggle key","Press a key to toggle Night Vision","nightVision");""",
 'ESP tab controls')
 
 
@@ -284,11 +290,11 @@ u=u.replace('label(m,"PLUTANA",x+40,y+12,WHITE);label(m,"CLIENT  •  1.16.5",x+
 # Turn the flat ESP list into expandable module rows. Each child remains a real
 # setting row, but is only visible while its owning module is expanded.
 row_pattern = 'private static class Row {String n,d;int y,value,min,max,type;boolean toggle,on;String[] options;Runnable run;Row(String n,String d,boolean t,boolean o,Runnable r){this.n=n;this.d=d;toggle=t;on=o;run=r;type=t?0:1;}}'
-row_updated = 'private static class Row {String n,d,parent;int y,value,min,max,type;boolean toggle,on;String[] options;Runnable run;Row(String n,String d,boolean t,boolean o,Runnable r){this.n=n;this.d=d;toggle=t;on=o;run=r;type=t?0:1;}}'
+row_updated = 'private static class Row {String n,d,parent,hotkey;int y,value,min,max,type;boolean toggle,on;String[] options;Runnable run;Row(String n,String d,boolean t,boolean o,Runnable r){this.n=n;this.d=d;toggle=t;on=o;run=r;type=t?0:1;}}'
 if u.count(row_pattern) != 1:
     raise SystemExit("Expandable menu: Row declaration anchor mismatch")
 u = u.replace(row_pattern, row_updated)
-rows_anchor = 'private final List<Row> rows=new ArrayList<Row>();'
+rows_anchor = 'private final List<Row> rows=new ArrayList<Row>(); private String listeningHotkey=null; private boolean navDragging=false; private int navScrollOffset=0;'
 if u.count(rows_anchor) != 1:
     raise SystemExit("Expandable menu: rows field anchor mismatch")
 u = u.replace(rows_anchor, rows_anchor + ' private static final Set<String> expandedRows=new HashSet<String>();')
@@ -297,6 +303,8 @@ methods_added = methods_anchor + '''
  private void ot(String parent,String n,String d,boolean v,Runnable r){Row q=new Row(n,d,true,v,r);q.parent=parent;rows.add(q);}
  private void oa(String parent,String n,String d,Runnable r){Row q=new Row(n,d,false,false,r);q.parent=parent;rows.add(q);}
  private void od(String parent,String n,String d,String[] options,int value,Runnable r){Row q=new Row(n,d,false,false,r);q.parent=parent;q.type=2;q.options=options;q.value=value;rows.add(q);}
+ private void ok(String parent,String n,String d,String id){Row q=new Row(n,d,false,false,()->{});q.parent=parent;q.type=5;q.hotkey=id;q.value=PlutanaSettings.getHotkey(id);rows.add(q);}
+ private String keyLabel(int key){if(key==0)return "UNBOUND";String n=GLFW.glfwGetKeyName(key,0);return n==null?"KEY "+key:n.toUpperCase(java.util.Locale.ROOT);}
  private boolean hasChildren(Row row){for(Row q:rows)if(row.n.equals(q.parent))return true;return false;}
  private boolean rowVisible(Row row){String p=row.parent;int guard=0;while(p!=null&&guard++<rows.size()){if(!expandedRows.contains(p))return false;Row owner=null;for(Row q:rows)if(q.n.equals(p)){owner=q;break;}if(owner==null)return false;p=owner.parent;}return true;}
  private List<Row> visibleRows(){List<Row> out=new ArrayList<Row>();for(Row q:rows)if(rowVisible(q))out.add(q);return out;}
@@ -307,7 +315,7 @@ u = u.replace(methods_anchor, methods_added)
 u = u.replace('rows.size()*49-(bottom-top-12)', 'visibleRows().stream().mapToInt(q -> q.type==4?28:42).sum()-(bottom-top-12)')
 u = u.replace('for(Row r:rows){r.y=ry;', 'for(Row r:visibleRows()){r.y=ry;')
 u = u.replace('for(Row r:rows)if(my>=r.y&&my<=r.y+42){', 'for(Row r:visibleRows())if(my>=r.y&&my<=r.y+42){')
-click_old = 'if(r.type==3){sliderMode=rows.indexOf(r);updateMenuSlider(r,mx,contentR);return true;}if(r.type==2){'
+click_old = 'if(r.type==5){listeningHotkey=r.hotkey;return true;}if(r.type==3){sliderMode=rows.indexOf(r);updateMenuSlider(r,mx,contentR);return true;}if(r.type==2){'
 click_new = 'if(hasChildren(r)&&mx>=contentR-91&&mx<=contentR-64){if(!expandedRows.add(r.n))expandedRows.remove(r.n);max=Math.max(0,visibleRows().size()*49-(bottom-top-12));scroll=Math.min(scroll,max);tabScroll[tab]=scroll;return true;}if(r.type==3){sliderMode=rows.indexOf(r);updateMenuSlider(r,mx,contentR);return true;}if(r.type==2){'
 if u.count(click_old) != 1:
     raise SystemExit("Expandable menu: click handler anchor mismatch")
@@ -317,6 +325,9 @@ toggle_draw_new = 'if(r.type==0){if(hasChildren(r))label(m,expandedRows.contains
 if u.count(toggle_draw) != 1:
     raise SystemExit("Expandable menu: toggle renderer anchor mismatch")
 u = u.replace(toggle_draw, toggle_draw_new)
+u = u.replace('else if(r.type==2){String val=r.options', 'else if(r.type==5){String keyText=listeningHotkey!=null&&listeningHotkey.equals(r.hotkey)?"PRESS A KEY":keyLabel(PlutanaSettings.getHotkey(r.hotkey));int sx=contentR-Math.max(92,font.getStringWidth(keyText)+22)-18;AbstractGui.fill(m,sx,ry+9,contentR-18,ry+33,listeningHotkey!=null&&listeningHotkey.equals(r.hotkey)?0xFF3B718E:0xFF263D52);label(m,keyText,sx+10,ry+17,0xFFBDEBF5);}else if(r.type==2){String val=r.options',1)
+u = u.replace('@Override public boolean keyPressed(int k,int s,int m){if(k==256){if(pickerOpen){pickerOpen=false;return true;}minecraft.displayGuiScreen(null);return true;}return super.keyPressed(k,s,m);}',
+'@Override public boolean keyPressed(int k,int s,int m){if(listeningHotkey!=null){String id=listeningHotkey;listeningHotkey=null;if(k==256)return true;int current=PlutanaSettings.getHotkey(id);int next=(k==259||k==261||k==current)?0:k;PlutanaSettings.setHotkey(id,next);PlutanaSettings.save();build();return true;}if(k==256){if(pickerOpen){pickerOpen=false;return true;}minecraft.displayGuiScreen(null);return true;}return super.keyPressed(k,s,m);}')
 u = u.replace('label(m,fit(r.n,listW-150),contentL+17,ry+7,WHITE);', 'label(m,fit(r.n,listW-150),contentL+(r.parent==null?17:23),ry+7,WHITE);')
 u = u.replace('label(m,fit(r.d,listW-150),contentL+17,ry+23,MUTED);', 'label(m,fit(r.d,listW-150),contentL+(r.parent==null?17:27),ry+23,MUTED);')
 
@@ -366,6 +377,7 @@ for old_text, new_text in replacements:
 
 # Remove the legacy flat trajectory row now that its master toggle owns child options.
 u=u.replace('t("Trajectories","Draw projectile flight paths",PlutanaSettings.renderTrajectories,()->PlutanaSettings.renderTrajectories=!PlutanaSettings.renderTrajectories);','')
+u=u.replace('if(mx>=contentL&&mx<=contentR&&my>=top&&my<=bottom){for(Row r:visibleRows())','if(mx>=contentL&&mx<=contentR-8&&my>=top&&my<=bottom){for(Row r:visibleRows())')
 screen_path.write_text(u,encoding="utf-8")
 
 # Actual runtime behavior: entity, dropped-item and nearby block outlines.
@@ -410,8 +422,8 @@ h=once(h,"private static boolean ownsNightVision=false;",
  }
  private static final java.util.List<BlockPos> ESP_BLOCK_CACHE=new java.util.ArrayList<BlockPos>();
   private static final java.util.List<BlockPos> ESP_BLOCK_SCAN_CACHE=new java.util.ArrayList<BlockPos>();""","runtime state")
-h=once(h,"if(PlutanaSettings.nightLighting){",
-        "if(PlutanaSettings.nightLighting||PlutanaSettings.caveViewer){","Cave Viewer")
+h=once(h,"if(PlutanaSettings.nightLighting||PlutanaSettings.caveViewer){",
+        "if(PlutanaSettings.nightLighting){","Night Vision")
 h=once(h,"public static void renderEntityEsp(MatrixStack matrices, net.minecraft.client.renderer.ActiveRenderInfo camera){",
 """private static net.minecraft.entity.Entity freecamCamera=null;
  private static net.minecraft.entity.Entity remoteViewTarget=null;
@@ -710,7 +722,7 @@ h=once(h,
  private static void espLine""","block ESP and line state")
 # Make the no-light setting affect actual world rendering (full-bright and AO off).
 h=once(h,"  updateNightLighting(mc);",
-        "  updateNightLighting(mc);updateNoLight(mc);","No Light tick hook")
+        "  updateNightLighting(mc);","Night Vision tick hook")
 h=h.replace("  updateExtraCombat(mc);\n  long tick=", "  updateExtraCombat(mc);\n  updateRemoteView(mc);\n  long tick=", 1)
 render_match=re.search(r"public\s+static\s+void\s+renderEntityEsp\s*\(",h)
 if not render_match: raise SystemExit("Could not locate vanilla entity ESP method for player pass routing")
@@ -979,40 +991,10 @@ for method_name,call_builder in [
         print("WARNING: ClientPlayNetHandler."+method_name+" not found; PlayerFinder packet hook skipped.")
 network_path.write_text(network_src,encoding="utf-8")
 
-# Cave Viewer mirrors the reference renderer behavior: suppress depth testing
-# through the world pass so cave geometry can be seen through occluding blocks.
+# Night Vision is handled by the persistent potion-effect owner above.
 world_renderer=next(root.rglob("WorldRenderer.java"))
 wr=world_renderer.read_text(encoding="utf-8")
-wr=add_import(wr,"com.plutana.client.PlutanaSettings")
 wr=add_import(wr,"com.plutana.client.PlutanaHooks")
-wr=add_import(wr,"com.mojang.blaze3d.systems.RenderSystem")
-# Find the mapped render method from its actual argument types; MCP can
-# rename the method independently of its signature.
-render_methods=[]
-for candidate in re.finditer(r"(?:(?:public|protected|private)\s+)?void\s+[A-Za-z_$][\w$]*\s*\(",wr):
-    close=wr.find(")",candidate.end())
-    if close<0:
-        continue
-    signature=wr[candidate.start():close+1]
-    if "MatrixStack" in signature and "ActiveRenderInfo" in signature:
-        render_methods.append(candidate)
-if not render_methods:
-    # Cave Viewer is optional. MCP mappings can rename or reshape this render
-    # signature between environments; never abort the entire client build for
-    # this optional hook. The setting remains safely disabled unless hooked.
-    print("WARNING: could not identify the optional WorldRenderer Cave Viewer hook; skipping it.")
-else:
-    rm=render_methods[0]
-    op,cl=method_bounds(wr,rm)
-    body=wr[op+1:cl]
-    if "PlutanaSettings.caveViewer" not in body:
-        body=body.replace("RenderSystem.enableDepthTest();",
-                          "if (!PlutanaSettings.caveViewer) RenderSystem.enableDepthTest();")
-        body=body.replace("RenderSystem.enableLighting();",
-                          "if (!PlutanaSettings.noLight) RenderSystem.enableLighting();")
-        body="\n        if (PlutanaSettings.noLight) RenderSystem.disableLighting();\n        if (PlutanaSettings.caveViewer) RenderSystem.disableDepthTest();\n"+body
-        body=body.rstrip()+"\n        if (PlutanaSettings.noLight) RenderSystem.enableLighting();\n        if (PlutanaSettings.caveViewer) RenderSystem.enableDepthTest();\n    "
-        wr=wr[:op+1]+body+wr[cl:]
 # Invoke the custom ESP renderer during the world pass. Match by the
 # stable MatrixStack + ActiveRenderInfo parameter pair; MCP renames methods.
 world_candidates=[]

@@ -256,8 +256,11 @@ hooks_path.write_text(hooks, encoding="utf-8")
 
 renderer_path = next(root.rglob("WorldRenderer.java"))
 renderer = add_import(renderer_path.read_text(encoding="utf-8"), "com.plutana.client.PlutanaHooks")
+# MCP-Reborn may rename the render entry point (for example to an SRG
+# method). Resolve the unique render signature by its actual parameter types,
+# not by assuming a particular source-level method name.
 methods = [m for m in re.finditer(
-    r"(?:(?:public|protected|private)\s+)?void\s+(?:renderLevel|render)\s*\([^)]*\)", renderer, re.S)
+    r"(?:(?:public|protected|private)\s+)?(?:final\s+)?void\s+[A-Za-z_$][\w$]*\s*\([^)]*\)", renderer, re.S)
            if "MatrixStack" in m.group(0) and "ActiveRenderInfo" in m.group(0)]
 if len(methods) == 1:
     sig = methods[0]

@@ -45,6 +45,9 @@ checks = [
     (screen, 'ok("Player ESP","Toggle key"', "Player ESP hotkey option"),
     (settings, "getHotkey(String id)", "persistent hotkey registry"),
     (hooks, "updateToggleHotkeys(Minecraft mc)", "runtime hotkey dispatcher"),
+    (hooks, "target.getEntityId()>=0", "triggerbot entity identity validation"),
+    (hooks, "!PlutanaSettings.renderFreecam", "triggerbot Freecam attack guard"),
+
     (minecraft_client, "PlutanaHooks.tickFreecam(this);", "input-tick hotkey dispatcher"),
     (world, "PlutanaSettings.renderNoWeather", "client-side rain and thunder strength override"),
     (world_renderer, "PlutanaSettings.renderNoWeather", "weather particle render suppression"),

@@ -49,7 +49,7 @@ def method_bounds(src, match):
 # Persistent client settings.
 s=settings_path.read_text(encoding="utf-8")
 s=once(s,"public static boolean entityEsp = false, espPlayers = false, espMobs = false, espItems = false;",
-"""public static boolean entityEsp = false, espPlayers = true, espMobs = true, espItems = true;
+"""public static boolean entityEsp = false, espPlayers = false, espMobs = false, espItems = false;
     public static boolean espChests = false, espSigns = false;
     public static boolean espHolidayChests = true, espTrappedChests = true, espEnderChests = true;
     public static boolean espOtherContainers = false, espChestTracers = false;

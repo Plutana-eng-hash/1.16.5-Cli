@@ -48,7 +48,7 @@ checks = [
     (screen, 'ot("Player ESP","Skeleton ESP"', "player skeleton ESP toggle"),
     (screen, 'od("Player ESP","Player box"', "2D/3D player box selector"),
     (screen, 'od("Player ESP","Player color"', "player ESP color selector"),
-    (screen, 'ot("Trajectory ESP","Trajectory ESP"', "trajectory ESP toggle"),
+    (screen, 't("Trajectory ESP","Predict projectile paths to block impact"', "trajectory ESP master toggle"),
     (screen, 'ot("Trajectory ESP","Hit point"', "trajectory impact marker toggle"),
     (screen, 'od("Trajectory ESP","Line color"', "trajectory line color selector"),
     (settings, "trajectoryHitPoint", "persisted trajectory hit-point setting"),

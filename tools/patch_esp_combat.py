@@ -142,6 +142,8 @@ new_combat = """  } else if(tab==4){
 if old_perf not in screen:
     raise SystemExit("Could not find existing Performance tab to insert Combat tab")
 screen = screen.replace(old_perf, new_combat, 1)
+screen = screen.replace("for(int i=0;i<7;i++)", "for(int i=0;i<6;i++)")
+screen = screen.replace("7*39", "6*34").replace("i*39", "i*34")
 
 # Fold the former Render page into ESP. Keep Combat at index 4 and move
 # Performance to index 5 so there is no empty/duplicate Render tab.

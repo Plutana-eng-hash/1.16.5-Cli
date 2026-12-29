@@ -277,7 +277,7 @@ internal sealed class ControllerService : IDisposable
             catch(Exception ex){Program.Log("Windows Bluetooth/PnP name lookup unavailable: "+ex.Message);}
             uint count=0;GetRawInputDeviceList(IntPtr.Zero,ref count,(uint)Marshal.SizeOf<RAWINPUTDEVICELIST>());
             if(count==0)return names;IntPtr mem=Marshal.AllocHGlobal((int)(count*(uint)Marshal.SizeOf<RAWINPUTDEVICELIST>()));
-            try{uint got=count;if(GetRawInputDeviceList(mem,ref got,(uint)Marshal.SizeOf<RAWINPUTDEVICELIST>())==(uint)-1)return names;
+            try{uint got=count;if(GetRawInputDeviceList(mem,ref got,(uint)Marshal.SizeOf<RAWINPUTDEVICELIST>())==uint.MaxValue)return names;
                 int size=Marshal.SizeOf<RAWINPUTDEVICELIST>();
                 for(int i=0;i<got;i++){var d=Marshal.PtrToStructure<RAWINPUTDEVICELIST>(IntPtr.Add(mem,i*size));if(d.dwType!=RIM_TYPEHID)continue;
                     string path=GetDeviceName(d.hDevice);if(string.IsNullOrWhiteSpace(path))continue;

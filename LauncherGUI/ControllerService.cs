@@ -20,7 +20,9 @@ internal sealed class ControllerService : IDisposable
         ["Jump"] = 0, ["Sneak"] = 1, ["Inventory"] = 2, ["Drop"] = 3,
         ["Previous hotbar slot"] = 9, ["Next hotbar slot"] = 10,
         ["Sprint"] = 7, ["Swap hands"] = 8, ["Chat"] = 4,
-        ["Pause menu"] = 6, ["Previous perspective"] = 15, ["Pick block"] = 16
+        ["Pause menu"] = 6, ["Previous perspective"] = 15, ["Pick block"] = 16,
+        ["Attack (button)"] = -1, ["Use item (button)"] = -1,
+        ["Toggle HUD"] = -1, ["Screenshot"] = -1
     };
     private string? captureAction;
     private bool captureArmed;
@@ -35,7 +37,9 @@ internal sealed class ControllerService : IDisposable
         new("Next hotbar slot", "wheel", -120), new("Sprint", "key", 0x10),
         new("Swap hands", "key", 0x46), new("Chat", "key", 0x54),
         new("Pause menu", "key", 0x1B), new("Previous perspective", "key", 0x74),
-        new("Pick block", "mouse", 2)
+        new("Pick block", "mouse", 2), new("Attack (button)", "mouse", 0),
+        new("Use item (button)", "mouse", 1), new("Toggle HUD", "key", 0x70),
+        new("Screenshot", "key", 0x71)
     };
     private static readonly string[] ButtonNames =
     {
@@ -180,7 +184,7 @@ internal sealed class ControllerService : IDisposable
     }
     public void SetBinding(string action, int button)
     {
-        if (!bindings.ContainsKey(action) || button < 0 || button > 20) return;
+        if (!bindings.ContainsKey(action) || button < -1 || button > 20) return;
         lock (gate) { bindings[action] = button; mappedHeld[action] = false; }
     }
     public void ResetBindings()
@@ -191,10 +195,12 @@ internal sealed class ControllerService : IDisposable
             bindings["Previous hotbar slot"] = 9; bindings["Next hotbar slot"] = 10;
             bindings["Sprint"] = 7; bindings["Swap hands"] = 8; bindings["Chat"] = 4;
             bindings["Pause menu"] = 6; bindings["Previous perspective"] = 15; bindings["Pick block"] = 16;
+            bindings["Attack (button)"] = -1; bindings["Use item (button)"] = -1;
+            bindings["Toggle HUD"] = -1; bindings["Screenshot"] = -1;
             mappedHeld.Clear();
         }
     }
-    public static string GetButtonName(int button) => button >= 0 && button < ButtonNames.Length ? ButtonNames[button] : "Unassigned";
+    public static string GetButtonName(int button) => button == -1 ? "Not assigned" : button >= 0 && button < ButtonNames.Length ? ButtonNames[button] : "Unknown";
 
     private uint ReadButtonMask()
     {
@@ -230,7 +236,7 @@ internal sealed class ControllerService : IDisposable
     {
         foreach (var action in MappedActions)
         {
-            if (!bindings.TryGetValue(action.Name, out int button)) continue;
+            if (!bindings.TryGetValue(action.Name, out int button) || button < 0) continue;
             bool down = Button(button);
             mappedHeld.TryGetValue(action.Name, out bool old);
             if (action.Kind == "key" && old != down) SendKey(action.Code, down);

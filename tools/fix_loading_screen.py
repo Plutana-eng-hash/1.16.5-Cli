@@ -21,8 +21,8 @@ import java.io.IOException;
 public final class PlutanaLoadingScreen {
     private static final ResourceLocation ATLAS =
             new ResourceLocation("plutana_client", "textures/gui/loading_background_atlas.png");
-    private static final int FRAME_WIDTH = 768;
-    private static final int FRAME_HEIGHT = 384;
+    private static final int FRAME_WIDTH = 384;
+    private static final int FRAME_HEIGHT = 192;
     private static final int COLUMNS = 6;
     private static final int FRAME_COUNT = 111;
     private static final long FRAME_NANOS = 30000000L;
@@ -50,6 +50,16 @@ public final class PlutanaLoadingScreen {
             animationStart = System.nanoTime();
         } catch (Throwable failure) {
             texture = null;
+        }
+    }
+
+    private static void renderFallback(Minecraft mc, MatrixStack matrices, int width, int height) {
+        try {
+            ResourceLocation fallback = new ResourceLocation("plutana_client", "textures/gui/loading_forest.png");
+            mc.getTextureManager().bindTexture(fallback);
+            AbstractGui.blit(matrices, 0, 0, width, height, 0.0F, 0.0F, 512, 288, 512, 288);
+        } catch (Throwable ignored) {
+            AbstractGui.fill(matrices, 0, 0, width, height, 0xFF09070E);
         }
     }
 
@@ -86,10 +96,10 @@ public final class PlutanaLoadingScreen {
                 AbstractGui.blit(matrices, 0, 0, width, height, (float)u, (float)v,
                     FRAME_WIDTH, FRAME_HEIGHT, atlasWidth, atlasHeight);
             } else {
-                AbstractGui.fill(matrices, 0, 0, width, height, 0xFF050907);
+                renderFallback(mc, matrices, width, height);
             }
         } catch (Throwable missingTexture) {
-            AbstractGui.fill(matrices, 0, 0, width, height, 0xFF050907);
+            renderFallback(mc, matrices, width, height);
         }
 
         // No text backing, panel, progress track, tint, or extra labels.

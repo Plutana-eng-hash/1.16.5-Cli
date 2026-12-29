@@ -22,7 +22,7 @@ def span(src, match, label):
             if c=="*" and n=="/": block=False; i+=1
         elif quote:
             if esc: esc=False
-            elif c=="\\": esc=True
+            elif c=="\": esc=True
             elif c==quote: quote=None
         elif c=="/" and n=="/": line=True; i+=1
         elif c=="/" and n=="*": block=True; i+=1
@@ -40,10 +40,10 @@ def span(src, match, label):
 # from causing rapid camera snaps.
 hooks_path=unique("PlutanaHooks")
 h=hooks_path.read_text(encoding="utf-8")
-m=re.search(r"private\\s+static\\s+void\\s+updateFreecam\\s*\\(\\s*Minecraft\\s+\\w+\\s*\\)",h)
+m=re.search(r"private\s+static\s+void\s+updateFreecam\s*\(\s*Minecraft\s+\w+\s*\)",h)
 if not m: raise SystemExit("Could not find updateFreecam(Minecraft)")
 op,cl=span(h,m,"updateFreecam")
-arg=re.search(r"\\(\\s*Minecraft\\s+(\\w+)",m.group(0)).group(1)
+arg=re.search(r"\(\s*Minecraft\s+(\w+)",m.group(0)).group(1)
 replacement="""private static void updateFreecam(Minecraft mc){
   if(mc==null)return;
   if(mc.player==null||mc.world==null){
@@ -97,26 +97,26 @@ hooks_path.write_text(h,encoding="utf-8")
 settings_path=unique("PlutanaSettings")
 s=settings_path.read_text(encoding="utf-8")
 s=s.replace("renderCameraNoClip=false,","")
-s=re.sub(r"^\\s*renderCameraNoClip=Boolean\\.parseBoolean\\(p\\.getProperty\\(\"render\\.cameraNoClip\",\"false\"\\)\\);\\s*\\n","",s,flags=re.M)
-s=re.sub(r"^\\s*p\\.setProperty\\(\"render\\.cameraNoClip\",Boolean\\.toString\\(renderCameraNoClip\\)\\);\\s*\\n","",s,flags=re.M)
+s=re.sub(r"^\s*renderCameraNoClip=Boolean\.parseBoolean\(p\.getProperty\(\"render\.cameraNoClip\",\"false\"\)\);\s*\n","",s,flags=re.M)
+s=re.sub(r"^\s*p\.setProperty\(\"render\.cameraNoClip\",Boolean\.toString\(renderCameraNoClip\)\);\s*\n","",s,flags=re.M)
 settings_path.write_text(s,encoding="utf-8")
 
 screen_path=unique("PlutanaScreen")
 u=screen_path.read_text(encoding="utf-8")
-u=re.sub(r"^\\s*t\\(\"CameraNoClip\"[^\\n]*\\n","",u,flags=re.M)
+u=re.sub(r"^\s*t\(\"CameraNoClip\"[^\n]*\n","",u,flags=re.M)
 screen_path.write_text(u,encoding="utf-8")
 
 camera_path=unique("ActiveRenderInfo")
 c=camera_path.read_text(encoding="utf-8")
-c=re.sub(r"^\\s*if\\s*\\(PlutanaSettings\\.renderCameraNoClip\\)\\s*return\\s+[^;]+;\\s*\\n","",c,flags=re.M)
+c=re.sub(r"^\s*if\s*\(PlutanaSettings\.renderCameraNoClip\)\s*return\s+[^;]+;\s*\n","",c,flags=re.M)
 camera_path.write_text(c,encoding="utf-8")
 
 # PlayerFinder must not treat arbitrary distant sound/effect packets as player
 # coordinates. Its HUD radar now reports only actual loaded PlayerEntity objects.
 network=unique("ClientPlayNetHandler")
 n=network.read_text(encoding="utf-8")
-n=re.sub(r"^\\s*PlutanaHooks\\.recordPlayerFinder\\([^;]+;\\s*\\n","",n,flags=re.M)
-n=re.sub(r"^\\s*\\{\\s*net\\.minecraft\\.util\\.math\\.BlockPos\\s+\\w+=\\w+\\.getPos\\(\\);\\s*PlutanaHooks\\.recordPlayerFinder\\([^;]+;\\s*\\}\\s*\\n","",n,flags=re.M)
+n=re.sub(r"^\s*PlutanaHooks\.recordPlayerFinder\([^;]+;\s*\n","",n,flags=re.M)
+n=re.sub(r"^\s*\{\s*net\.minecraft\.util\.math\.BlockPos\s+\w+=\w+\.getPos\(\);\s*PlutanaHooks\.recordPlayerFinder\([^;]+;\s*\}\s*\n","",n,flags=re.M)
 network.write_text(n,encoding="utf-8")
 
 # Enforce the exact requested visual palette and remove tab glyphs.

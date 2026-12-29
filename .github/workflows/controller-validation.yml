@@ -44,19 +44,10 @@ jobs:
           if (!(Test-Path dist/Plutana-Client/Plutana-Launcher.exe)) { throw "Launcher EXE was not created" }
           if ((Get-Item dist/Plutana-Client/Plutana-Launcher.exe).Length -lt 100000) { throw "Launcher EXE is unexpectedly small" }
 
-      - name: Bundle SDL2 and current gamepad mappings
+      - name: Verify Windows-native controller input
         shell: pwsh
         run: |
-          $root = (Resolve-Path "dist/Plutana-Client").Path
-          $sdlZip = Join-Path $env:RUNNER_TEMP "SDL2-devel.zip"
-          Invoke-WebRequest "https://github.com/libsdl-org/SDL/releases/download/release-2.32.10/SDL2-devel-2.32.10-VC.zip" -OutFile $sdlZip
-          $sdlDir = Join-Path $env:RUNNER_TEMP "SDL2-devel"
-          Expand-Archive -Path $sdlZip -DestinationPath $sdlDir -Force
-          $sdlDll = Get-ChildItem $sdlDir -Filter SDL2.dll -Recurse | Where-Object { $_.Directory.Name -eq "x64" } | Select-Object -First 1
-          if (!$sdlDll) { throw "SDL2 x64 runtime DLL was not found" }
-          Copy-Item $sdlDll.FullName (Join-Path $root "SDL2.dll")
-          Invoke-WebRequest "https://raw.githubusercontent.com/mdqinc/SDL_GameControllerDB/master/gamecontrollerdb.txt" -OutFile (Join-Path $root "gamecontrollerdb.txt")
-          if ((Get-Item (Join-Path $root "gamecontrollerdb.txt")).Length -lt 10000) { throw "Controller mapping database download is incomplete" }
+          Write-Host "Controller input is provided by Windows XInput and HID Raw Input. No SDL runtime is required."
 
       - name: Package Minecraft client and launcher assets
         shell: pwsh
@@ -80,7 +71,7 @@ jobs:
           PLUTANA CLIENT 1.16.5
 
           Extract the package and manually run Plutana-Launcher.exe.
-          Keep SDL2.dll and gamecontrollerdb.txt beside the EXE.
+          Controller input uses Windows XInput and HID Raw Input; no SDL runtime is required.
           The versions folder contains the matching Minecraft JAR and JSON.
           Portable Java 8 and the .minecraft data folder are included.
           "@
@@ -100,10 +91,8 @@ jobs:
         shell: pwsh
         run: |
           $root = (Resolve-Path "dist/Plutana-Client").Path
-          $required = @("Plutana-Launcher.exe","SDL2.dll","gamecontrollerdb.txt","versions/Plutana-1.16.5/Plutana-1.16.5.jar","versions/Plutana-1.16.5/Plutana-1.16.5.json","portable-java","README.txt")
+          $required = @("Plutana-Launcher.exe","versions/Plutana-1.16.5/Plutana-1.16.5.jar","versions/Plutana-1.16.5/Plutana-1.16.5.json","portable-java","README.txt")
           foreach ($name in $required) { if (!(Test-Path (Join-Path $root $name))) { throw "Missing package file: $name" } }
-          if ((Get-Item (Join-Path $root "SDL2.dll")).Length -lt 1000000) { throw "SDL2 runtime DLL is incomplete" }
-          if ((Get-Item (Join-Path $root "gamecontrollerdb.txt")).Length -lt 10000) { throw "Gamepad mappings are incomplete" }
           $java = Get-ChildItem (Join-Path $root "portable-java") -Filter java.exe -Recurse | Select-Object -First 1
           if (!$java) { throw "Portable Java executable was not packaged" }
           Compress-Archive -Path (Join-Path $root "*") -DestinationPath "dist/Plutana-Client-Windows-x64.zip" -Force

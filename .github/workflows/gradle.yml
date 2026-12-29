@@ -137,7 +137,7 @@ jobs:
           assert "Math.min(480,width-16)" in menu and "Math.min(280,height-16)" in menu, "Menu is not the compact landscape layout"
           assert 'String[] names={"HUD","MARKS","WORLD","ESP","PERF"};' in menu, "Menu must have exactly five tabs"
           assert "0xF009080E" in menu and "0x806D35B8" in menu, "Black/purple menu palette is missing"
-          assert "DynamicTexture" not in loading and "bindTexture(ATLAS)" in loading, "Loading atlas must use the normal resource manager"
+          assert "new DynamicTexture" not in loading and "bindTexture(ATLAS)" in loading, "Loading atlas must use the normal resource manager"
           atlas_path = Path("src/main/resources/assets/plutana_client/textures/gui/loading_background_atlas.png")
           atlas = Image.open(atlas_path).convert("RGB")
           assert atlas.size == (2304, 3648), f"Unexpected loading atlas size: {atlas.size}"

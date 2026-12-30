@@ -204,6 +204,7 @@ h=once(h,
    if(PlutanaSettings.espEntityTracers&&(playerEntity?PlutanaSettings.espPlayerTracers:PlutanaSettings.espMobTracers))
     espLine(matrices,vb,0.0D,-0.35D,0.0D,(bb.minX+bb.maxX)*0.5D,(bb.minY+bb.maxY)*0.5D,(bb.minZ+bb.maxZ)*0.5D,playerEntity?0.25F:1.0F,playerEntity?0.85F:0.45F,playerEntity?1.0F:0.20F);""",
  "entity tracers")
+h=add_import(h,"com.mojang.blaze3d.systems.RenderSystem")
 for imp in ["net.minecraft.block.AbstractChestBlock","net.minecraft.block.AbstractSignBlock",
             "net.minecraft.block.TrappedChestBlock","net.minecraft.block.EnderChestBlock",
             "net.minecraft.block.BarrelBlock","net.minecraft.block.ShulkerBoxBlock",
@@ -348,14 +349,27 @@ insert="""  if(PlutanaSettings.renderTrajectories){
    if(projectile){
     double speed=item instanceof net.minecraft.item.BowItem?3.0D:(item instanceof net.minecraft.item.CrossbowItem?3.15D:
      (item instanceof net.minecraft.item.TridentItem?2.5D:1.5D));
-    double gravity=item instanceof net.minecraft.item.TridentItem?0.05D:0.03D;
-    net.minecraft.util.math.vector.Vector3d look=mc.player.getLookVec().normalize().scale(speed);
-    double px=mc.player.getPosX()-view.x, py=mc.player.getPosY()+mc.player.getEyeHeight()-0.12D-view.y, pz=mc.player.getPosZ()-view.z;
-    double vx=look.x, vy=look.y, vz=look.z;
-    for(int step=0;step<48;step++){
-     double nx=px+vx*0.1D, ny=py+vy*0.1D, nz=pz+vz*0.1D;
-     espLine(matrices,vb,px,py,pz,nx,ny,nz,0.35F,0.85F,1.0F);
-     px=nx;py=ny;pz=nz;vy-=gravity*0.1D;
+    if(item instanceof net.minecraft.item.BowItem&&mc.player.isHandActive()){
+     int used=mc.player.getItemInUseMaxCount();
+     float charge=Math.min(1.0F,used/20.0F);
+     speed*=charge*charge+charge;
+    }
+    if(item instanceof net.minecraft.item.CrossbowItem&&!net.minecraft.item.CrossbowItem.isCharged(held))speed=0.0D;
+    if(speed>0.05D){
+     double gravity=item instanceof net.minecraft.item.TridentItem?0.05D:0.03D;
+     net.minecraft.util.math.vector.Vector3d look=mc.player.getLookVec().normalize().scale(speed);
+     double px=mc.player.getPosX()-view.x, py=mc.player.getPosY()+mc.player.getEyeHeight()-0.12D-view.y, pz=mc.player.getPosZ()-view.z;
+     double vx=look.x, vy=look.y, vz=look.z;
+     net.minecraft.util.math.vector.Vector3d previous=new net.minecraft.util.math.vector.Vector3d(px+view.x,py+view.y,pz+view.z);
+     for(int step=0;step<120;step++){
+      double nx=px+vx*0.1D, ny=py+vy*0.1D, nz=pz+vz*0.1D;
+      net.minecraft.util.math.vector.Vector3d next=new net.minecraft.util.math.vector.Vector3d(nx+view.x,ny+view.y,nz+view.z);
+      net.minecraft.util.math.BlockRayTraceResult hit=mc.world.rayTraceBlocks(new net.minecraft.util.math.RayTraceContext(previous,next,net.minecraft.util.math.RayTraceContext.BlockMode.COLLIDER,net.minecraft.util.math.RayTraceContext.FluidMode.NONE,mc.player));
+      espLine(matrices,vb,px,py,pz,nx,ny,nz,0.68F,0.38F,0.95F);
+      px=nx;py=ny;pz=nz;previous=next;
+      if(hit.getType()!=net.minecraft.util.math.RayTraceResult.Type.MISS)break;
+      vx*=0.99D;vy=(vy-gravity*0.1D)*0.99D;vz*=0.99D;
+     }
     }
    }
   }

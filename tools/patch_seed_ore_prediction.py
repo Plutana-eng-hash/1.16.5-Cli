@@ -477,6 +477,37 @@ public final class PlutanaSeedOrePredictor {
 path = pkg / "PlutanaSeedOrePredictor.java"
 path.write_text(predictor, encoding="utf-8")
 
+# 1.16.5 MCP exposes MinecraftServer#getLevel(World.OVERWORLD), not a
+# zero-argument ServerWorld getter. Resolve the registry key and invoke that
+# exact API reflectively so integrated worlds always use their real seed.
+seed_manager_path = pkg / "PlutanaSeedManager.java"
+seed_manager = seed_manager_path.read_text(encoding="utf-8")
+seed_anchor = "    private static Long integratedWorldSeed(Object server) {\n        if (server == null) return null;\n"
+seed_code = """    private static Long integratedWorldSeed(Object server) {
+        if (server == null) return null;
+        try {
+            Class<?> worldClass = Class.forName("net.minecraft.world.World");
+            Field overworldField = worldClass.getDeclaredField("OVERWORLD");
+            overworldField.setAccessible(true);
+            Object overworldKey = overworldField.get(null);
+            for (Class<?> type = server.getClass(); type != null; type = type.getSuperclass()) {
+                for (Method method : type.getDeclaredMethods()) {
+                    if (method.getParameterTypes().length != 1 ||
+                        !method.getReturnType().getSimpleName().equals("ServerWorld") ||
+                        !method.getParameterTypes()[0].isInstance(overworldKey)) continue;
+                    method.setAccessible(true);
+                    Object world = method.invoke(server, overworldKey);
+                    Long seed = seedFromObject(world);
+                    if (seed != null) return seed;
+                }
+            }
+        } catch (Throwable ignored) {}
+"""
+if seed_anchor not in seed_manager:
+    raise SystemExit("IntegratedServer#getLevel seed anchor missing")
+seed_manager = seed_manager.replace(seed_anchor, seed_code, 1)
+seed_manager_path.write_text(seed_manager, encoding="utf-8")
+
 # Connect predictor execution to the actual render pass, after the seed has
 # been acquired but before X-ray draws its cached positions.
 marker = "  PlutanaSeedManager.update(mc);"

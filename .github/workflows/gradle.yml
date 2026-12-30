@@ -56,7 +56,7 @@ jobs:
           javac -source 8 -target 8 -encoding UTF-8 -d ../tools/java/build/classes ../tools/java/src/main/java/com/plutana/build/InstallBackgroundFrames.java
           java -cp ../tools/java/build/classes com.plutana.build.InstallBackgroundFrames ../assets/background_frames_png.zip src/main/resources/assets/plutana_client/textures/gui/background_frames
           javac -source 8 -target 8 -encoding UTF-8 -d ../tools/java/build/classes ../tools/java/src/main/java/com/plutana/build/InstallLoadingScreenSources.java
-          java -cp ../tools/java/build/classes com.plutana.build.InstallLoadingScreenSources ../tools/java/templates src/main/java
+          java -cp ../tools/java/build/classes com.plutana.build.InstallLoadingScreenSources ../tools/java/templates/com/plutana/client src/main/java
           mkdir -p src/main/resources/assets/plutana_client/textures/gui
           cp ../src/main/resources/assets/plutana_client/textures/gui/dragon_egg.png src/main/resources/assets/plutana_client/textures/gui/dragon_egg.png
           test -s src/main/resources/assets/plutana_client/textures/gui/dragon_egg.png

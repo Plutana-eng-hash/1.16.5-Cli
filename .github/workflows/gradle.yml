@@ -41,9 +41,9 @@ jobs:
           old = """        maven { url = 'http://files.minecraftforge.net/maven' }
                   jcenter()
                   mavenCentral()"""
-          new = """        mavenCentral()
-                  maven { url = 'https://maven.minecraftforge.net/' }
-                  jcenter()"""
+          new = """        maven { url = 'https://maven.minecraftforge.net/' }
+                  jcenter()
+                  mavenCentral()"""
           if old in source:
               source = source.replace(old, new, 1)
           elif "https://maven.minecraftforge.net/" in source and "http://files.minecraftforge.net/maven" not in source:
@@ -53,7 +53,7 @@ jobs:
           p.write_text(source, encoding="utf-8")
           assert "http://files.minecraftforge.net/maven" not in source
           assert "https://maven.minecraftforge.net/" in source
-          print("ForgeGradle now uses Maven Central first and the official HTTPS Forge Maven endpoint.")
+          print("ForgeGradle now uses the official HTTPS Forge Maven endpoint first, preserving the upstream repository order.")
           PY
 
       - name: Set up Java 8

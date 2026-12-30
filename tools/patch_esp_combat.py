@@ -56,13 +56,19 @@ def method_bounds(src, match):
 
 settings_path = pkg / "PlutanaSettings.java"
 settings = settings_path.read_text(encoding="utf-8")
-settings = settings.replace(
-    "public static int espMode = 0; // 0 glow, 1 boxes, 2 skeleton overlay",
-    """public static int espMode = 1; // 0 glow, 1 boxes, 2 skeleton overlay
+# The ESP patch now defaults espMode to 1 (3D boxes), so match either
+# historical value and add combat settings exactly once.
+if "public static boolean combatLock" not in settings:
+    settings, count = re.subn(
+        r"public static int espMode = [01]; // 0 glow, 1 boxes, 2 skeleton overlay",
+        """public static int espMode = 1; // 0 glow, 1 boxes, 2 skeleton overlay
     public static boolean combatLock = false, combatPlayers = true, combatMobs = true;
     public static int combatActivation = 0, combatRange = 6, combatSmooth = 35, combatFov = 45;
-    public static boolean combatAntiKnockback = false, combatTriggerBot = false;"""
-)
+    public static boolean combatAntiKnockback = false, combatTriggerBot = false;""",
+        settings, count=1
+    )
+    if count != 1:
+        raise SystemExit("Could not add combat settings: ESP mode declaration was not found exactly once")
 settings = settings.replace(
     'espOnlyTarget = Boolean.parseBoolean(p.getProperty("entity.onlyTarget", "false"));',
     """espOnlyTarget = Boolean.parseBoolean(p.getProperty("entity.onlyTarget", "false"));

@@ -157,7 +157,7 @@ method = """public static boolean isXrayBlock(net.minecraft.block.BlockState STA
 
         return false;
     }""".replace("STATE", state_var)
-settings = settings[:opening] + "\n        " + method + "\n    " + settings[closing + 1:]
+settings = settings[:match.start()] + method + settings[closing + 1:]
 settings_path.write_text(settings, encoding="utf-8")
 
 # The block model and fluid render paths are separate in 1.16.5. Cull all

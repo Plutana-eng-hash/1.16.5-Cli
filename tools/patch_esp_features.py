@@ -539,7 +539,7 @@ insert="""  if(PlutanaSettings.renderTrajectories){
      }
     }
    }
-  for(Entity e:mc.world.getAllEntities()){
+  for(Entity e:nearbyEspEntities(mc)){
    if(PlutanaSettings.espItems&&e instanceof ItemEntity&&mc.player.getDistanceSq(e)<=4096.0D){
     net.minecraft.util.math.AxisAlignedBB itemBox=e.getBoundingBox().offset(-view.x,-view.y,-view.z).grow(0.04D);
     drawBox(matrices,vb,itemBox,1.0F,0.78F,0.20F);

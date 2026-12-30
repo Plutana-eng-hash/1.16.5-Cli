@@ -774,7 +774,7 @@ state_name = xm.group(1)
 _, xray_open, xray_close = method_span(bd, xray_pattern, "BlockRendererDispatcher.renderBlock")
 xray_body = bd[xray_open + 1:xray_close]
 if "PlutanaSettings.xrayEnabled" not in xray_body:
-    xray_body = "\n        PlutanaSettings.load();\n        if (PlutanaSettings.xrayEnabled && !PlutanaSettings.isXrayBlock(" + state_name + ")) return false;\n" + xray_body
+    xray_body = "\n        PlutanaSettings.load();\n        if ((PlutanaSettings.xrayEnabled || PlutanaSettings.antiXrayEnabled) && !PlutanaSettings.isXrayBlock(" + state_name + ")) return false;\n" + xray_body
     bd = bd[:xray_open + 1] + xray_body + bd[xray_close:]
 block_dispatcher.write_text(bd, encoding="utf-8")
 

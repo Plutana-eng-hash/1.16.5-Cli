@@ -30,6 +30,32 @@ jobs:
           ref: 1.16
           path: mcp
 
+      - name: Repair legacy Forge Maven repository configuration
+        working-directory: mcp
+        shell: bash
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          p = Path("build.gradle")
+          source = p.read_text(encoding="utf-8")
+          old = """        maven { url = 'http://files.minecraftforge.net/maven' }
+                  jcenter()
+                  mavenCentral()"""
+          new = """        mavenCentral()
+                  maven { url = 'https://maven.minecraftforge.net/' }
+                  jcenter()"""
+          if old in source:
+              source = source.replace(old, new, 1)
+          elif "https://maven.minecraftforge.net/" in source and "http://files.minecraftforge.net/maven" not in source:
+              pass
+          else:
+              raise SystemExit("Could not safely identify the legacy Forge Maven repository block")
+          p.write_text(source, encoding="utf-8")
+          assert "http://files.minecraftforge.net/maven" not in source
+          assert "https://maven.minecraftforge.net/" in source
+          print("ForgeGradle now uses Maven Central first and the official HTTPS Forge Maven endpoint.")
+          PY
+
       - name: Set up Java 8
         uses: actions/setup-java@v4
         with:

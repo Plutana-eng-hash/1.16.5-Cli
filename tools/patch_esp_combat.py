@@ -134,9 +134,12 @@ new_combat = """  } else if(tab==4){
     t("TrueSight","Include invisible entities in entity visuals",PlutanaSettings.renderTrueSight,()->PlutanaSettings.renderTrueSight=!PlutanaSettings.renderTrueSight);
   } else if(tab==6){
     t("Low-update HUD","Refresh overlay data every five ticks",PlutanaSettings.lowUpdateRate,()->PlutanaSettings.lowUpdateRate=!PlutanaSettings.lowUpdateRate);"""
-if old_perf not in screen:
-    raise SystemExit("Could not find existing Performance tab to insert Combat tab")
-screen = screen.replace(old_perf, new_combat, 1)
+if old_perf in screen:
+    screen = screen.replace(old_perf, new_combat, 1)
+elif 't("Mouse lock"' in screen:
+    print("Menu layout already includes the consolidated Combat tab; skipping legacy tab insertion.")
+else:
+    raise SystemExit("Could not find a compatible menu build block for Combat settings")
 screen = screen.replace(
     'String[] names=w<430?new String[]{"HUD","MARKS","BLOCK","ENTITY","MORE"}:new String[]{"HUD","WAYPOINTS","BLOCKS","ENTITY","PERFORMANCE"};',
     'String[] names=w<560?new String[]{"HUD","MARKS","BLOCK","ESP","COMBAT","MORE"}:new String[]{"HUD","WAYPOINTS","BLOCKS","ENTITY","COMBAT","PERFORMANCE"};'

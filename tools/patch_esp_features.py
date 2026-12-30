@@ -327,7 +327,7 @@ h=once(h,"public static void renderEntityEsp(MatrixStack matrices, net.minecraft
  private static void renderXrayTerrain(Minecraft mc,MatrixStack matrices,net.minecraft.client.renderer.ActiveRenderInfo camera){
   if(!PlutanaSettings.xrayEnabled||mc==null||mc.world==null||camera==null||ESP_BLOCK_CACHE.isEmpty())return;
   net.minecraft.util.math.vector.Vector3d view=camera.getProjectedView();
-  com.mojang.blaze3d.vertex.BufferBuilder buffer=net.minecraft.client.renderer.Tessellator.getInstance().getBuffer();
+  net.minecraft.client.renderer.BufferBuilder buffer=net.minecraft.client.renderer.Tessellator.getInstance().getBuffer();
   net.minecraft.util.math.vector.Matrix4f matrix=matrices.getLast().getMatrix();
   RenderSystem.enableBlend();RenderSystem.defaultBlendFunc();RenderSystem.disableTexture();
   RenderSystem.disableDepthTest();RenderSystem.depthMask(false);
@@ -384,12 +384,12 @@ h=once(h,"public static void renderEntityEsp(MatrixStack matrices, net.minecraft
   net.minecraft.client.renderer.Tessellator.getInstance().draw();
   RenderSystem.depthMask(true);RenderSystem.enableDepthTest();RenderSystem.enableTexture();RenderSystem.disableBlend();RenderSystem.lineWidth(1.0F);
  }
- private static void xrayEdge(com.mojang.blaze3d.vertex.BufferBuilder b,net.minecraft.util.math.vector.Matrix4f m,
+ private static void xrayEdge(net.minecraft.client.renderer.BufferBuilder b,net.minecraft.util.math.vector.Matrix4f m,
   double ax,double ay,double az,double bx,double by,double bz,float r,float g,float bl,float a){
   b.pos(m,(float)ax,(float)ay,(float)az).color(r,g,bl,a).endVertex();
   b.pos(m,(float)bx,(float)by,(float)bz).color(r,g,bl,a).endVertex();
  }
- private static void xrayFace(com.mojang.blaze3d.vertex.BufferBuilder b,net.minecraft.util.math.vector.Matrix4f m,
+ private static void xrayFace(net.minecraft.client.renderer.BufferBuilder b,net.minecraft.util.math.vector.Matrix4f m,
   float ax,float ay,float az,float bx,float by,float bz,float cx,float cy,float cz,float dx,float dy,float dz,
   float r,float g,float bl,float a){
   b.pos(m,ax,ay,az).color(r,g,bl,a).endVertex();b.pos(m,bx,by,bz).color(r,g,bl,a).endVertex();

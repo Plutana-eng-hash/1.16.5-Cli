@@ -74,6 +74,7 @@ build = ''' private void build(){
 
    group("antiXray","Anti-Xray","Use world seed discovery and full-height ore highlighting",PlutanaSettings.antiXrayEnabled,()->{PlutanaSettings.antiXrayEnabled=!PlutanaSettings.antiXrayEnabled;PlutanaSeedManager.update(minecraft);if(minecraft.worldRenderer!=null)minecraft.worldRenderer.loadRenderers();});
    actionChild("antiXray","Seed status: "+PlutanaSeedManager.statusText(),"Singleplayer seeds are read locally; multiplayer requires a /seed response",()->PlutanaSeedManager.update(minecraft));
+   actionChild("antiXray","Predicted ore blocks: "+PlutanaSeedOrePredictor.predictedCount(),"Number of seed-simulated ore positions currently cached in loaded chunks",()->PlutanaSeedManager.update(minecraft));
    actionChild("antiXray","Request seed again","Send /seed to the multiplayer server; permissions may be required",()->PlutanaSeedManager.requestServerSeed(minecraft));
    actionChild("antiXray","Clear seed","Clear the stored seed for this session",()->PlutanaSeedManager.clear());
   } else if(tab==2){

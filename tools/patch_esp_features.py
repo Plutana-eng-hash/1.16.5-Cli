@@ -296,7 +296,7 @@ h=once(h,"public static void renderEntityEsp(MatrixStack matrices, net.minecraft
   long tick=mc.player.ticksExisted;
   if(lastBlockEspScan>=0L&&tick-lastBlockEspScan<10L)return;
   lastBlockEspScan=tick;ESP_BLOCK_CACHE.clear();
-  if(!PlutanaSettings.espChests&&!PlutanaSettings.espSigns&&!PlutanaSettings.espOres&&!PlutanaSettings.espSpawners&&!PlutanaSettings.espPortals&&!PlutanaSettings.renderSearch&&!PlutanaSettings.renderBaseFinder)return;
+  if(!PlutanaSettings.espChests&&!PlutanaSettings.espSigns&&!PlutanaSettings.espOres&&!PlutanaSettings.xrayEnabled&&!PlutanaSettings.espSpawners&&!PlutanaSettings.espPortals&&!PlutanaSettings.renderSearch&&!PlutanaSettings.renderBaseFinder)return;
   BlockPos center=mc.player.getPosition();
   for(int x=center.getX()-PlutanaSettings.espBlockRange;x<=center.getX()+PlutanaSettings.espBlockRange;x++)
    for(int y=Math.max(0,center.getY()-8);y<=Math.min(255,center.getY()+8);y++)
@@ -311,7 +311,7 @@ h=once(h,"public static void renderEntityEsp(MatrixStack matrices, net.minecraft
       (ender&&PlutanaSettings.espEnderChests)||(other&&PlutanaSettings.espOtherContainers));
      net.minecraft.util.ResourceLocation blockId=net.minecraft.util.registry.Registry.BLOCK.getKey(block);
      String blockName=blockId==null?"":blockId.getPath();
-     boolean ore=PlutanaSettings.espOres&&(blockName.endsWith("_ore")||blockName.equals("ancient_debris"));
+     boolean ore=(PlutanaSettings.espOres||PlutanaSettings.xrayEnabled)&&(blockName.endsWith("_ore")||blockName.equals("ancient_debris"));
      boolean spawner=PlutanaSettings.espSpawners&&blockName.equals("spawner");
      boolean portal=PlutanaSettings.espPortals&&(blockName.equals("nether_portal")||blockName.equals("end_portal")||blockName.equals("end_gateway"));
      boolean search=PlutanaSettings.renderSearch&&(blockName.endsWith("_ore")||blockName.equals("ancient_debris")||blockName.equals("spawner")||blockName.contains("chest")||blockName.equals("barrel"));
@@ -324,6 +324,41 @@ h=once(h,"public static void renderEntityEsp(MatrixStack matrices, net.minecraft
       ESP_BLOCK_CACHE.add(pos.toImmutable());
     }
  }
+ private static void renderXrayTerrain(Minecraft mc,MatrixStack matrices,net.minecraft.client.renderer.ActiveRenderInfo camera){
+  if(!PlutanaSettings.xrayEnabled||mc==null||mc.world==null||camera==null||ESP_BLOCK_CACHE.isEmpty())return;
+  net.minecraft.util.math.vector.Vector3d view=camera.getProjectedView();
+  com.mojang.blaze3d.vertex.BufferBuilder buffer=net.minecraft.client.renderer.Tessellator.getInstance().getBuffer();
+  net.minecraft.util.math.vector.Matrix4f matrix=matrices.getLast().getMatrix();
+  RenderSystem.enableBlend();RenderSystem.defaultBlendFunc();RenderSystem.disableTexture();
+  RenderSystem.disableDepthTest();RenderSystem.depthMask(false);
+  buffer.begin(7,com.mojang.blaze3d.vertex.DefaultVertexFormats.POSITION_COLOR);
+  for(BlockPos pos:ESP_BLOCK_CACHE){
+   net.minecraft.block.BlockState state=mc.world.getBlockState(pos);
+   net.minecraft.util.ResourceLocation id=net.minecraft.util.registry.Registry.BLOCK.getKey(state.getBlock());
+   String name=id==null?"":id.getPath();
+   if(!(name.endsWith("_ore")||name.equals("ancient_debris")))continue;
+   net.minecraft.util.math.shapes.VoxelShape shape=state.getShape(mc.world,pos);
+   if(shape==null||shape.isEmpty())continue;
+   net.minecraft.util.math.AxisAlignedBB bb=shape.getBoundingBox();
+   float x0=(float)(pos.getX()+bb.minX-view.x),y0=(float)(pos.getY()+bb.minY-view.y),z0=(float)(pos.getZ()+bb.minZ-view.z);
+   float x1=(float)(pos.getX()+bb.maxX-view.x),y1=(float)(pos.getY()+bb.maxY-view.y),z1=(float)(pos.getZ()+bb.maxZ-view.z);
+   float red=0.22F,green=0.95F,blue=0.42F,alpha=0.30F;
+   xrayFace(buffer,matrix,x0,y0,z0,x1,y0,z0,x1,y1,z0,x0,y1,z0,red,green,blue,alpha);
+   xrayFace(buffer,matrix,x1,y0,z1,x0,y0,z1,x0,y1,z1,x1,y1,z1,red,green,blue,alpha);
+   xrayFace(buffer,matrix,x0,y0,z1,x0,y0,z0,x0,y1,z0,x0,y1,z1,red,green,blue,alpha);
+   xrayFace(buffer,matrix,x1,y0,z0,x1,y0,z1,x1,y1,z1,x1,y1,z0,red,green,blue,alpha);
+   xrayFace(buffer,matrix,x0,y1,z0,x1,y1,z0,x1,y1,z1,x0,y1,z1,red,green,blue,alpha);
+   xrayFace(buffer,matrix,x0,y0,z1,x1,y0,z1,x1,y0,z0,x0,y0,z0,red,green,blue,alpha);
+  }
+  net.minecraft.client.renderer.Tessellator.getInstance().draw();
+  RenderSystem.depthMask(true);RenderSystem.enableDepthTest();RenderSystem.enableTexture();RenderSystem.disableBlend();
+ }
+ private static void xrayFace(com.mojang.blaze3d.vertex.BufferBuilder b,net.minecraft.util.math.vector.Matrix4f m,
+  float ax,float ay,float az,float bx,float by,float bz,float cx,float cy,float cz,float dx,float dy,float dz,
+  float r,float g,float bl,float a){
+  b.pos(m,ax,ay,az).color(r,g,bl,a).endVertex();b.pos(m,bx,by,bz).color(r,g,bl,a).endVertex();
+  b.pos(m,cx,cy,cz).color(r,g,bl,a).endVertex();b.pos(m,dx,dy,dz).color(r,g,bl,a).endVertex();
+ }
  public static void renderEntityEsp(MatrixStack matrices, net.minecraft.client.renderer.ActiveRenderInfo camera){""","ESP render insertion")
 h=once(h,
 """  if(!PlutanaSettings.entityEsp||PlutanaSettings.espMode==0||mc==null||mc.world==null||mc.player==null||camera==null)return;
@@ -331,10 +366,11 @@ h=once(h,
 """  if(mc==null||mc.world==null||mc.player==null||camera==null)return;
   updateNoLight(mc);
   boolean drawLiving=(PlutanaSettings.entityEsp&&PlutanaSettings.espMode!=0)||PlutanaSettings.renderProphuntEsp;
-  boolean drawObjects=PlutanaSettings.espItems||PlutanaSettings.espChests||PlutanaSettings.espSigns||PlutanaSettings.espOres||PlutanaSettings.espSpawners||PlutanaSettings.espPortals||PlutanaSettings.renderSearch||PlutanaSettings.renderBaseFinder;
+  boolean drawObjects=PlutanaSettings.espItems||PlutanaSettings.espChests||PlutanaSettings.espSigns||PlutanaSettings.espOres||PlutanaSettings.xrayEnabled||PlutanaSettings.espSpawners||PlutanaSettings.espPortals||PlutanaSettings.renderSearch||PlutanaSettings.renderBaseFinder;
   boolean drawTrajectory=PlutanaSettings.renderTrajectories;
   if(!drawLiving&&!drawObjects&&!drawTrajectory)return;
   scanEspBlocks(mc);
+  renderXrayTerrain(mc,matrices,camera);
   // ESP is intentionally rendered in a depth-independent pass so boxes,
   // skeleton overlays, and block markers remain visible behind world geometry.
   RenderSystem.enableBlend();RenderSystem.defaultBlendFunc();RenderSystem.lineWidth(2.5F);
@@ -457,7 +493,7 @@ h=once(h,
    boolean container=state.getBlock() instanceof BarrelBlock||state.getBlock() instanceof ShulkerBoxBlock;
    net.minecraft.util.ResourceLocation blockId=net.minecraft.util.registry.Registry.BLOCK.getKey(state.getBlock());
    String blockName=blockId==null?"":blockId.getPath();
-   boolean ore=PlutanaSettings.espOres&&(blockName.endsWith("_ore")||blockName.equals("ancient_debris"));
+   boolean ore=(PlutanaSettings.espOres||PlutanaSettings.xrayEnabled)&&(blockName.endsWith("_ore")||blockName.equals("ancient_debris"));
    boolean spawner=PlutanaSettings.espSpawners&&blockName.equals("spawner");
    boolean portal=PlutanaSettings.espPortals&&(blockName.equals("nether_portal")||blockName.equals("end_portal")||blockName.equals("end_gateway"));
    float cr=holiday?1.0F:(trapped?1.0F:(ender?0.55F:(container?0.25F:0.25F)));

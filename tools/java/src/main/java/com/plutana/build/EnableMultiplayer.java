@@ -58,16 +58,16 @@ public final class EnableMultiplayer {
         return Pattern.compile(prefix+"(?:"+j+")"+suffix);
     }
     private static String forceTrue(Path path, String[] names) throws IOException {
-        String s=read(path);
-        Pattern p=alternatives(names,"\\b(?:public|protected|private)\\s+boolean\\s+","\\s*\\(\\s*\\)");
-        Matcher m=p.matcher(s); List<Matcher> found=new ArrayList<Matcher>();
-        while(m.find()) found.add(m.toMatchResult()==null?null:m);
-        if(found.size()!=1)throw new IllegalStateException("Expected exactly one multiplayer permission method in "+path+", found "+found.size());
-        Matcher method=found.get(0); int[] b=bodyBounds(s,method.end(),method.group());
+        String s=read(path); List<int[]> matches=new ArrayList<int[]>(); List<String> labels=new ArrayList<String>();
+        for(String name:names){
+            Matcher m=Pattern.compile("\\b(?:public|protected|private)\\s+boolean\\s+"+Pattern.quote(name)+"\\s*\\(\\s*\\)").matcher(s);
+            while(m.find()){matches.add(new int[]{m.start(),m.end()});labels.add(name);}
+        }
+        if(matches.size()!=1)throw new IllegalStateException("Expected exactly one multiplayer permission method in "+path+", found "+matches.size());
+        int[] match=matches.get(0), b=bodyBounds(s,match[1],labels.get(0));
         String body=s.substring(b[0]+1,b[1]);
         if(!Pattern.compile("\\breturn\\s+true\\s*;").matcher(body).find()){
-            s=s.substring(0,b[0]+1)+"\n        return true;\n    "+s.substring(b[1]);
-            write(path,s);
+            s=s.substring(0,b[0]+1)+"\\n        return true;\\n    "+s.substring(b[1]);write(path,s);
         }
         return s;
     }
@@ -98,9 +98,8 @@ public final class EnableMultiplayer {
         List<Integer> starts=new ArrayList<Integer>();
         while(flags.find())starts.add(flags.start());
         if(starts.size()==2){
-            int at=starts.get(0); body=body.substring(0,at)+".active = true;"+body.substring(flags.reset().find()?0:0); // replaced below
-            Matcher second=Pattern.compile("\\.active\\s*=\\s*flag\\s*;").matcher(s.substring(b[0],b[1]+1));
-            if(second.find()){int a=second.start();body=s.substring(b[0],b[1]+1);body=body.substring(0,a)+".active = true;"+body.substring(second.end());}
+            int at=starts.get(0);
+            body=body.substring(0,at)+".active = true;"+body.substring(at+".active = flag;".length());
             s=s.substring(0,b[0])+body+s.substring(b[1]+1);write(path,s);
         } else if(!body.contains(".active = true;")) {
             throw new IllegalStateException("Could not identify separate multiplayer and Realms button gates");

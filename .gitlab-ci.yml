@@ -1,0 +1,168 @@
+image: eclipse-temurin:8-jdk-jammy
+
+stages:
+  - build
+
+variables:
+  GIT_DEPTH: "1"
+  GRADLE_USER_HOME: "$CI_PROJECT_DIR/.gradle"
+
+build-plutana-client:
+  stage: build
+  timeout: 2h
+  interruptible: true
+  rules:
+    - if: '$CI_COMMIT_BRANCH'
+  script:
+    - apt-get update
+    - DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends git python3 python-is-python3 zip unzip
+    - git clone --depth 1 --branch 1.16 https://github.com/Hexeption/MCP-Reborn.git mcp
+    - |
+      cd mcp
+      python - <<'PY'
+      from pathlib import Path
+      p = Path("build.gradle")
+      source = p.read_text(encoding="utf-8")
+      old = """        maven { url = 'http://files.minecraftforge.net/maven' }
+                jcenter()
+                mavenCentral()"""
+      new = """        maven {
+                    url = 'https://maven.minecraftforge.net/'
+                    artifactUrls 'https://repo.maven.apache.org/maven2/'
+                }
+                jcenter()
+                mavenCentral()"""
+      if old in source:
+          source = source.replace(old, new, 1)
+      elif "https://maven.minecraftforge.net/" not in source or "http://files.minecraftforge.net/maven" in source:
+          raise SystemExit("Could not safely identify the legacy Forge Maven repository block")
+      p.write_text(source, encoding="utf-8")
+      assert "http://files.minecraftforge.net/maven" not in source
+      PY
+      chmod +x ./gradlew
+      ./gradlew --no-daemon --stacktrace setup
+      test -f src/main/java/net/minecraft/client/Minecraft.java
+      test -f src/main/java/net/minecraft/client/gui/screen/IngameMenuScreen.java
+    - |
+      cd mcp
+      mkdir -p ../tools/java/build/classes
+      javac -source 8 -target 8 -encoding UTF-8 -d ../tools/java/build/classes ../tools/java/src/main/java/com/plutana/build/InstallBackgroundFrames.java
+      java -cp ../tools/java/build/classes com.plutana.build.InstallBackgroundFrames ../assets/background_frames_png.zip src/main/resources/assets/plutana_client/textures/gui/background_frames
+      javac -source 8 -target 8 -encoding UTF-8 -d ../tools/java/build/classes ../tools/java/src/main/java/com/plutana/build/InstallLoadingScreenSources.java
+      java -cp ../tools/java/build/classes com.plutana.build.InstallLoadingScreenSources ../tools/java/templates/com/plutana/client src/main/java
+      mkdir -p src/main/resources/assets/plutana_client/textures/gui
+      cp ../src/main/resources/assets/plutana_client/textures/gui/dragon_egg.png src/main/resources/assets/plutana_client/textures/gui/dragon_egg.png
+      test -s src/main/resources/assets/plutana_client/textures/gui/dragon_egg.png
+    - |
+      cd mcp
+      python ../tools/patch_minecraft_source.py src/main/java
+      python ../tools/patch_menu_layout.py src/main/java
+      python ../tools/patch_plutana_interface.py src/main/java
+      menu=$(find src/main/java -name MainMenuScreen.java -print -quit)
+      test -n "$menu"
+      ! grep -Fq 'this.panorama.render(' "$menu"
+      test "$(grep -Fc 'PlutanaAnimatedBackground.render(this.minecraft,' "$menu")" -eq 1
+      grep -Fq 'PLUTANA_TITLE_IDENTITY' "$menu"
+      test "$(find src/main/resources/assets/plutana_client/textures/gui/background_frames -maxdepth 1 -name 'frame_*.png' | wc -l)" -eq 111
+      python ../tools/patch_esp_combat.py src/main/java
+      python ../tools/patch_lunar_features.py src/main/java
+      python ../tools/patch_esp_features.py src/main/java
+      python ../tools/patch_seed_ore_prediction.py src/main/java
+      python ../tools/patch_xray_reliability.py src/main/java
+      python ../tools/patch_xray_full.py src/main/java
+      grep -Fq 'xrayHideTerrain' src/main/java/com/plutana/client/PlutanaSettings.java
+      grep -Fq 'xrayShowOres' src/main/java/com/plutana/client/PlutanaSettings.java
+      grep -Fq 'Fluids.LAVA' "$(find src/main/java -name BlockRendererDispatcher.java -print -quit)"
+      grep -Fq 'xrayShowWater' "$(find src/main/java -name BlockRendererDispatcher.java -print -quit)"
+      grep -Fq '0xFF8A3D' src/main/java/com/plutana/client/PlutanaHooks.java
+      grep -Fq 'findIntegratedChunkGenerator' src/main/java/com/plutana/client/PlutanaSeedOrePredictor.java
+      grep -Fq "PlutanaSeedOrePredictor.tick(mc)" src/main/java/com/plutana/client/PlutanaHooks.java
+      python - <<'PY'
+      from pathlib import Path
+      import re
+      hooks = Path("src/main/java/com/plutana/client/PlutanaHooks.java").read_text(encoding="utf-8")
+      match = re.search(r"public\\s+static\\s+void\\s+renderEntityEsp\\s*\\([^)]*\\)\\s*\\{", hooks)
+      assert match, "Entity ESP render method is missing"
+      depth = 0
+      end = None
+      for i in range(hooks.find("{", match.start()), len(hooks)):
+          if hooks[i] == "{": depth += 1
+          elif hooks[i] == "}":
+              depth -= 1
+              if depth == 0:
+                  end = i
+                  break
+      body = hooks[match.start():end]
+      assert "RenderType lines=PLUTANA_ESP_LINES;" in body
+      assert "RenderType.getLines()" not in body
+      assert "depthTest(new RenderState.DepthTestState(\"always\",GL11.GL_ALWAYS))" in hooks
+      PY
+      grep -Fq 'RenderSystem.depthFunc(GL11.GL_ALWAYS)' src/main/java/com/plutana/client/PlutanaHooks.java
+      grep -Fq 'RenderSystem.disableCull()' src/main/java/com/plutana/client/PlutanaHooks.java
+      grep -Fq 'PlutanaHooks.renderEntityEsp(' "$(find src/main/java -name WorldRenderer.java -print -quit)"
+      javac -source 8 -target 8 -encoding UTF-8 -d ../tools/java/build/classes ../tools/java/src/main/java/com/plutana/build/EnableMultiplayer.java
+      java -cp ../tools/java/build/classes com.plutana.build.EnableMultiplayer src/main/java
+      test -f src/main/java/com/plutana/client/PlutanaLoadingScreen.java
+      test -f src/main/java/com/plutana/client/PlutanaAnimatedBackground.java
+    - |
+      cd mcp
+      export GRADLE_OPTS="-Dorg.gradle.internal.http.connectionTimeout=30000 -Dorg.gradle.internal.http.socketTimeout=120000"
+      for attempt in 1 2 3; do
+        echo "Standalone client build attempt $attempt/3"
+        if ./gradlew --no-daemon --stacktrace clean build installClient -PversionName=Plutana-1.16.5 -PmcDir="$CI_PROJECT_DIR/dist/game"; then
+          break
+        fi
+        if [ "$attempt" -eq 3 ]; then exit 1; fi
+        sleep 20
+      done
+    - |
+      set -euo pipefail
+      VERSION_DIR="dist/game/versions/Plutana-1.16.5"
+      test -s "$VERSION_DIR/Plutana-1.16.5.jar"
+      test -s "$VERSION_DIR/Plutana-1.16.5.json"
+      cp "$VERSION_DIR/Plutana-1.16.5.jar" dist/
+      cp "$VERSION_DIR/Plutana-1.16.5.json" dist/
+      python - <<'PY'
+      import json, zipfile
+      from pathlib import Path
+      jar = Path("dist/Plutana-1.16.5.jar")
+      meta = json.loads(Path("dist/Plutana-1.16.5.json").read_text())
+      assert meta["id"] == "Plutana-1.16.5", meta.get("id")
+      main = meta["mainClass"].replace(".", "/") + ".class"
+      with zipfile.ZipFile(jar) as z:
+          assert z.testzip() is None
+          names = set(z.namelist())
+          required = {
+              main,
+              "net/minecraft/client/Minecraft.class",
+              "net/minecraft/client/gui/screen/MainMenuScreen.class",
+              "com/plutana/client/PlutanaScreen.class",
+              "com/plutana/client/PlutanaSettings.class",
+              "com/plutana/client/PlutanaHooks.class",
+              "com/plutana/client/PlutanaLoadingScreen.class",
+              "com/plutana/client/PlutanaAnimatedBackground.class",
+              "assets/plutana_client/textures/gui/background_frames/frame_000.png",
+              "assets/plutana_client/textures/gui/background_frames/frame_110.png",
+              "assets/plutana_client/textures/gui/dragon_egg.png",
+          }
+          missing = required - names
+          assert not missing, "Missing classes/resources: " + ", ".join(sorted(missing))
+          frames = [n for n in names if n.startswith("assets/plutana_client/textures/gui/background_frames/frame_") and n.endswith(".png")]
+          assert len(frames) == 111, f"Expected 111 PNG frames, found {len(frames)}"
+          assert "assets/plutana_client/textures/gui/loading_forest.png" not in names
+          assert "fabric.mod.json" not in names
+      assert "downloads" not in meta
+      with zipfile.ZipFile("dist/Plutana-1.16.5.zip", "w", zipfile.ZIP_DEFLATED) as z:
+          z.write("dist/Plutana-1.16.5.jar", "Plutana-1.16.5.jar")
+          z.write("dist/Plutana-1.16.5.json", "Plutana-1.16.5.json")
+      with zipfile.ZipFile("dist/Plutana-1.16.5.zip") as z:
+          assert z.testzip() is None
+          assert set(z.namelist()) == {"Plutana-1.16.5.jar", "Plutana-1.16.5.json"}
+      PY
+  artifacts:
+    when: always
+    expire_in: 30 days
+    paths:
+      - dist/Plutana-1.16.5.zip
+      - dist/Plutana-1.16.5.jar
+      - dist/Plutana-1.16.5.json

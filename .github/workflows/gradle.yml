@@ -49,12 +49,31 @@ jobs:
           test -f src/main/java/net/minecraft/client/Minecraft.java
           test -f src/main/java/net/minecraft/client/gui/screen/IngameMenuScreen.java
 
-      - name: Install the repository's existing loading background PNG
+      - name: Install all animated PNG background frames
         working-directory: mcp
         run: |
+          python - <<'PY'
+          from pathlib import Path
+          from zipfile import ZipFile
+          import re
+          archive = Path("../assets/background_frames_png.zip")
+          assert archive.is_file() and archive.stat().st_size > 1000000, "Missing assets/background_frames_png.zip"
+          target = Path("src/main/resources/assets/plutana_client/textures/gui/background_frames")
+          target.mkdir(parents=True, exist_ok=True)
+          with ZipFile(archive) as z:
+              members = [n for n in z.namelist() if re.fullmatch(r"background_frames/frame_\\d{3}\\.png", n)]
+              assert len(members) == 111, f"Expected 111 PNG frames, found {len(members)}"
+              for name in sorted(members):
+                  data = z.read(name)
+                  out = target / Path(name).name
+                  out.write_bytes(data)
+                  assert out.stat().st_size > 1000, f"Empty frame: {out}"
+          frames = sorted(target.glob("frame_*.png"))
+          assert len(frames) == 111, f"Installed {len(frames)} frames instead of 111"
+          assert frames[0].name == "frame_000.png" and frames[-1].name == "frame_110.png"
+          print("Installed all 111 PNG frames for both title and loading screens.")
+          PY
           mkdir -p src/main/resources/assets/plutana_client/textures/gui
-          cp ../src/main/resources/assets/plutana_client/textures/gui/loading_forest.png src/main/resources/assets/plutana_client/textures/gui/loading_forest.png
-          test -s src/main/resources/assets/plutana_client/textures/gui/loading_forest.png
           cp ../src/main/resources/assets/plutana_client/textures/gui/dragon_egg.png src/main/resources/assets/plutana_client/textures/gui/dragon_egg.png
           test -s src/main/resources/assets/plutana_client/textures/gui/dragon_egg.png
 
@@ -97,6 +116,7 @@ jobs:
           python ../tools/fix_loading_screen.py
           test -f src/main/java/com/plutana/client/PlutanaScreen.java
           test -f src/main/java/com/plutana/client/PlutanaLoadingScreen.java
+          test -f src/main/java/com/plutana/client/PlutanaAnimatedBackground.java
 
       - name: Compile and install the modified standalone client
         working-directory: mcp
@@ -133,12 +153,16 @@ jobs:
                   "com/plutana/client/PlutanaSettings.class",
                   "com/plutana/client/PlutanaHooks.class",
                   "com/plutana/client/PlutanaLoadingScreen.class",
-                  "assets/plutana_client/textures/gui/loading_forest.png",
+                  "com/plutana/client/PlutanaAnimatedBackground.class",
+                  "assets/plutana_client/textures/gui/background_frames/frame_000.png",
+                  "assets/plutana_client/textures/gui/background_frames/frame_110.png",
                   "assets/plutana_client/textures/gui/dragon_egg.png",
               }
               missing = required - names
               assert not missing, "Missing classes/resources: " + ", ".join(sorted(missing))
-              assert "assets/plutana_client/textures/gui/loading_forest.jpg" not in names, "Old JPEG resource must not be packaged"
+              frame_names = [n for n in names if n.startswith("assets/plutana_client/textures/gui/background_frames/frame_") and n.endswith(".png")]
+              assert len(frame_names) == 111, f"Expected all 111 animated PNG frames in JAR, found {len(frame_names)}"
+              assert "assets/plutana_client/textures/gui/loading_forest.png" not in names, "Deleted static background must not be packaged"
               assert "fabric.mod.json" not in names, "This must not be a Fabric mod JAR"
           assert "downloads" not in meta, "Custom version JSON must not download vanilla over the modified JAR"
           print("Verified standalone modified Minecraft client and matching launcher JSON")

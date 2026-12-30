@@ -40,10 +40,10 @@ build = ''' private void build(){
   rows.clear();
   if(tab==0){
    t("Plutana watermark","Show the Plutana logo in-game",PlutanaSettings.watermark,()->PlutanaSettings.watermark=!PlutanaSettings.watermark);
-   t("FPS readout","Display live frames per second",PlutanaSettings.showFps,()->PlutanaSettings.showFps=!PlutanaSettings.showFps);
-   t("Memory readout","Display Java memory usage",PlutanaSettings.showMemory,()->PlutanaSettings.showMemory=!PlutanaSettings.showMemory);
+   t("FPS counter","Display live frames per second",PlutanaSettings.showFps,()->PlutanaSettings.showFps=!PlutanaSettings.showFps);
+   t("Memory usage","Display Java memory usage",PlutanaSettings.showMemory,()->PlutanaSettings.showMemory=!PlutanaSettings.showMemory);
    t("Coordinates","Show your current XYZ position",PlutanaSettings.showCoordinates,()->PlutanaSettings.showCoordinates=!PlutanaSettings.showCoordinates);
-   t("Keystrokes","Show WASD, jump and sprint keys",PlutanaSettings.keystrokes,()->PlutanaSettings.keystrokes=!PlutanaSettings.keystrokes);
+   t("Keystrokes","Show movement and action keys",PlutanaSettings.keystrokes,()->PlutanaSettings.keystrokes=!PlutanaSettings.keystrokes);
    t("CPS counter","Show left and right clicks per second",PlutanaSettings.cpsCounter,()->PlutanaSettings.cpsCounter=!PlutanaSettings.cpsCounter);
    t("Session timer","Show time in the current session",PlutanaSettings.sessionTimer,()->PlutanaSettings.sessionTimer=!PlutanaSettings.sessionTimer);
    t("Armor durability","Show equipped armor durability",PlutanaSettings.armorDisplay,()->PlutanaSettings.armorDisplay=!PlutanaSettings.armorDisplay);
@@ -51,35 +51,81 @@ build = ''' private void build(){
    t("Compass","Show your current facing direction",PlutanaSettings.compassHud,()->PlutanaSettings.compassHud=!PlutanaSettings.compassHud);
    t("Target block card","Show the block you are looking at",PlutanaSettings.targetBlockInfo,()->PlutanaSettings.targetBlockInfo=!PlutanaSettings.targetBlockInfo);
    t("Center dot","Draw a small custom crosshair dot",PlutanaSettings.crosshairDot,()->PlutanaSettings.crosshairDot=!PlutanaSettings.crosshairDot);
-   t("Night lighting","Keep dark areas bright with night vision until disabled",PlutanaSettings.nightLighting,()->PlutanaSettings.nightLighting=!PlutanaSettings.nightLighting);
-   a("Re organize screen","Hide this menu and drag your HUD elements into place",()->minecraft.displayGuiScreen(new PlutanaReorganizeScreen(this)));
+   t("Night lighting","Keep dark areas bright with night vision",PlutanaSettings.nightLighting,()->PlutanaSettings.nightLighting=!PlutanaSettings.nightLighting);
    t("HUD backgrounds","Add dark backing panels to HUD cards",PlutanaSettings.hudBackground,()->PlutanaSettings.hudBackground=!PlutanaSettings.hudBackground);
+   t("Low-update HUD","Refresh optional overlay data less often",PlutanaSettings.lowUpdateRate,()->PlutanaSettings.lowUpdateRate=!PlutanaSettings.lowUpdateRate);
+   a("Reorganize HUD","Hide this menu and drag HUD elements into place",()->minecraft.displayGuiScreen(new PlutanaReorganizeScreen(this)));
    a("Choose accent color","Open the interface accent color wheel",()->{pickerOutline=false;pickerWaypoint=false;pendingAccent=PlutanaSettings.customAccentColor!=0?PlutanaSettings.customAccentColor:(accent()&0xFFFFFF);pickerOpen=true;});
   } else if(tab==1){
    group("waypointHud","Waypoint HUD","Show waypoint names and distance",PlutanaSettings.waypointHud,()->PlutanaSettings.waypointHud=!PlutanaSettings.waypointHud);
    child("waypointHud","Beacon beams","Show particle columns at visible waypoints",PlutanaSettings.waypointBeacons,()->PlutanaSettings.waypointBeacons=!PlutanaSettings.waypointBeacons);
-   a("Add waypoint here","Create a named marker at your current position",()->{if(minecraft.player!=null){net.minecraft.util.math.BlockPos p=minecraft.player.getPosition();PlutanaSettings.addWaypoint("Waypoint "+(PlutanaSettings.waypoints.size()+1),p.getX(),p.getY(),p.getZ());}});
-   a(PlutanaSettings.selected()==null?"No waypoint selected":"Selected: "+PlutanaSettings.selected().name,"Click to cycle through saved waypoint markers",()->{if(!PlutanaSettings.waypoints.isEmpty()){PlutanaSettings.selectedWaypoint=(PlutanaSettings.selectedWaypoint+1)%PlutanaSettings.waypoints.size();PlutanaSettings.syncLegacy();}});
-   a("Waypoint color","Customize the selected marker color",()->{PlutanaSettings.Waypoint wp=PlutanaSettings.selected();if(wp!=null){pickerOutline=false;pickerHeart=false;pickerWaypoint=true;pendingAccent=wp.color&0xFFFFFF;pickerOpen=true;}});
-   a("Delete selected waypoint","Remove only the selected marker",()->{if(!PlutanaSettings.waypoints.isEmpty()){PlutanaSettings.waypoints.remove(Math.floorMod(PlutanaSettings.selectedWaypoint,PlutanaSettings.waypoints.size()));PlutanaSettings.selectedWaypoint=Math.max(0,PlutanaSettings.selectedWaypoint-1);PlutanaSettings.syncLegacy();}});
-  } else if(tab==2){
+   actionChild("waypointHud","Add waypoint here","Create a marker at your current position",()->{if(minecraft.player!=null&&PlutanaSettings.waypoints.size()<32){net.minecraft.util.math.BlockPos p=minecraft.player.getPosition();PlutanaSettings.addWaypoint("Waypoint "+(PlutanaSettings.waypoints.size()+1),p.getX(),p.getY(),p.getZ());}});
+   actionChild("waypointHud",PlutanaSettings.selected()==null?"No waypoint selected":"Selected: "+PlutanaSettings.selected().name,"Cycle through saved waypoint markers",()->{if(!PlutanaSettings.waypoints.isEmpty()){PlutanaSettings.selectedWaypoint=(PlutanaSettings.selectedWaypoint+1)%PlutanaSettings.waypoints.size();PlutanaSettings.syncLegacy();}});
+   actionChild("waypointHud","Waypoint color","Customize the selected marker color",()->{PlutanaSettings.Waypoint wp=PlutanaSettings.selected();if(wp!=null){pickerOutline=false;pickerHeart=false;pickerWaypoint=true;pendingAccent=wp.color&0xFFFFFF;pickerOpen=true;}});
+   actionChild("waypointHud","Delete selected waypoint","Remove only the selected marker",()->{if(!PlutanaSettings.waypoints.isEmpty()){PlutanaSettings.waypoints.remove(Math.floorMod(PlutanaSettings.selectedWaypoint,PlutanaSettings.waypoints.size()));PlutanaSettings.selectedWaypoint=Math.max(0,PlutanaSettings.selectedWaypoint-1);PlutanaSettings.syncLegacy();}});
    group("blockOutline","Block outline","Highlight the block under your crosshair",PlutanaSettings.blockOutlineEnabled,()->PlutanaSettings.blockOutlineEnabled=!PlutanaSettings.blockOutlineEnabled);
+   child("blockOutline","Filled highlight","Fill the selected block shape",PlutanaSettings.outlineFillEnabled,()->PlutanaSettings.outlineFillEnabled=!PlutanaSettings.outlineFillEnabled);
+   actionChild("blockOutline","Fill transparency: "+(100-PlutanaSettings.outlineFillAlpha)+"%","Cycle the fill opacity",()->{int[] v={15,25,35,45,55,65,75,85,90};int i=0;while(i<v.length&&v[i]!=PlutanaSettings.outlineFillAlpha)i++;PlutanaSettings.outlineFillAlpha=v[(i+1)%v.length];});
+   actionChild("blockOutline","Line opacity: "+PlutanaSettings.outlineLineAlpha+"%","Cycle the outline opacity",()->{int[] v={25,40,55,70,85,100};int i=0;while(i<v.length&&v[i]!=PlutanaSettings.outlineLineAlpha)i++;PlutanaSettings.outlineLineAlpha=v[(i+1)%v.length];});
    actionChild("blockOutline","Outline animation: "+new String[]{"Static","Pulse","Rainbow"}[PlutanaSettings.outlineAnimation],"Choose the outline animation style",()->{PlutanaSettings.outlineAnimation=(PlutanaSettings.outlineAnimation+1)%3;});
    actionChild("blockOutline","Outline color","Open the block outline color wheel",()->{pickerOutline=true;pickerWaypoint=false;int[] c=PlutanaSettings.outline();pendingAccent=(c[0]<<16)|(c[1]<<8)|c[2];pickerOpen=true;});
    group("xray","Ore X-ray","Reveal selected ores through terrain",PlutanaSettings.xrayEnabled,()->{PlutanaSettings.xrayEnabled=!PlutanaSettings.xrayEnabled;if(minecraft.worldRenderer!=null)minecraft.worldRenderer.loadRenderers();});
    child("xray","Include glass","Also reveal glass and glass panes",PlutanaSettings.xrayGlass,()->{PlutanaSettings.xrayGlass=!PlutanaSettings.xrayGlass;if(minecraft.worldRenderer!=null)minecraft.worldRenderer.loadRenderers();});
+  } else if(tab==2){
+   t("Entity ESP","Master switch for entity highlighting",PlutanaSettings.entityEsp,()->PlutanaSettings.entityEsp=!PlutanaSettings.entityEsp);
+   actionChild("entityEsp","ESP style: "+new String[]{"Glow","3D boxes","Skeleton"}[PlutanaSettings.espMode],"Cycle entity highlight styles",()->{PlutanaSettings.espMode=(PlutanaSettings.espMode+1)%3;});
+   group("playerEsp","Player ESP","Highlight player entities",PlutanaSettings.espPlayers,()->PlutanaSettings.espPlayers=!PlutanaSettings.espPlayers);
+   child("playerEsp","Player tracers","Draw lines to players",PlutanaSettings.espPlayerTracers,()->PlutanaSettings.espPlayerTracers=!PlutanaSettings.espPlayerTracers);
+   child("playerEsp","Player name tags","Show enhanced player name labels",PlutanaSettings.renderNameTags,()->PlutanaSettings.renderNameTags=!PlutanaSettings.renderNameTags);
+   child("playerEsp","Player health tags","Show player health above entities",PlutanaSettings.renderHealthTags,()->PlutanaSettings.renderHealthTags=!PlutanaSettings.renderHealthTags);
+   child("playerEsp","Player finder","Mark detected players",PlutanaSettings.renderPlayerFinder,()->PlutanaSettings.renderPlayerFinder=!PlutanaSettings.renderPlayerFinder);
+   child("playerEsp","Name protect","Hide or replace your displayed username",PlutanaSettings.renderNameProtect,()->PlutanaSettings.renderNameProtect=!PlutanaSettings.renderNameProtect);
+   group("mobEsp","Mob ESP","Highlight hostile and passive mobs",PlutanaSettings.espMobs,()->PlutanaSettings.espMobs=!PlutanaSettings.espMobs);
+   child("mobEsp","Mob tracers","Draw lines to mobs",PlutanaSettings.espMobTracers,()->PlutanaSettings.espMobTracers=!PlutanaSettings.espMobTracers);
+   child("mobEsp","Prophunt ESP","Highlight identifiable disguised entities",PlutanaSettings.renderProphuntEsp,()->PlutanaSettings.renderProphuntEsp=!PlutanaSettings.renderProphuntEsp);
+   child("mobEsp","TrueSight","Include invisible entities in visuals",PlutanaSettings.renderTrueSight,()->PlutanaSettings.renderTrueSight=!PlutanaSettings.renderTrueSight);
+   group("itemEsp","Dropped item ESP","Highlight dropped item entities",PlutanaSettings.espItems,()->PlutanaSettings.espItems=!PlutanaSettings.espItems);
+   child("itemEsp","Item tracers","Draw lines to dropped items",PlutanaSettings.espItemTracers,()->PlutanaSettings.espItemTracers=!PlutanaSettings.espItemTracers);
+   group("chestEsp","Chest ESP","Highlight storage blocks",PlutanaSettings.espChests,()->PlutanaSettings.espChests=!PlutanaSettings.espChests);
+   child("chestEsp","Holiday chests","Detect custom-named seasonal and event chests",PlutanaSettings.espHolidayChests,()->PlutanaSettings.espHolidayChests=!PlutanaSettings.espHolidayChests);
+   child("chestEsp","Trapped chests","Include trapped chests",PlutanaSettings.espTrappedChests,()->PlutanaSettings.espTrappedChests=!PlutanaSettings.espTrappedChests);
+   child("chestEsp","Ender chests","Include ender chests",PlutanaSettings.espEnderChests,()->PlutanaSettings.espEnderChests=!PlutanaSettings.espEnderChests);
+   child("chestEsp","Other containers","Include barrels and shulker boxes",PlutanaSettings.espOtherContainers,()->PlutanaSettings.espOtherContainers=!PlutanaSettings.espOtherContainers);
+   child("chestEsp","Chest tracers","Draw lines to detected storage",PlutanaSettings.espChestTracers,()->PlutanaSettings.espChestTracers=!PlutanaSettings.espChestTracers);
+   group("blockEsp","Block ESP","Highlight ores and utility blocks",PlutanaSettings.espOres||PlutanaSettings.espSpawners||PlutanaSettings.espPortals||PlutanaSettings.espSigns,()->{boolean on=!(PlutanaSettings.espOres||PlutanaSettings.espSpawners||PlutanaSettings.espPortals||PlutanaSettings.espSigns);PlutanaSettings.espOres=on;PlutanaSettings.espSpawners=on;PlutanaSettings.espPortals=on;PlutanaSettings.espSigns=on;});
+   child("blockEsp","Ore ESP","Outline ores and ancient debris",PlutanaSettings.espOres,()->PlutanaSettings.espOres=!PlutanaSettings.espOres);
+   child("blockEsp","Spawner ESP","Outline monster spawners",PlutanaSettings.espSpawners,()->PlutanaSettings.espSpawners=!PlutanaSettings.espSpawners);
+   child("blockEsp","Portal ESP","Outline portal blocks",PlutanaSettings.espPortals,()->PlutanaSettings.espPortals=!PlutanaSettings.espPortals);
+   child("blockEsp","Signs","Outline standing and wall signs",PlutanaSettings.espSigns,()->PlutanaSettings.espSigns=!PlutanaSettings.espSigns);
+   actionChild("blockEsp","Block ESP range: "+PlutanaSettings.espBlockRange+" blocks","Cycle the block scan radius",()->{int[] v={8,12,16,24,32};int i=0;while(i<v.length&&v[i]!=PlutanaSettings.espBlockRange)i++;PlutanaSettings.espBlockRange=v[(i+1)%v.length];});
+   t("Entity tracers","Draw lines to ESP entities",PlutanaSettings.espEntityTracers,()->PlutanaSettings.espEntityTracers=!PlutanaSettings.espEntityTracers);
+   t("Only current target","Limit living-entity ESP to your crosshair target",PlutanaSettings.espOnlyTarget,()->PlutanaSettings.espOnlyTarget=!PlutanaSettings.espOnlyTarget);
+   t("AntiBlind","Hide blindness and darkness effects",PlutanaSettings.renderAntiBlind,()->PlutanaSettings.renderAntiBlind=!PlutanaSettings.renderAntiBlind);
+   t("BaseFinder","Find player-built structures and unusual block clusters",PlutanaSettings.renderBaseFinder,()->PlutanaSettings.renderBaseFinder=!PlutanaSettings.renderBaseFinder);
+   t("CameraNoClip","Allow the third-person camera to pass through blocks",PlutanaSettings.renderCameraNoClip,()->PlutanaSettings.renderCameraNoClip=!PlutanaSettings.renderCameraNoClip);
+   t("Freecam","Detach camera movement from the player",PlutanaSettings.renderFreecam,()->PlutanaSettings.renderFreecam=!PlutanaSettings.renderFreecam);
+   t("No Fog","Disable world and distance fog",PlutanaSettings.noFog,()->PlutanaSettings.noFog=!PlutanaSettings.noFog);
+   t("No Light","Use full-bright lighting",PlutanaSettings.noLight,()->PlutanaSettings.noLight=!PlutanaSettings.noLight);
+   t("No GUI Background","Remove the dark background behind menus",PlutanaSettings.noGuiBackground,()->PlutanaSettings.noGuiBackground=!PlutanaSettings.noGuiBackground);
+   t("Cave Viewer","Enable cave visibility",PlutanaSettings.caveViewer,()->PlutanaSettings.caveViewer=!PlutanaSettings.caveViewer);
+   t("NoHurtcam","Disable camera shake when taking damage",PlutanaSettings.renderNoHurtcam,()->PlutanaSettings.renderNoHurtcam=!PlutanaSettings.renderNoHurtcam);
+   t("NoOverlay","Hide fire, water, pumpkin and portal overlays",PlutanaSettings.renderNoOverlay,()->PlutanaSettings.renderNoOverlay=!PlutanaSettings.renderNoOverlay);
+   t("NoWeather","Hide rain and snow rendering",PlutanaSettings.renderNoWeather,()->PlutanaSettings.renderNoWeather=!PlutanaSettings.renderNoWeather);
+   t("Radar","Show nearby entities on a compact radar",PlutanaSettings.renderRadar,()->PlutanaSettings.renderRadar=!PlutanaSettings.renderRadar);
+   t("RemoteView","View the perspective of a selected remote entity",PlutanaSettings.renderRemoteView,()->PlutanaSettings.renderRemoteView=!PlutanaSettings.renderRemoteView);
+   t("Search","Find selected blocks within loaded chunks",PlutanaSettings.renderSearch,()->PlutanaSettings.renderSearch=!PlutanaSettings.renderSearch);
+   t("Trajectories","Draw projectile flight paths",PlutanaSettings.renderTrajectories,()->PlutanaSettings.renderTrajectories=!PlutanaSettings.renderTrajectories);
+   t("Target information","Show target name, health and distance",PlutanaSettings.targetInfo,()->PlutanaSettings.targetInfo=!PlutanaSettings.targetInfo);
   } else if(tab==3){
-   group("entityEsp","Entity ESP","Highlight selected entities in the world",PlutanaSettings.entityEsp,()->PlutanaSettings.entityEsp=!PlutanaSettings.entityEsp);
-   actionChild("entityEsp","ESP style: "+new String[]{"Glow","3D boxes","Skeleton"}[PlutanaSettings.espMode],"Choose the entity highlight style",()->{PlutanaSettings.espMode=(PlutanaSettings.espMode+1)%3;});
-   child("entityEsp","Players","Include player entities",PlutanaSettings.espPlayers,()->PlutanaSettings.espPlayers=!PlutanaSettings.espPlayers);
-   child("entityEsp","Mobs","Include living mobs",PlutanaSettings.espMobs,()->PlutanaSettings.espMobs=!PlutanaSettings.espMobs);
-   child("entityEsp","Dropped items","Highlight dropped item stacks",PlutanaSettings.espItems,()->PlutanaSettings.espItems=!PlutanaSettings.espItems);
-   child("entityEsp","Only current target","Limit ESP to the entity under your crosshair",PlutanaSettings.espOnlyTarget,()->PlutanaSettings.espOnlyTarget=!PlutanaSettings.espOnlyTarget);
-   child("entityEsp","Target information","Show target name, health and distance",PlutanaSettings.targetInfo,()->PlutanaSettings.targetInfo=!PlutanaSettings.targetInfo);
-  } else if(tab==4){
-   t("Low-update HUD","Refresh overlay data every five ticks",PlutanaSettings.lowUpdateRate,()->PlutanaSettings.lowUpdateRate=!PlutanaSettings.lowUpdateRate);
-   a("Lightweight preset","Reduce background scans, particles and optional overlays",()->{PlutanaSettings.lowUpdateRate=true;PlutanaSettings.watermark=false;PlutanaSettings.keystrokes=false;PlutanaSettings.cpsCounter=false;PlutanaSettings.sessionTimer=false;PlutanaSettings.armorDisplay=false;PlutanaSettings.targetInfo=false;PlutanaSettings.showMemory=false;PlutanaSettings.showFps=false;PlutanaSettings.showCoordinates=false;PlutanaSettings.compassHud=false;PlutanaSettings.targetBlockInfo=false;PlutanaSettings.waypointHud=false;PlutanaSettings.waypointBeacons=false;PlutanaSettings.entityEsp=false;PlutanaSettings.save();});
-   a("Restore HUD preset","Restore the custom overlay set",()->{PlutanaSettings.lowUpdateRate=false;PlutanaSettings.watermark=true;PlutanaSettings.keystrokes=true;PlutanaSettings.cpsCounter=true;PlutanaSettings.sessionTimer=true;PlutanaSettings.armorDisplay=true;PlutanaSettings.targetInfo=true;PlutanaSettings.save();});
+   t("Mouse lock","Hold the activation input to guide your view toward a nearby target",PlutanaSettings.combatLock,()->PlutanaSettings.combatLock=!PlutanaSettings.combatLock);
+   t("Target players","Allow player entities",PlutanaSettings.combatPlayers,()->PlutanaSettings.combatPlayers=!PlutanaSettings.combatPlayers);
+   t("Target mobs","Allow hostile and passive mobs",PlutanaSettings.combatMobs,()->PlutanaSettings.combatMobs=!PlutanaSettings.combatMobs);
+   t("Anti-knockback","Reduce horizontal knockback while taking damage",PlutanaSettings.combatAntiKnockback,()->PlutanaSettings.combatAntiKnockback=!PlutanaSettings.combatAntiKnockback);
+   t("TriggerBot","Attack the living entity under your crosshair when cooldown is ready",PlutanaSettings.combatTriggerBot,()->PlutanaSettings.combatTriggerBot=!PlutanaSettings.combatTriggerBot);
+   a("Activation: "+new String[]{"R","Left ALT","Right mouse"}[PlutanaSettings.combatActivation],"Choose the hold-to-activate control",()->PlutanaSettings.combatActivation=(PlutanaSettings.combatActivation+1)%3);
+   a("Range: "+PlutanaSettings.combatRange+" blocks","Cycle target distance",()->{int[] v={3,4,5,6,7,8};int i=0;while(i<v.length&&v[i]!=PlutanaSettings.combatRange)i++;PlutanaSettings.combatRange=v[(i+1)%v.length];});
+   a("Smoothing: "+PlutanaSettings.combatSmooth,"Higher values make mouse movement gentler",()->{int[] v={15,25,35,50,65,75};int i=0;while(i<v.length&&v[i]!=PlutanaSettings.combatSmooth)i++;PlutanaSettings.combatSmooth=v[(i+1)%v.length];});
+   a("FOV: "+PlutanaSettings.combatFov+" degrees","Cycle the allowed angle from your crosshair",()->{int[] v={15,30,45,60,70};int i=0;while(i<v.length&&v[i]!=PlutanaSettings.combatFov)i++;PlutanaSettings.combatFov=v[(i+1)%v.length];});
   }
   int visible=visibleRows().size();
   max=Math.max(0,visible*32-(bottom-top-12));scroll=Math.max(0,Math.min(scroll,max));
@@ -88,16 +134,16 @@ build = ''' private void build(){
 s = s[:a] + build + s[b:]
 
 # The original screen advertised seven tabs but only implemented five. Keep only the five real categories.
-s = s.replace('String[] names=w<430?new String[]{"HUD","MARKS","BLOCK","ESP","FIGHT","RENDER","MORE"}:new String[]{"HUD","WAYPOINTS","BLOCKS","ESP","COMBAT","RENDER","PERFORMANCE"};', 'String[] names=w<430?new String[]{"HUD","MARKS","BLOCK","ESP","PERF"}:new String[]{"HUD","WAYPOINTS","BLOCKS","ESP","PERFORMANCE"};')
-s = s.replace('int navW=(w-32)/7;', 'int navW=(w-32)/5;')
-s = s.replace('for(int i=0;i<7;i++){int nx=x+16+i*navW', 'for(int i=0;i<5;i++){int nx=x+16+i*navW')
+s = s.replace('String[] names=w<430?new String[]{"HUD","MARKS","BLOCK","ESP","FIGHT","RENDER","MORE"}:new String[]{"HUD","WAYPOINTS","BLOCKS","ESP","COMBAT","RENDER","PERFORMANCE"};', 'String[] names=w<560?new String[]{"HUD","WORLD","ESP","COMBAT"}:new String[]{"HUD","WORLD","ESP","COMBAT"};')
+s = s.replace('int navW=(w-32)/7;', 'int navW=(w-32)/4;')
+s = s.replace('for(int i=0;i<7;i++){int nx=x+16+i*navW', 'for(int i=0;i<4;i++){int nx=x+16+i*navW')
 settings = list(root.rglob("PlutanaSettings.java"))
 if len(settings) != 1:
     raise SystemExit("Expected exactly one generated PlutanaSettings.java")
 cfg = settings[0]
 cs = cfg.read_text(encoding="utf-8")
-cs = cs.replace("Math.min(6, lastMenuTab)", "Math.min(4, lastMenuTab)")
-cs = cs.replace("Math.min(6,lastMenuTab)", "Math.min(4,lastMenuTab)")
+cs = cs.replace("Math.min(6, lastMenuTab)", "Math.min(3, lastMenuTab)")
+cs = cs.replace("Math.min(6,lastMenuTab)", "Math.min(3,lastMenuTab)")
 cfg.write_text(cs, encoding="utf-8")
 
 # Render only expanded rows. Children are directly under their parent with a connector and extra indentation.

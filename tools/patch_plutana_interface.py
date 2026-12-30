@@ -81,12 +81,17 @@ if not render_match:
 stack = render_match.group(1)
 _, render_open, render_close = method_span(t, render_pattern, "MainMenuScreen.render()")
 body = t[render_open + 1:render_close]
-# Replace the vanilla title background with the shared PNG-frame animation.
-background_call = re.compile(r"this\.renderBackground\(\s*" + re.escape(stack) + r"\s*\)\s*;")
-if background_call.search(body):
-    body = background_call.sub("PlutanaAnimatedBackground.render(this.minecraft, " + stack + ", this.width, this.height);", body, count=1)
-else:
-    raise SystemExit("Could not locate MainMenuScreen background call for animated frame insertion")
+# Minecraft 1.16.5 MainMenuScreen does not call Screen.renderBackground().
+# It draws the panorama directly, so replace that actual render call with our
+# shared PNG-frame renderer. Keep the title/logo/buttons and vanilla overlay.
+panorama_call = re.compile(r"this\\.panorama\\.render\\s*\\([^;]*?\\)\\s*;")
+body, replaced = panorama_call.subn(
+    "PlutanaAnimatedBackground.render(this.minecraft, " + stack + ", this.width, this.height);",
+    body,
+    count=1,
+)
+if replaced != 1:
+    raise SystemExit("Could not locate MainMenuScreen panorama.render(...) call for PNG-frame background replacement")
 if "PLUTANA_TITLE_GLASS" not in body:
     overlay = """
         // PLUTANA_TITLE_GLASS: restrained title-screen branding, preserving vanilla panorama and buttons.

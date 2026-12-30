@@ -468,7 +468,7 @@ h=once(h,"public static void renderEntityEsp(MatrixStack matrices, net.minecraft
   net.minecraft.client.renderer.RenderType lines=PLUTANA_ESP_LINES;
   com.mojang.blaze3d.vertex.IVertexBuilder vb=buffers.getBuffer(lines);
   RenderSystem.enableBlend();RenderSystem.defaultBlendFunc();
-  RenderSystem.disableDepthTest();RenderSystem.depthMask(false);RenderSystem.lineWidth(1.8F);
+  RenderSystem.disableDepthTest();RenderSystem.depthFunc(GL11.GL_ALWAYS);RenderSystem.depthMask(false);RenderSystem.disableCull();RenderSystem.lineWidth(1.8F);
   for(BlockPos pos:ESP_BLOCK_CACHE){
    net.minecraft.block.BlockState state=mc.world.getBlockState(pos);
    net.minecraft.block.Block block=state.getBlock();
@@ -480,7 +480,7 @@ h=once(h,"public static void renderEntityEsp(MatrixStack matrices, net.minecraft
    drawBox(matrices,vb,box,0.42F,1.0F,0.62F);
   }
   buffers.finish(lines);
-  RenderSystem.depthMask(true);RenderSystem.enableDepthTest();RenderSystem.lineWidth(1.0F);
+  RenderSystem.depthMask(true);RenderSystem.depthFunc(GL11.GL_LEQUAL);RenderSystem.enableDepthTest();RenderSystem.enableCull();RenderSystem.lineWidth(1.0F);
   RenderSystem.disableBlend();RenderSystem.enableTexture();RenderSystem.enableLighting();
  }
  private static void xrayEdge(net.minecraft.client.renderer.BufferBuilder b,net.minecraft.util.math.vector.Matrix4f m,
@@ -509,7 +509,8 @@ h=once(h,
   // ESP is intentionally rendered in a depth-independent pass so boxes,
   // skeleton overlays, and block markers remain visible behind world geometry.
   RenderSystem.enableBlend();RenderSystem.defaultBlendFunc();RenderSystem.lineWidth(2.5F);
-  RenderSystem.disableDepthTest();RenderSystem.depthMask(false);
+  // Force depth-independent rendering explicitly; RenderType state alone is not enough when Minecraft flushes shared buffers.
+  RenderSystem.disableDepthTest();RenderSystem.depthFunc(GL11.GL_ALWAYS);RenderSystem.depthMask(false);RenderSystem.disableCull();
   net.minecraft.client.renderer.IRenderTypeBuffer.Impl buffers=mc.getRenderTypeBuffers().getBufferSource();""","ESP render gate")
 anchor="  for(Entity e:nearbyEspEntities(mc)){"
 pos=h.find(anchor, h.find("boolean drawObjects="))
@@ -558,7 +559,8 @@ h=once(h,
    }
   }
   buffers.finish(lines);
-  RenderSystem.depthMask(true);RenderSystem.enableDepthTest();
+  // Restore vanilla state after the ESP batch so later world/UI passes are unaffected.
+  RenderSystem.depthMask(true);RenderSystem.depthFunc(GL11.GL_LEQUAL);RenderSystem.enableDepthTest();RenderSystem.enableCull();
   RenderSystem.lineWidth(1.0F);RenderSystem.disableBlend();RenderSystem.enableTexture();RenderSystem.enableLighting();
  }
  private static void drawBox(MatrixStack m,com.mojang.blaze3d.vertex.IVertexBuilder b,net.minecraft.util.math.AxisAlignedBB bb,float r,float g,float bl){

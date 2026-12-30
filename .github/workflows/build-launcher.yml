@@ -1,4 +1,4 @@
-name: Build Plutana Client Package (Windows x64)
+name: Exe
 
 on:
   push:

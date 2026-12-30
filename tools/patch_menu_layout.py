@@ -20,13 +20,13 @@ def replace_once(old, new, label):
 replace_once(
 ' private static class Row {String n,d;int y;boolean toggle,on;Runnable run;Row(String n,String d,boolean t,boolean o,Runnable r){this.n=n;this.d=d;toggle=t;on=o;run=r;}}',
 ''' private static class Row {String n,d,id,parent;int y,depth;boolean toggle,on;Runnable run;Row(String n,String d,boolean t,boolean o,Runnable r,String id,String parent){this.n=n;this.d=d;toggle=t;on=o;run=r;this.id=id;this.parent=parent;}}
- private final Set<String> expanded=new HashSet<String>();
+ private final Set<String> expanded=new HashSet<String>();\n private final List<Row> visibleCache=new ArrayList<Row>(); private boolean visibleDirty=true;
  private void t(String n,String d,boolean v,Runnable r){rows.add(new Row(n,d,true,v,r,null,null));}
  private void group(String id,String n,String d,boolean v,Runnable r){rows.add(new Row(n,d,true,v,r,id,null));}
  private void child(String parent,String n,String d,boolean v,Runnable r){rows.add(new Row(n,d,true,v,r,null,parent));}
  private void actionChild(String parent,String n,String d,Runnable r){rows.add(new Row(n,d,false,false,r,null,parent));}
  private boolean hasChildren(String id){if(id==null)return false;for(Row r:rows)if(id.equals(r.parent))return true;return false;}
- private List<Row> visibleRows(){List<Row> out=new ArrayList<Row>();for(Row r:rows){if(r.parent==null)out.add(r);else if(expanded.contains(r.parent))out.add(r);}return out;}''',
+ private List<Row> visibleRows(){if(!visibleDirty)return visibleCache;visibleCache.clear();for(Row r:rows){if(r.parent==null)visibleCache.add(r);else if(expanded.contains(r.parent))visibleCache.add(r);}visibleDirty=false;return visibleCache;}''',
 "row model"
 )
 
@@ -158,7 +158,7 @@ replace_once(old,new,"menu row renderer")
 
 # Update click behavior: parent label expands/collapses; switch changes the feature; child rows run their own setting.
 old_click = '''  if(mx>=left&&mx<=left+leftW&&my>=top&&my<=bottom)for(Row r:rows)if(my>=r.y&&my<=r.y+28&&mx<=left+leftW-9){r.run.run();save();return true;}'''
-new_click = '''  if(mx>=left&&mx<=left+leftW&&my>=top&&my<=bottom)for(Row r:visibleRows())if(my>=r.y&&my<=r.y+28){int indent=r.parent==null?0:16;int rowLeft=left+5+indent,rowRight=left+leftW-8;if(mx<rowLeft||mx>rowRight)continue;if(r.parent==null&&r.id!=null&&hasChildren(r.id)&&mx<rowRight-50){if(expanded.contains(r.id))expanded.remove(r.id);else expanded.add(r.id);build();return true;}if(r.run!=null){r.run.run();save();return true;}}'''
+new_click = '''  if(mx>=left&&mx<=left+leftW&&my>=top&&my<=bottom)for(Row r:visibleRows())if(my>=r.y&&my<=r.y+28){int indent=r.parent==null?0:16;int rowLeft=left+5+indent,rowRight=left+leftW-8;if(mx<rowLeft||mx>rowRight)continue;if(r.parent==null&&r.id!=null&&hasChildren(r.id)&&mx<rowRight-50){if(expanded.contains(r.id))expanded.remove(r.id);else expanded.add(r.id);build();return true;}if(r.run!=null){r.run.run();save();build();return true;}}'''
 replace_once(old_click,new_click,"menu click handler")
 
 # Refresh max after actions and on screen init; the new groups are collapsed by default.

@@ -77,21 +77,24 @@ build = ''' private void build(){
    t("Low-update HUD","Refresh overlay data every five ticks",PlutanaSettings.lowUpdateRate,()->PlutanaSettings.lowUpdateRate=!PlutanaSettings.lowUpdateRate);
    a("Lightweight preset","Reduce background scans, particles and optional overlays",()->{PlutanaSettings.lowUpdateRate=true;PlutanaSettings.watermark=false;PlutanaSettings.keystrokes=false;PlutanaSettings.cpsCounter=false;PlutanaSettings.sessionTimer=false;PlutanaSettings.armorDisplay=false;PlutanaSettings.targetInfo=false;PlutanaSettings.showMemory=false;PlutanaSettings.showFps=false;PlutanaSettings.showCoordinates=false;PlutanaSettings.compassHud=false;PlutanaSettings.targetBlockInfo=false;PlutanaSettings.waypointHud=false;PlutanaSettings.waypointBeacons=false;PlutanaSettings.entityEsp=false;PlutanaSettings.save();});
    a("Restore HUD preset","Restore the custom overlay set",()->{PlutanaSettings.lowUpdateRate=false;PlutanaSettings.watermark=true;PlutanaSettings.keystrokes=true;PlutanaSettings.cpsCounter=true;PlutanaSettings.sessionTimer=true;PlutanaSettings.armorDisplay=true;PlutanaSettings.targetInfo=true;PlutanaSettings.save();});
-  } else if(tab==5){
-   t("Rainbow outline","Animate block outline colors",PlutanaSettings.rainbowOutline,()->PlutanaSettings.rainbowOutline=!PlutanaSettings.rainbowOutline);
-   t("Rainbow waypoint","Animate waypoint colors",PlutanaSettings.rainbowWaypoint,()->PlutanaSettings.rainbowWaypoint=!PlutanaSettings.rainbowWaypoint);
-   t("Rainbow accent","Animate interface accent colors",PlutanaSettings.rainbowAccent,()->PlutanaSettings.rainbowAccent=!PlutanaSettings.rainbowAccent);
-   t("Rainbow heart","Animate heart color",PlutanaSettings.rainbowHeart,()->PlutanaSettings.rainbowHeart=!PlutanaSettings.rainbowHeart);
-  } else if(tab==6){
-   t("Low-update HUD","Reduce overlay refresh work",PlutanaSettings.lowUpdateRate,()->PlutanaSettings.lowUpdateRate=!PlutanaSettings.lowUpdateRate);
-   a("Lightweight preset","Turn off optional overlays and reduce background work",()->{PlutanaSettings.lowUpdateRate=true;PlutanaSettings.watermark=false;PlutanaSettings.keystrokes=false;PlutanaSettings.cpsCounter=false;PlutanaSettings.sessionTimer=false;PlutanaSettings.armorDisplay=false;PlutanaSettings.targetInfo=false;PlutanaSettings.showMemory=false;PlutanaSettings.showFps=false;PlutanaSettings.showCoordinates=false;PlutanaSettings.compassHud=false;PlutanaSettings.targetBlockInfo=false;PlutanaSettings.waypointHud=false;PlutanaSettings.waypointBeacons=false;PlutanaSettings.entityEsp=false;PlutanaSettings.save();});
-   a("Restore HUD preset","Restore the custom overlay set",()->{PlutanaSettings.lowUpdateRate=false;PlutanaSettings.watermark=true;PlutanaSettings.keystrokes=true;PlutanaSettings.cpsCounter=true;PlutanaSettings.sessionTimer=true;PlutanaSettings.armorDisplay=true;PlutanaSettings.targetInfo=true;PlutanaSettings.save();});
-  }
   int visible=visibleRows().size();
   max=Math.max(0,visible*32-(bottom-top-12));scroll=Math.max(0,Math.min(scroll,max));
  }
 '''
 s = s[:a] + build + s[b:]
+
+# The original screen advertised seven tabs but only implemented five. Keep only the five real categories.
+s = s.replace('String[] names=w<430?new String[]{"HUD","MARKS","BLOCK","ESP","FIGHT","RENDER","MORE"}:new String[]{"HUD","WAYPOINTS","BLOCKS","ESP","COMBAT","RENDER","PERFORMANCE"};', 'String[] names=w<430?new String[]{"HUD","MARKS","BLOCK","ESP","PERF"}:new String[]{"HUD","WAYPOINTS","BLOCKS","ESP","PERFORMANCE"};')
+s = s.replace('int navW=(w-32)/7;', 'int navW=(w-32)/5;')
+s = s.replace('for(int i=0;i<7;i++){int nx=x+16+i*navW', 'for(int i=0;i<5;i++){int nx=x+16+i*navW')
+settings = list(root.rglob("PlutanaSettings.java"))
+if len(settings) != 1:
+    raise SystemExit("Expected exactly one generated PlutanaSettings.java")
+cfg = settings[0]
+cs = cfg.read_text(encoding="utf-8")
+cs = cs.replace("Math.min(6, lastMenuTab)", "Math.min(4, lastMenuTab)")
+cs = cs.replace("Math.min(6,lastMenuTab)", "Math.min(4,lastMenuTab)")
+cfg.write_text(cs, encoding="utf-8")
 
 # Render only expanded rows. Children are directly under their parent with a connector and extra indentation.
 old = '''  int ry=top+3-scroll; hoverName="";hoverDescription="";

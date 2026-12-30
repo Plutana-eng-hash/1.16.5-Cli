@@ -30,6 +30,9 @@ replace_once(
 "row model"
 )
 
+# The original helper methods still exist after source generation; adapt them to the expanded Row constructor.
+s = s.replace(' private void t(String n,String d,boolean v,Runnable r){rows.add(new Row(n,d,true,v,r));}', '')
+s = s.replace(' private void a(String n,String d,Runnable r){rows.add(new Row(n,d,false,false,r));}', ' private void a(String n,String d,Runnable r){rows.add(new Row(n,d,false,false,r,null,null));}')
 # Replace the feature list only; actions continue to write the same existing settings.
 a = s.index(" private void build(){")
 b = s.index(" private void save(){", a)

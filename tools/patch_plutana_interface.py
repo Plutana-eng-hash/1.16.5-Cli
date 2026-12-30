@@ -73,24 +73,18 @@ settings.write_text(p, encoding="utf-8")
 # Add a small, persistent PLUTANA entry point to the actual vanilla title screen.
 title = locate("MainMenuScreen")
 t = title.read_text(encoding="utf-8")
-t = add_import(t, "net.minecraft.client.gui.widget.button.Button")
 t = add_import(t, "net.minecraft.util.text.StringTextComponent")
 t = add_import(t, "com.plutana.client.PlutanaScreen")
 t = add_import(t, "com.plutana.client.PlutanaAnimatedBackground")
 
 init_pattern = r"(?:public|protected)\s+void\s+init\s*\(\s*\)"
 _, init_open, init_close = method_span(t, init_pattern, "MainMenuScreen.init()")
-body = t[init_open + 1:init_close]
-if "PLUTANA_CLIENT_ENTRY" not in body:
-    button = """
-        // PLUTANA_CLIENT_ENTRY: open the same in-game module menu from the title screen.
-        this.addButton(new Button(this.width - 112, 10, 102, 22,
-            new StringTextComponent("PLUTANA CLIENT"),
-            button -> this.minecraft.displayGuiScreen(new PlutanaScreen(this))));
-        """
-    t = t[:init_close] + button + t[init_close:]
+# Do not add a PLUTANA CLIENT button to the vanilla title screen.
+init_body = t[init_open + 1:init_close]
+init_body = re.sub(r"\s*// PLUTANA_CLIENT_ENTRY:.*?\}\)\);\s*", "\n", init_body, flags=re.S)
+t = t[:init_open + 1] + init_body + t[init_close:]
 
-# Add a compact glass identity panel after vanilla's title-screen rendering.
+# Put the supplied 111-frame PNG animation in place of Minecraft's panorama.
 render_pattern = r"(?:public|protected)\s+void\s+render\s*\(\s*MatrixStack\s+(\w+)\s*,\s*int\s+\w+\s*,\s*int\s+\w+\s*,\s*float\s+\w+\s*\)"
 render_match = re.search(render_pattern, t, re.S)
 if not render_match:
@@ -98,9 +92,6 @@ if not render_match:
 stack = render_match.group(1)
 _, render_open, render_close = method_span(t, render_pattern, "MainMenuScreen.render()")
 body = t[render_open + 1:render_close]
-# Minecraft 1.16.5 MainMenuScreen does not call Screen.renderBackground().
-# It draws the panorama directly, so replace that actual render call with our
-# shared PNG-frame renderer. Keep the title/logo/buttons and vanilla overlay.
 panorama_call = re.compile(r"this\.panorama\.render\s*\([^;]*?\)\s*;")
 body, replaced = panorama_call.subn(
     "PlutanaAnimatedBackground.render(this.minecraft, " + stack + ", this.width, this.height);",
@@ -108,16 +99,17 @@ body, replaced = panorama_call.subn(
     count=1,
 )
 if replaced != 1:
-    raise SystemExit("Could not locate MainMenuScreen panorama.render(...) call for PNG-frame background replacement")
-if "PLUTANA_TITLE_GLASS" not in body:
-    overlay = """
-        // PLUTANA_TITLE_GLASS: restrained title-screen branding, preserving vanilla panorama and buttons.
-        net.minecraft.client.gui.AbstractGui.fill(MATRIX, 12, 12, 174, 58, 0xA91A3045);
-        net.minecraft.client.gui.AbstractGui.fill(MATRIX, 12, 12, 174, 13, 0xFF65CBE0);
-        net.minecraft.client.gui.AbstractGui.fill(MATRIX, 13, 14, 173, 15, 0x36FFFFFF);
-        this.font.drawStringWithShadow(MATRIX, "PLUTANA", 22, 22, 0xFFF5FAFF);
-        this.font.drawStringWithShadow(MATRIX, "CLIENT  /  MINECRAFT 1.16.5", 22, 39, 0xFFC8D8E8);
+    raise SystemExit("Could not replace the vanilla MainMenuScreen panorama with the PNG-frame background")
+if "PlutanaAnimatedBackground.render(this.minecraft," not in body or "this.panorama.render(" in body:
+    raise SystemExit("Main menu background verification failed: vanilla panorama is still active")
+if "PLUTANA_TITLE_IDENTITY" not in body:
+    identity = """
+        // PLUTANA_TITLE_IDENTITY: text-only identity; no panel or client/version subtitle.
+        this.font.drawStringWithShadow(MATRIX, "Plutana", 20, 20, 0xFFFFFFFF);
+        this.font.drawStringWithShadow(MATRIX, this.minecraft.getSession().getUsername(), 20, 34, 0xFFB8B8B8);
         """.replace("MATRIX", stack)
-    t = t[:render_close] + overlay + t[render_close:]
+    t = t[:render_close] + identity + t[render_close:]
+title.write_text(t, encoding="utf-8")
+print("Removed the title-screen button and branding panel; installed PNG-frame background and Plutana/user identity.")
 title.write_text(t, encoding="utf-8")
 print("Applied Plutana blue-glass module palette and branded vanilla title-screen entry point.")

@@ -150,7 +150,7 @@ u=screen_path.read_text(encoding="utf-8")
 tab_matches = list(re.finditer(r'String\[\]\s+names\s*=\s*[^;]+;', u))
 if len(tab_matches) != 1:
     raise SystemExit("ESP tab names: expected one tab-name declaration, found " + str(len(tab_matches)))
-tab_decl = 'String[] names=w<560?new String[]{"HUD","MARKS","BLOCK","ESP","COMBAT","RENDER","MORE"}:new String[]{"HUD","WAYPOINTS","BLOCKS","ESP","COMBAT","RENDER","PERFORMANCE"};'
+tab_decl = 'String[] names=w<560?new String[]{"HUD","WORLD","ESP","COMBAT"}:new String[]{"HUD","WORLD","ESP","COMBAT"};'
 u = u[:tab_matches[0].start()] + tab_decl + u[tab_matches[0].end():]
 u=once(u,
 """   t("Players","Include player entities",PlutanaSettings.espPlayers,()->PlutanaSettings.espPlayers=!PlutanaSettings.espPlayers);

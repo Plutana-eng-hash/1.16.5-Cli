@@ -335,6 +335,7 @@ h=once(h,
   boolean drawTrajectory=PlutanaSettings.renderTrajectories;
   if(!drawLiving&&!drawObjects&&!drawTrajectory)return;
   scanEspBlocks(mc);
+  RenderSystem.enableBlend();RenderSystem.defaultBlendFunc();RenderSystem.lineWidth(2.0F);
   net.minecraft.client.renderer.IRenderTypeBuffer.Impl buffers=mc.getRenderTypeBuffers().getBufferSource();""","ESP render gate")
 anchor="  for(Entity e:mc.world.getAllEntities()){"
 pos=h.find(anchor, h.find("boolean drawObjects="))

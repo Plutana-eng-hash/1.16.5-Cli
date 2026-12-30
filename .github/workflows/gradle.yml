@@ -96,6 +96,7 @@ jobs:
         working-directory: mcp
         run: |
           python ../tools/patch_minecraft_source.py src/main/java
+          python ../tools/patch_menu_layout.py src/main/java
           python ../tools/patch_plutana_interface.py src/main/java
           menu=$(find src/main/java -name MainMenuScreen.java -print -quit)
           test -n "$menu"

@@ -752,7 +752,7 @@ if "public static void renderRadar(MatrixStack matrices)" not in hooks:
   net.minecraft.client.gui.AbstractGui.fill(matrices,cx-radius,cy-1,cx+radius,cy+1,0x66FFFFFF);
   net.minecraft.client.gui.AbstractGui.fill(matrices,cx-2,cy-2,cx+2,cy+2,0xFFFFFFFF);
   double yaw=Math.toRadians(mc.player.rotationYaw), scale=radius/32.0D;
-  for(Entity e:mc.world.getAllEntities()){
+  for(Entity e:nearbyEspEntities(mc)){
    if(e==mc.player||!e.isAlive())continue;
    if(PlutanaSettings.renderPlayerFinder&&!PlutanaSettings.renderRadar&&!(e instanceof net.minecraft.entity.player.PlayerEntity))continue;
    double dx=e.getPosX()-mc.player.getPosX(), dz=e.getPosZ()-mc.player.getPosZ();

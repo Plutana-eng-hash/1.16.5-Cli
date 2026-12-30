@@ -508,7 +508,7 @@ insert="""  if(PlutanaSettings.renderTrajectories){
     renderTrajectoryCache(matrices,vb,view);
    }
 """
-h=h[:pos]+insert+h[pos+len(anchor):]
+h=h[:pos]+insert+anchor+h[pos+len(anchor):]
 h=once(h,
 """  buffers.finish(lines);
   RenderSystem.lineWidth(1.0F);RenderSystem.enableDepthTest();RenderSystem.disableBlend();RenderSystem.enableTexture();

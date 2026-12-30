@@ -577,6 +577,11 @@ h=once(h,
 h=once(h,"  updateNightLighting(mc);",
         "  updateNightLighting(mc);updateNoLight(mc);","No Light tick hook")
 h=h.replace("  updateExtraCombat(mc);\n  long tick=", "  updateExtraCombat(mc);\n  updateFreecam(mc);\n  updateRemoteView(mc);\n  long tick=", 1)
+# The entity ESP must use the explicit GL_ALWAYS render type. Vanilla
+# RenderType.getLines() depth-tests against opaque world geometry.
+h=once(h,"net.minecraft.client.renderer.RenderType lines=net.minecraft.client.renderer.RenderType.getLines();",
+       "net.minecraft.client.renderer.RenderType lines=PLUTANA_ESP_LINES;",
+       "through-wall entity ESP render type")
 hooks_path.write_text(h,encoding="utf-8")
 
 # Keep the real player stationary while Freecam reads the same physical key states.

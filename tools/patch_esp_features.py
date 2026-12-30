@@ -658,7 +658,7 @@ h=once(h,"public static void renderEntityEsp(MatrixStack matrices, net.minecraft
    int zOffset=column/diameter;
    pos.setPos(minX+xOffset,y,minZ+zOffset);
    espScanCursor++;
-   if(!mc.world.getChunkProvider().getChunk(pos.getX() >> 4, pos.getZ() >> 4, false) != null)continue;
+   if(mc.world.getChunkProvider().getChunk(pos.getX() >> 4, pos.getZ() >> 4, false) == null)continue;
    net.minecraft.block.Block block=mc.world.getBlockState(pos).getBlock();
    boolean chest=block instanceof AbstractChestBlock;
    boolean trapped=block instanceof TrappedChestBlock;
@@ -696,7 +696,7 @@ h=once(h,"public static void renderEntityEsp(MatrixStack matrices, net.minecraft
   RenderSystem.enableBlend();RenderSystem.defaultBlendFunc();
   RenderSystem.disableDepthTest();RenderSystem.depthFunc(GL11.GL_ALWAYS);RenderSystem.depthMask(false);RenderSystem.disableCull();RenderSystem.lineWidth(1.8F);
   for(BlockPos pos:ESP_BLOCK_CACHE){
-   if(!mc.world.getChunkProvider().getChunk(pos.getX() >> 4, pos.getZ() >> 4, false) != null)continue;
+   if(mc.world.getChunkProvider().getChunk(pos.getX() >> 4, pos.getZ() >> 4, false) == null)continue;
    net.minecraft.block.BlockState state=mc.world.getBlockState(pos);
    net.minecraft.block.Block block=state.getBlock();
    if(!isOreBlock(block))continue;
@@ -760,7 +760,7 @@ h=once(h,
  }
  private static void espLine""",
 """  for(BlockPos pos:ESP_BLOCK_CACHE){
-   if(!mc.world.getChunkProvider().getChunk(pos.getX() >> 4, pos.getZ() >> 4, false) != null)continue;
+   if(mc.world.getChunkProvider().getChunk(pos.getX() >> 4, pos.getZ() >> 4, false) == null)continue;
    net.minecraft.block.BlockState state=mc.world.getBlockState(pos);
    net.minecraft.util.math.shapes.VoxelShape voxel=state.getShape(mc.world,pos);
    if(voxel==null||voxel.isEmpty())continue;

@@ -111,6 +111,11 @@ jobs:
           python ../tools/patch_esp_features.py src/main/java
           python ../tools/patch_seed_ore_prediction.py src/main/java
           python ../tools/patch_xray_reliability.py src/main/java
+          python ../tools/patch_xray_full.py src/main/java
+          grep -Fq 'xrayHideTerrain' src/main/java/com/plutana/client/PlutanaSettings.java
+          grep -Fq 'xrayShowOres' src/main/java/com/plutana/client/PlutanaSettings.java
+          grep -Fq 'Fluids.LAVA' "$(find src/main/java -name BlockRendererDispatcher.java -print -quit)"
+          grep -Fq 'xrayShowWater' "$(find src/main/java -name BlockRendererDispatcher.java -print -quit)"
           grep -Fq '0xFF8A3D' src/main/java/com/plutana/client/PlutanaHooks.java
           grep -Fq 'findIntegratedChunkGenerator' src/main/java/com/plutana/client/PlutanaSeedOrePredictor.java
           test -f src/main/java/com/plutana/client/PlutanaSeedOrePredictor.java

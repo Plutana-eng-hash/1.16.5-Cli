@@ -538,6 +538,13 @@ insert="""  if(PlutanaSettings.renderTrajectories){
     updateTrajectoryCache(mc);
     renderTrajectoryCache(matrices,vb,view);
    }
+
+  for(Entity e:nearbyEspEntities(mc)){
+   if(PlutanaSettings.espItems&&e instanceof ItemEntity&&mc.player.getDistanceSq(e)<=4096.0D){
+    net.minecraft.util.math.AxisAlignedBB itemBox=e.getBoundingBox().offset(-view.x,-view.y,-view.z).grow(0.04D);
+    drawBox(matrices,vb,itemBox,1.0F,0.78F,0.20F);
+    if(PlutanaSettings.espItemTracers)espLine(matrices,vb,0.0D,-0.35D,0.0D,(itemBox.minX+itemBox.maxX)*0.5D,(itemBox.minY+itemBox.maxY)*0.5D,(itemBox.minZ+itemBox.maxZ)*0.5D,1.0F,0.78F,0.20F);
+   }
 """
 h=h[:pos]+insert+h[pos+len(anchor):]
 h=once(h,

@@ -18,7 +18,7 @@ build-plutana-client:
     - DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends git python3 python-is-python3 zip unzip
     - git clone --depth 1 --branch 1.16 https://github.com/Hexeption/MCP-Reborn.git mcp
     - |
-      cd mcp
+      cd "$CI_PROJECT_DIR/mcp"
       python - <<'PY'
       from pathlib import Path
       p = Path("build.gradle")
@@ -44,7 +44,7 @@ build-plutana-client:
       test -f src/main/java/net/minecraft/client/Minecraft.java
       test -f src/main/java/net/minecraft/client/gui/screen/IngameMenuScreen.java
     - |
-      cd mcp
+      cd "$CI_PROJECT_DIR/mcp"
       mkdir -p ../tools/java/build/classes
       javac -source 8 -target 8 -encoding UTF-8 -d ../tools/java/build/classes ../tools/java/src/main/java/com/plutana/build/InstallBackgroundFrames.java
       java -cp ../tools/java/build/classes com.plutana.build.InstallBackgroundFrames ../assets/background_frames_png.zip src/main/resources/assets/plutana_client/textures/gui/background_frames
@@ -54,7 +54,7 @@ build-plutana-client:
       cp ../src/main/resources/assets/plutana_client/textures/gui/dragon_egg.png src/main/resources/assets/plutana_client/textures/gui/dragon_egg.png
       test -s src/main/resources/assets/plutana_client/textures/gui/dragon_egg.png
     - |
-      cd mcp
+      cd "$CI_PROJECT_DIR/mcp"
       python ../tools/patch_minecraft_source.py src/main/java
       python ../tools/patch_menu_layout.py src/main/java
       python ../tools/patch_plutana_interface.py src/main/java
@@ -81,7 +81,7 @@ build-plutana-client:
       from pathlib import Path
       import re
       hooks = Path("src/main/java/com/plutana/client/PlutanaHooks.java").read_text(encoding="utf-8")
-      match = re.search(r"public\\s+static\\s+void\\s+renderEntityEsp\\s*\\([^)]*\\)\\s*\\{", hooks)
+      match = re.search(r"public\s+static\s+void\s+renderEntityEsp\s*\([^)]*\)\s*\{", hooks)
       assert match, "Entity ESP render method is missing"
       depth = 0
       end = None
@@ -105,7 +105,7 @@ build-plutana-client:
       test -f src/main/java/com/plutana/client/PlutanaLoadingScreen.java
       test -f src/main/java/com/plutana/client/PlutanaAnimatedBackground.java
     - |
-      cd mcp
+      cd "$CI_PROJECT_DIR/mcp"
       export GRADLE_OPTS="-Dorg.gradle.internal.http.connectionTimeout=30000 -Dorg.gradle.internal.http.socketTimeout=120000"
       for attempt in 1 2 3; do
         echo "Standalone client build attempt $attempt/3"
@@ -116,6 +116,7 @@ build-plutana-client:
         sleep 20
       done
     - |
+      cd "$CI_PROJECT_DIR"
       set -euo pipefail
       VERSION_DIR="dist/game/versions/Plutana-1.16.5"
       test -s "$VERSION_DIR/Plutana-1.16.5.jar"

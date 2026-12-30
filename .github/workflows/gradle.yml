@@ -153,9 +153,6 @@ jobs:
       - name: Compile and install the modified standalone client
         working-directory: mcp
         run: |
-          echo '--- Generated PlutanaHooks.java around failing lines ---'
-          nl -ba src/main/java/com/plutana/client/PlutanaHooks.java | sed -n '420,535p'
-          echo '--- End generated source excerpt ---'
           ./gradlew --no-daemon --stacktrace clean build installClient \
             -PversionName=Plutana-1.16.5 \
             -PmcDir="$GITHUB_WORKSPACE/dist/game"

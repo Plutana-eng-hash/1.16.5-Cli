@@ -150,10 +150,11 @@ public final class PlutanaSettings {
         // Keep every ore visible, including deepslate/nether variants, and retain
         // naturally see-through blocks so X-ray does not turn the world into a
         // completely empty void around the ore.
-        if (id.endsWith("_ore") || id.equals("ancient_debris")) return true;
-        if (xrayGlass && (id.equals("glass") || id.endsWith("_stained_glass") || id.endsWith("_glass_pane"))) return true;
-        return id.endsWith("_leaves") || id.equals("ice") || id.equals("packed_ice") ||
-               id.equals("blue_ice") || id.equals("tinted_glass") || id.equals("barrier");
+        // Never cull ordinary blocks from the chunk mesh. The old boolean
+        // X-ray hook removed every non-whitelisted block completely, leaving
+        // holes/voids and making the world difficult to read. Keep the terrain
+        // rendered; ore visibility is provided by the dedicated ore ESP.
+        return true;
     }
     private PlutanaSettings() {}
     public static void load() {

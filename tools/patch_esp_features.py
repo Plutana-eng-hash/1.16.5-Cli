@@ -215,8 +215,11 @@ for imp in ["net.minecraft.block.AbstractChestBlock","net.minecraft.block.Abstra
 h=once(h,"private static boolean ownsNightVision=false;",
 """private static boolean ownsNightVision=false;
  private static double originalGamma=-1.0D;
- // Ambient-occlusion is controlled by the 1.16.5 options field in GameSettings; avoid touching it here.
+ // Block ESP is scanned incrementally on the client tick, never in a render-frame loop.
  private static long lastBlockEspScan=-1L;
+ private static int espScanCenterX=Integer.MIN_VALUE,espScanCenterZ=Integer.MIN_VALUE;
+ private static int espScanNextZ=Integer.MIN_VALUE,espScanRadius=-1;
+ private static net.minecraft.world.World espScanWorld=null;
  private static boolean isHolidayChest(Minecraft mc,BlockPos pos){
   net.minecraft.tileentity.TileEntity tile=mc.world.getTileEntity(pos);
   if(!(tile instanceof ChestTileEntity))return false;
@@ -293,36 +296,57 @@ h=once(h,"public static void renderEntityEsp(MatrixStack matrices, net.minecraft
   }
  }
  private static void scanEspBlocks(Minecraft mc){
+  if(mc==null||mc.player==null||mc.world==null)return;
   long tick=mc.player.ticksExisted;
-  if(lastBlockEspScan>=0L&&tick-lastBlockEspScan<10L)return;
-  lastBlockEspScan=tick;ESP_BLOCK_CACHE.clear();
-  if(!PlutanaSettings.espChests&&!PlutanaSettings.espSigns&&!PlutanaSettings.espOres&&!PlutanaSettings.xrayEnabled&&!PlutanaSettings.espSpawners&&!PlutanaSettings.espPortals&&!PlutanaSettings.renderSearch&&!PlutanaSettings.renderBaseFinder)return;
-  BlockPos center=mc.player.getPosition();
-  for(int x=center.getX()-PlutanaSettings.espBlockRange;x<=center.getX()+PlutanaSettings.espBlockRange;x++)
-   for(int y=Math.max(0,center.getY()-8);y<=Math.min(255,center.getY()+8);y++)
-    for(int z=center.getZ()-PlutanaSettings.espBlockRange;z<=center.getZ()+PlutanaSettings.espBlockRange;z++){
-     BlockPos pos=new BlockPos(x,y,z);net.minecraft.block.Block block=mc.world.getBlockState(pos).getBlock();
-     boolean chest=block instanceof AbstractChestBlock;
-     boolean trapped=block instanceof TrappedChestBlock;
-     boolean ender=block instanceof EnderChestBlock;
-     boolean other=block instanceof BarrelBlock||block instanceof ShulkerBoxBlock;
-     boolean holiday=chest&&PlutanaSettings.espHolidayChests&&isHolidayChest(mc,pos);
-     boolean storage=PlutanaSettings.espChests&&((chest&&(!trapped||PlutanaSettings.espTrappedChests)&&(!holiday||PlutanaSettings.espHolidayChests))||
-      (ender&&PlutanaSettings.espEnderChests)||(other&&PlutanaSettings.espOtherContainers));
-     net.minecraft.util.ResourceLocation blockId=net.minecraft.util.registry.Registry.BLOCK.getKey(block);
-     String blockName=blockId==null?"":blockId.getPath();
-     boolean ore=(PlutanaSettings.espOres||PlutanaSettings.xrayEnabled)&&(blockName.endsWith("_ore")||blockName.equals("ancient_debris"));
-     boolean spawner=PlutanaSettings.espSpawners&&blockName.equals("spawner");
-     boolean portal=PlutanaSettings.espPortals&&(blockName.equals("nether_portal")||blockName.equals("end_portal")||blockName.equals("end_gateway"));
-     boolean search=PlutanaSettings.renderSearch&&(blockName.endsWith("_ore")||blockName.equals("ancient_debris")||blockName.equals("spawner")||blockName.contains("chest")||blockName.equals("barrel"));
-     boolean base=PlutanaSettings.renderBaseFinder&&(block instanceof AbstractChestBlock||block instanceof BarrelBlock||
-      block instanceof net.minecraft.block.AbstractFurnaceBlock||block instanceof net.minecraft.block.CraftingTableBlock||
-      block instanceof AbstractSignBlock||block instanceof net.minecraft.block.DoorBlock||block instanceof net.minecraft.block.BedBlock||
-      block instanceof net.minecraft.block.RedstoneWireBlock||block instanceof net.minecraft.block.RepeaterBlock||
-      block instanceof net.minecraft.block.ComparatorBlock);
-     if(storage||(PlutanaSettings.espSigns&&block instanceof AbstractSignBlock)||ore||spawner||portal||search||base)
-      ESP_BLOCK_CACHE.add(pos.toImmutable());
-    }
+  if(lastBlockEspScan==tick)return;
+  lastBlockEspScan=tick;
+  boolean active=PlutanaSettings.espChests||PlutanaSettings.espSigns||PlutanaSettings.espOres||
+   PlutanaSettings.xrayEnabled||PlutanaSettings.espSpawners||PlutanaSettings.espPortals||
+   PlutanaSettings.renderSearch||PlutanaSettings.renderBaseFinder;
+  if(!active){ESP_BLOCK_CACHE.clear();espScanWorld=null;espScanNextZ=Integer.MIN_VALUE;return;}
+  int radius=PlutanaSettings.espBlockRange;
+  int centerX=mc.player.getPosition().getX(),centerY=mc.player.getPosition().getY(),centerZ=mc.player.getPosition().getZ();
+  if(espScanWorld!=mc.world||espScanRadius!=radius||espScanNextZ==Integer.MIN_VALUE||
+     Math.abs(centerX-espScanCenterX)>8||Math.abs(centerZ-espScanCenterZ)>8){
+   ESP_BLOCK_CACHE.clear();
+   espScanWorld=mc.world;espScanCenterX=centerX;espScanCenterZ=centerZ;
+   espScanRadius=radius;espScanNextZ=centerZ-radius;
+  }
+  final int minX=espScanCenterX-radius,maxX=espScanCenterX+radius;
+  final int minZ=espScanCenterZ-radius,maxZ=espScanCenterZ+radius;
+  final int minY=Math.max(0,centerY-8),maxY=Math.min(255,centerY+8);
+  ESP_BLOCK_CACHE.removeIf(p->p.getX()<minX||p.getX()>maxX||p.getZ()<minZ||p.getZ()>maxZ||p.getY()<minY||p.getY()>maxY);
+  BlockPos.Mutable pos=new BlockPos.Mutable();
+  // Two Z planes per tick amortize the old 18k-72k position sweep over time.
+  for(int plane=0;plane<2;plane++){
+   if(espScanNextZ>maxZ)espScanNextZ=minZ;
+   int z=espScanNextZ++;
+   ESP_BLOCK_CACHE.removeIf(p->p.getZ()==z);
+   for(int x=minX;x<=maxX;x++)for(int y=minY;y<=maxY;y++){
+    pos.setPos(x,y,z);
+    net.minecraft.block.Block block=mc.world.getBlockState(pos).getBlock();
+    boolean chest=block instanceof AbstractChestBlock;
+    boolean trapped=block instanceof TrappedChestBlock;
+    boolean ender=block instanceof EnderChestBlock;
+    boolean other=block instanceof BarrelBlock||block instanceof ShulkerBoxBlock;
+    boolean holiday=chest&&PlutanaSettings.espHolidayChests&&isHolidayChest(mc,pos);
+    boolean storage=PlutanaSettings.espChests&&((chest&&(!trapped||PlutanaSettings.espTrappedChests)&&(!holiday||PlutanaSettings.espHolidayChests))||
+     (ender&&PlutanaSettings.espEnderChests)||(other&&PlutanaSettings.espOtherContainers));
+    boolean sign=PlutanaSettings.espSigns&&block instanceof AbstractSignBlock;
+    boolean ore=(PlutanaSettings.espOres||PlutanaSettings.xrayEnabled)&&
+     (block instanceof net.minecraft.block.OreBlock||block==net.minecraft.block.Blocks.ANCIENT_DEBRIS);
+    boolean spawner=PlutanaSettings.espSpawners&&block==net.minecraft.block.Blocks.SPAWNER;
+    boolean portal=PlutanaSettings.espPortals&&(block==net.minecraft.block.Blocks.NETHER_PORTAL||
+     block==net.minecraft.block.Blocks.END_PORTAL||block==net.minecraft.block.Blocks.END_GATEWAY);
+    boolean search=PlutanaSettings.renderSearch&&(ore||spawner||chest||ender||other||block instanceof BarrelBlock);
+    boolean base=PlutanaSettings.renderBaseFinder&&(chest||ender||other||block instanceof BarrelBlock||
+     block instanceof net.minecraft.block.AbstractFurnaceBlock||block instanceof net.minecraft.block.CraftingTableBlock||
+     block instanceof AbstractSignBlock||block instanceof net.minecraft.block.DoorBlock||block instanceof net.minecraft.block.BedBlock||
+     block instanceof net.minecraft.block.RedstoneWireBlock||block instanceof net.minecraft.block.RepeaterBlock||
+     block instanceof net.minecraft.block.ComparatorBlock);
+    if(storage||sign||ore||spawner||portal||search||base)ESP_BLOCK_CACHE.add(pos.toImmutable());
+   }
+  }
  }
  private static void renderXrayTerrain(Minecraft mc,MatrixStack matrices,net.minecraft.client.renderer.ActiveRenderInfo camera){
   if(!PlutanaSettings.xrayEnabled||mc==null||mc.world==null||camera==null||ESP_BLOCK_CACHE.isEmpty())return;

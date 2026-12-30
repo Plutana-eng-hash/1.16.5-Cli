@@ -144,7 +144,6 @@ screen = screen.replace(
     'String[] names=w<430?new String[]{"HUD","MARKS","BLOCK","ENTITY","MORE"}:new String[]{"HUD","WAYPOINTS","BLOCKS","ENTITY","PERFORMANCE"};',
     'String[] names=w<560?new String[]{"HUD","MARKS","BLOCK","ESP","COMBAT","MORE"}:new String[]{"HUD","WAYPOINTS","BLOCKS","ENTITY","COMBAT","PERFORMANCE"};'
 )
-screen = screen.replace("int navW=(w-32)/5;\n  for(int i=0;i<5;i++)", "int navW=(w-32)/7;\n  for(int i=0;i<7;i++)")
 # Navigation is owned by the consolidated menu patch; do not restore legacy seven-tab sizing.
 screen_path.write_text(screen, encoding="utf-8")
 

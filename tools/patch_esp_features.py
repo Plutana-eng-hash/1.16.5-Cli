@@ -538,6 +538,7 @@ insert="""  if(PlutanaSettings.renderTrajectories){
     updateTrajectoryCache(mc);
     renderTrajectoryCache(matrices,vb,view);
    }
+"""
 h=h[:pos]+insert+h[pos+len(anchor):]
 h=once(h,
 """  buffers.finish(lines);

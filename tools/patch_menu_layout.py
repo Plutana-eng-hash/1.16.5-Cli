@@ -137,6 +137,8 @@ s = s[:a] + build + s[b:]
 s = s.replace('String[] names=w<430?new String[]{"HUD","MARKS","BLOCK","ESP","FIGHT","RENDER","MORE"}:new String[]{"HUD","WAYPOINTS","BLOCKS","ESP","COMBAT","RENDER","PERFORMANCE"};', 'String[] names=w<560?new String[]{"HUD","WORLD","ESP","COMBAT"}:new String[]{"HUD","WORLD","ESP","COMBAT"};')
 s = s.replace('int navW=(w-32)/7;', 'int navW=(w-32)/4;')
 s = s.replace('for(int i=0;i<7;i++){int nx=x+16+i*navW', 'for(int i=0;i<4;i++){int nx=x+16+i*navW')
+s = s.replace("Math.min(6,PlutanaSettings.lastMenuTab)", "Math.min(3,PlutanaSettings.lastMenuTab)")
+s = s.replace("Math.min(6, PlutanaSettings.lastMenuTab)", "Math.min(3, PlutanaSettings.lastMenuTab)")
 settings = list(root.rglob("PlutanaSettings.java"))
 if len(settings) != 1:
     raise SystemExit("Expected exactly one generated PlutanaSettings.java")
@@ -144,6 +146,7 @@ cfg = settings[0]
 cs = cfg.read_text(encoding="utf-8")
 cs = cs.replace("Math.min(6, lastMenuTab)", "Math.min(3, lastMenuTab)")
 cs = cs.replace("Math.min(6,lastMenuTab)", "Math.min(3,lastMenuTab)")
+cs = cs.replace('Math.min(4, Integer.parseInt(p.getProperty("menu.lastTab", "0")))', 'Math.min(3, Integer.parseInt(p.getProperty("menu.lastTab", "0")))')
 cfg.write_text(cs, encoding="utf-8")
 
 # Render only expanded rows. Children are directly under their parent with a connector and extra indentation.

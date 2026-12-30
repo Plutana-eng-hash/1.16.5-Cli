@@ -21,6 +21,8 @@ public final class PlutanaAnimatedBackground {
     private static final int FRAME_COUNT = 111;
     private static final long FRAME_NANOS = 30000000L;
     private static final ResourceLocation[] FRAMES = new ResourceLocation[FRAME_COUNT];
+    private static int TEXTURE_WIDTH = 0;
+    private static int TEXTURE_HEIGHT = 0;
     private static boolean attempted = false;
     private PlutanaAnimatedBackground() {}
 
@@ -32,6 +34,13 @@ public final class PlutanaAnimatedBackground {
             try (InputStream in = PlutanaAnimatedBackground.class.getResourceAsStream(name)) {
                 if (in == null) throw new java.io.IOException("Missing animation frame " + name);
                 NativeImage image = NativeImage.read(in);
+                if (i == 0) {
+                    TEXTURE_WIDTH = image.getWidth();
+                    TEXTURE_HEIGHT = image.getHeight();
+                } else if (image.getWidth() != TEXTURE_WIDTH || image.getHeight() != TEXTURE_HEIGHT) {
+                    image.close();
+                    throw new java.io.IOException("Background frame dimensions do not match frame_000.png");
+                }
                 ResourceLocation id = new ResourceLocation("plutana_client", "textures/gui/background_frames/frame_" + String.format(java.util.Locale.ROOT, "%03d", i));
                 mc.getTextureManager().loadTexture(id, new DynamicTexture(image));
                 FRAMES[i] = id;
@@ -52,7 +61,8 @@ public final class PlutanaAnimatedBackground {
             return;
         }
         mc.getTextureManager().bindTexture(texture);
-        AbstractGui.blit(matrices, 0, 0, width, height, 0.0F, 0.0F, 768, 384, 768, 384);
+        AbstractGui.blit(matrices, 0, 0, width, height, 0.0F, 0.0F,
+            TEXTURE_WIDTH, TEXTURE_HEIGHT, TEXTURE_WIDTH, TEXTURE_HEIGHT);
     }
 }
 '''

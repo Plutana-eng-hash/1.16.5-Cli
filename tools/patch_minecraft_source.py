@@ -826,13 +826,11 @@ loading.write_text(loading_source, encoding="utf-8")
 
 import com.mojang.blaze3d.matrix.MatrixStack;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.AbstractGui;
 
-/** Minimal resource loading screen: existing background plus a white progress bar. */
+/** Animated PNG loading background shared with the title screen. */
 public final class PlutanaLoadingScreen {
     private PlutanaLoadingScreen() {}
 
-    /** Read Minecraft's smoothed resource reload progress without relying on mapped field names. */
     public static float progressFromScreen(Object screen) {
         if (screen == null) return 0.0F;
         float value = 0.0F;
@@ -842,9 +840,7 @@ public final class PlutanaLoadingScreen {
                 try {
                     field.setAccessible(true);
                     float candidate = field.getFloat(screen);
-                    if (!Float.isNaN(candidate) && !Float.isInfinite(candidate)) {
-                        value = Math.max(value, candidate);
-                    }
+                    if (!Float.isNaN(candidate) && !Float.isInfinite(candidate)) value = Math.max(value, candidate);
                 } catch (Throwable ignored) {}
             }
         }
@@ -857,24 +853,15 @@ public final class PlutanaLoadingScreen {
         int width = mc.getMainWindow().getScaledWidth();
         int height = mc.getMainWindow().getScaledHeight();
 
-        // Keep the checked-in forest artwork as the entire loading-screen background.
-        try {
-            mc.getTextureManager().bindTexture(new net.minecraft.util.ResourceLocation(
-                "plutana_client", "textures/gui/loading_forest.png"));
-            AbstractGui.blit(matrices, 0, 0, width, height, 0.0F, 0.0F, 512, 288, 512, 288);
-        } catch (Throwable missingTexture) {
-            AbstractGui.fill(matrices, 0, 0, width, height, 0xFF050907);
-        }
+        // Use the same verified 111-frame PNG animation as the title screen.
+        // Never bind the removed loading_forest.png texture (which renders as a pink/black missing-texture checkerboard).
+        PlutanaAnimatedBackground.render(mc, matrices, width, height);
 
-        // No panel, no track, no tinted backdrop: only the white progress fill.
         int barWidth = Math.min(240, Math.max(120, width - 48));
-        int barHeight = 3;
         int left = (width - barWidth) / 2;
         int top = Math.max(8, height - 28);
         int filled = Math.max(0, Math.min(barWidth, Math.round(barWidth * progress)));
-        if (filled > 0) {
-            AbstractGui.fill(matrices, left, top, left + filled, top + barHeight, 0xFFFFFFFF);
-        }
+        if (filled > 0) net.minecraft.client.gui.AbstractGui.fill(matrices, left, top, left + filled, top + 3, 0xFFFFFFFF);
     }
 }
 '''

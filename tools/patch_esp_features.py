@@ -245,6 +245,89 @@ h=once(h,"private static boolean ownsNightVision=false;",
    }
   }
   return ESP_ENTITY_CACHE;
+ }
+ private static final java.util.List<net.minecraft.util.math.vector.Vector3d> TRAJECTORY_POINTS=new java.util.ArrayList<net.minecraft.util.math.vector.Vector3d>();
+ private static long lastTrajectoryTick=-1L;
+ private static net.minecraft.util.math.vector.Vector3d trajectoryEndpoint=null;
+ private static boolean trajectoryEntityHit=false;
+ private static void updateTrajectoryCache(Minecraft mc){
+  if(mc==null||mc.player==null||mc.world==null)return;
+  if(!PlutanaSettings.renderTrajectories){TRAJECTORY_POINTS.clear();trajectoryEndpoint=null;lastTrajectoryTick=-1L;return;}
+  long tick=mc.player.ticksExisted;
+  if(lastTrajectoryTick==tick)return;
+  lastTrajectoryTick=tick;TRAJECTORY_POINTS.clear();trajectoryEndpoint=null;trajectoryEntityHit=false;
+  net.minecraft.item.ItemStack held=mc.player.getHeldItemMainhand();
+  net.minecraft.item.Item item=held.getItem();
+  boolean bow=item instanceof net.minecraft.item.BowItem;
+  boolean crossbow=item instanceof net.minecraft.item.CrossbowItem;
+  boolean trident=item instanceof net.minecraft.item.TridentItem;
+  boolean throwable=item instanceof net.minecraft.item.SnowballItem||item instanceof net.minecraft.item.EggItem||
+   item instanceof net.minecraft.item.EnderPearlItem||item instanceof net.minecraft.item.PotionItem;
+  if(!(bow||crossbow||trident||throwable))return;
+  double speed=bow?3.0D:(crossbow?3.15D:(trident?2.5D:1.5D));
+  if(bow){
+   if(!mc.player.isHandActive()||mc.player.getActiveItemStack().getItem()!=item)speed=0.0D;
+   else{
+    float charge=Math.min(1.0F,mc.player.getItemInUseMaxCount()/20.0F);
+    float draw=(charge*charge+2.0F*charge)/3.0F;
+    speed*=draw;
+   }
+  }
+  if(crossbow&&!net.minecraft.item.CrossbowItem.isCharged(held))speed=0.0D;
+  if(speed<=0.05D)return;
+  double gravity=(trident||item instanceof net.minecraft.item.PotionItem)?0.05D:0.03D;
+  double drag=0.99D;
+  net.minecraft.util.math.vector.Vector3d position=new net.minecraft.util.math.vector.Vector3d(
+   mc.player.getPosX(),mc.player.getPosY()+mc.player.getEyeHeight()-0.10D,mc.player.getPosZ());
+  TRAJECTORY_POINTS.add(position);
+  net.minecraft.util.math.vector.Vector3d velocity=mc.player.getLookVec().normalize().scale(speed);
+  boolean collided=false;
+  // Expensive physics and ray traces run once per client tick, not once per rendered frame.
+  for(int step=0;step<120&&!collided;step++){
+   for(int sub=0;sub<4;sub++){
+    net.minecraft.util.math.vector.Vector3d next=position.add(velocity.x*0.25D,velocity.y*0.25D,velocity.z*0.25D);
+    net.minecraft.util.math.BlockRayTraceResult blockHit=mc.world.rayTraceBlocks(
+     new net.minecraft.util.math.RayTraceContext(position,next,
+      net.minecraft.util.math.RayTraceContext.BlockMode.COLLIDER,
+      net.minecraft.util.math.RayTraceContext.FluidMode.NONE,mc.player));
+    net.minecraft.util.math.vector.Vector3d collisionPoint=null;
+    boolean entityCollision=false;
+    double nearest=Double.POSITIVE_INFINITY;
+    if(blockHit!=null&&blockHit.getType()!=net.minecraft.util.math.RayTraceResult.Type.MISS){
+     collisionPoint=blockHit.getHitVec();nearest=position.squareDistanceTo(collisionPoint);
+    }
+    for(Entity target:nearbyEspEntities(mc)){
+     if(target==mc.player||!target.isAlive()||target.isSpectator()||!target.canBeCollidedWith())continue;
+     java.util.Optional<net.minecraft.util.math.vector.Vector3d> entityHit=
+      target.getBoundingBox().grow(0.30D).rayTrace(position,next);
+     if(entityHit.isPresent()){
+      net.minecraft.util.math.vector.Vector3d point=entityHit.get();
+      double distance=position.squareDistanceTo(point);
+      if(distance<nearest){nearest=distance;collisionPoint=point;entityCollision=true;}
+     }
+    }
+    if(collisionPoint!=null){
+     TRAJECTORY_POINTS.add(collisionPoint);trajectoryEndpoint=collisionPoint;
+     trajectoryEntityHit=entityCollision;collided=true;break;
+    }
+    TRAJECTORY_POINTS.add(next);position=next;
+   }
+   velocity=new net.minecraft.util.math.vector.Vector3d(velocity.x*drag,(velocity.y-gravity)*drag,velocity.z*drag);
+  }
+  if(!collided)trajectoryEndpoint=position;
+ }
+ private static void renderTrajectoryCache(MatrixStack matrices,com.mojang.blaze3d.vertex.IVertexBuilder vb,
+  net.minecraft.util.math.vector.Vector3d view){
+  for(int i=1;i<TRAJECTORY_POINTS.size();i++){
+   net.minecraft.util.math.vector.Vector3d a=TRAJECTORY_POINTS.get(i-1),b=TRAJECTORY_POINTS.get(i);
+   espLine(matrices,vb,a.x-view.x,a.y-view.y,a.z-view.z,b.x-view.x,b.y-view.y,b.z-view.z,0.96F,0.72F,1.0F);
+  }
+  if(trajectoryEndpoint!=null){
+   double x=trajectoryEndpoint.x-view.x,y=trajectoryEndpoint.y-view.y,z=trajectoryEndpoint.z-view.z;
+   double radius=trajectoryEntityHit?0.14D:0.10D;
+   drawBox(matrices,vb,new net.minecraft.util.math.AxisAlignedBB(x-radius,y-radius,z-radius,x+radius,y+radius,z+radius),
+    trajectoryEntityHit?1.0F:0.96F,trajectoryEntityHit?0.28F:0.72F,trajectoryEntityHit?0.28F:1.0F);
+  }
  }""","runtime state")
 h=once(h,"if(PlutanaSettings.nightLighting){",
         "if(PlutanaSettings.nightLighting||PlutanaSettings.caveViewer){","Cave Viewer")
@@ -452,100 +535,9 @@ anchor="  for(Entity e:nearbyEspEntities(mc)){"
 pos=h.find(anchor, h.find("boolean drawObjects="))
 if pos<0: raise SystemExit("dropped item ESP: renderer entity loop not found")
 insert="""  if(PlutanaSettings.renderTrajectories){
-    net.minecraft.item.ItemStack held=mc.player.getHeldItemMainhand();
-    net.minecraft.item.Item item=held.getItem();
-    boolean bow=item instanceof net.minecraft.item.BowItem;
-    boolean crossbow=item instanceof net.minecraft.item.CrossbowItem;
-    boolean trident=item instanceof net.minecraft.item.TridentItem;
-    boolean throwable=item instanceof net.minecraft.item.SnowballItem||item instanceof net.minecraft.item.EggItem||
-      item instanceof net.minecraft.item.EnderPearlItem||item instanceof net.minecraft.item.PotionItem;
-    boolean projectile=bow||crossbow||trident||throwable;
-    if(projectile){
-     double speed=bow?3.0D:(crossbow?3.15D:(trident?2.5D:1.5D));
-     if(bow){
-      if(!mc.player.isHandActive()||mc.player.getActiveItemStack().getItem()!=item)speed=0.0D;
-      else{
-       float charge=Math.min(1.0F,mc.player.getItemInUseMaxCount()/20.0F);
-       float draw=(charge*charge+2.0F*charge)/3.0F;
-       speed*=draw;
-      }
-     }
-     if(crossbow&&!net.minecraft.item.CrossbowItem.isCharged(held))speed=0.0D;
-     if(speed>0.05D){
-      double gravity=(trident||item instanceof net.minecraft.item.PotionItem)?0.05D:0.03D;
-      double drag=0.99D;
-      net.minecraft.util.math.vector.Vector3d direction=mc.player.getLookVec().normalize();
-      net.minecraft.util.math.vector.Vector3d position=new net.minecraft.util.math.vector.Vector3d(
-       mc.player.getPosX(),mc.player.getPosY()+mc.player.getEyeHeight()-0.10D,mc.player.getPosZ());
-      net.minecraft.util.math.vector.Vector3d velocity=direction.scale(speed);
-      java.util.List<Entity> collisionTargets=new java.util.ArrayList<Entity>();
-      for(Entity candidate:nearbyEspEntities(mc)){
-       if(candidate!=mc.player&&candidate.isAlive()&&!candidate.isSpectator()&&candidate.canBeCollidedWith()&&
-          mc.player.getDistanceSq(candidate)<14400.0D)collisionTargets.add(candidate);
-      }
-      boolean collided=false;
-      // Four short ray segments per simulated tick prevent fast arrows tunnelling through
-      // thin blocks or entity hitboxes. The nearest block/entity collision wins.
-      for(int tick=0;tick<120&&!collided;tick++){
-       for(int sub=0;sub<4;sub++){
-        net.minecraft.util.math.vector.Vector3d next=position.add(velocity.x*0.25D,velocity.y*0.25D,velocity.z*0.25D);
-        net.minecraft.util.math.BlockRayTraceResult blockHit=mc.world.rayTraceBlocks(
-         new net.minecraft.util.math.RayTraceContext(position,next,
-          net.minecraft.util.math.RayTraceContext.BlockMode.COLLIDER,
-          net.minecraft.util.math.RayTraceContext.FluidMode.NONE,mc.player));
-        net.minecraft.util.math.vector.Vector3d collisionPoint=null;
-        boolean entityCollision=false;
-        double nearest=Double.POSITIVE_INFINITY;
-        if(blockHit!=null&&blockHit.getType()!=net.minecraft.util.math.RayTraceResult.Type.MISS){
-         collisionPoint=blockHit.getHitVec();
-         nearest=position.squareDistanceTo(collisionPoint);
-        }
-        for(Entity target:collisionTargets){
-         java.util.Optional<net.minecraft.util.math.vector.Vector3d> entityHit=
-          target.getBoundingBox().grow(0.30D).rayTrace(position,next);
-         if(entityHit.isPresent()){
-          net.minecraft.util.math.vector.Vector3d point=entityHit.get();
-          double distance=position.squareDistanceTo(point);
-          if(distance<nearest){
-           nearest=distance;
-           collisionPoint=point;
-           entityCollision=true;
-          }
-         }
-        }
-        if(collisionPoint!=null){
-         double ex=collisionPoint.x-view.x,ey=collisionPoint.y-view.y,ez=collisionPoint.z-view.z;
-         espLine(matrices,vb,position.x-view.x,position.y-view.y,position.z-view.z,ex,ey,ez,0.96F,0.72F,1.0F);
-         double radius=entityCollision?0.14D:0.11D;
-         drawBox(matrices,vb,new net.minecraft.util.math.AxisAlignedBB(
-          ex-radius,ey-radius,ez-radius,ex+radius,ey+radius,ez+radius),
-          entityCollision?1.0F:0.72F,entityCollision?0.28F:0.42F,entityCollision?0.28F:1.0F);
-         collided=true;
-         break;
-        }
-        espLine(matrices,vb,position.x-view.x,position.y-view.y,position.z-view.z,
-         next.x-view.x,next.y-view.y,next.z-view.z,0.96F,0.72F,1.0F);
-        position=next;
-       }
-       velocity=new net.minecraft.util.math.vector.Vector3d(velocity.x*drag,
-        (velocity.y-gravity)*drag,velocity.z*drag);
-      }
-      if(!collided){
-       double ex=position.x-view.x,ey=position.y-view.y,ez=position.z-view.z;
-       double radius=0.10D;
-       drawBox(matrices,vb,new net.minecraft.util.math.AxisAlignedBB(
-        ex-radius,ey-radius,ez-radius,ex+radius,ey+radius,ez+radius),0.96F,0.72F,1.0F);
-      }
-     }
-    }
+    updateTrajectoryCache(mc);
+    renderTrajectoryCache(matrices,vb,view);
    }
-  for(Entity e:nearbyEspEntities(mc)){
-   if(PlutanaSettings.espItems&&e instanceof ItemEntity&&mc.player.getDistanceSq(e)<=4096.0D){
-    net.minecraft.util.math.AxisAlignedBB itemBox=e.getBoundingBox().offset(-view.x,-view.y,-view.z).grow(0.04D);
-    drawBox(matrices,vb,itemBox,1.0F,0.78F,0.20F);
-    if(PlutanaSettings.espItemTracers)espLine(matrices,vb,0.0D,-0.35D,0.0D,(itemBox.minX+itemBox.maxX)*0.5D,(itemBox.minY+itemBox.maxY)*0.5D,(itemBox.minZ+itemBox.maxZ)*0.5D,1.0F,0.78F,0.20F);
-   }
-"""
 h=h[:pos]+insert+h[pos+len(anchor):]
 h=once(h,
 """  buffers.finish(lines);

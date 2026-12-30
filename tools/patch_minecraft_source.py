@@ -147,14 +147,24 @@ public final class PlutanaSettings {
         net.minecraft.util.ResourceLocation key = net.minecraft.util.registry.Registry.BLOCK.getKey(state.getBlock());
         if (key == null) return false;
         String id = key.getPath();
-        // Keep every ore visible, including deepslate/nether variants, and retain
-        // naturally see-through blocks so X-ray does not turn the world into a
-        // completely empty void around the ore.
-        // Never cull ordinary blocks from the chunk mesh. The old boolean
-        // X-ray hook removed every non-whitelisted block completely, leaving
-        // holes/voids and making the world difficult to read. Keep the terrain
-        // rendered; ore visibility is provided by the dedicated ore ESP.
-        return true;
+        net.minecraft.block.Block block = state.getBlock();
+        // Keep ore blocks in the rebuilt chunk mesh; cull ordinary opaque terrain.
+        // This is the actual X-ray switch, not an all-true placeholder.
+        if (block instanceof net.minecraft.block.OreBlock ||
+            block == net.minecraft.block.Blocks.ANCIENT_DEBRIS ||
+            block == net.minecraft.block.Blocks.SPAWNER ||
+            block == net.minecraft.block.Blocks.CHEST ||
+            block == net.minecraft.block.Blocks.TRAPPED_CHEST ||
+            block == net.minecraft.block.Blocks.ENDER_CHEST ||
+            block == net.minecraft.block.Blocks.BARREL ||
+            block instanceof net.minecraft.block.ShulkerBoxBlock ||
+            block == net.minecraft.block.Blocks.END_PORTAL_FRAME ||
+            block == net.minecraft.block.Blocks.BEACON ||
+            block == net.minecraft.block.Blocks.BEDROCK) return true;
+        if (xrayGlass && (block == net.minecraft.block.Blocks.GLASS ||
+            block == net.minecraft.block.Blocks.GLASS_PANE ||
+            block == net.minecraft.block.Blocks.TINTED_GLASS)) return true;
+        return state.getMaterial().isLiquid();
     }
     private PlutanaSettings() {}
     public static void load() {

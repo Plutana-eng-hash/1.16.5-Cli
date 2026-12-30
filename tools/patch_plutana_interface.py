@@ -82,7 +82,7 @@ stack = render_match.group(1)
 _, render_open, render_close = method_span(t, render_pattern, "MainMenuScreen.render()")
 body = t[render_open + 1:render_close]
 # Replace the vanilla title background with the shared PNG-frame animation.
-background_call = re.compile(r"this\\.renderBackground\\(\\s*" + re.escape(stack) + r"\\s*\\)\\s*;")
+background_call = re.compile(r"this\.renderBackground\(\s*" + re.escape(stack) + r"\s*\)\s*;")
 if background_call.search(body):
     body = background_call.sub("PlutanaAnimatedBackground.render(this.minecraft, " + stack + ", this.width, this.height);", body, count=1)
 else:

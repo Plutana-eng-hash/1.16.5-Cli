@@ -37,7 +37,7 @@ s = s.replace(' private void a(String n,String d,Runnable r){rows.add(new Row(n,
 a = s.index(" private void build(){")
 b = s.index(" private void save(){", a)
 build = ''' private void build(){
-  rows.clear();
+  rows.clear();visibleDirty=true;
   if(tab==0){
    t("Plutana watermark","Show the Plutana logo in-game",PlutanaSettings.watermark,()->PlutanaSettings.watermark=!PlutanaSettings.watermark);
    t("FPS counter","Display live frames per second",PlutanaSettings.showFps,()->PlutanaSettings.showFps=!PlutanaSettings.showFps);

@@ -652,12 +652,31 @@ for method_name,call_builder in [
         print("WARNING: ClientPlayNetHandler."+method_name+" not found; PlayerFinder packet hook skipped.")
 network_path.write_text(network_src,encoding="utf-8")
 
-# Cave Viewer mirrors the reference renderer behavior: suppress depth testing
-# through the world pass so cave geometry can be seen through occluding blocks.
+# Connect ESP drawing to the real 1.16.5 world render pass. Without this call,
+# the entity/block/trajectory helpers compile but never draw a single frame.
 world_renderer=next(root.rglob("WorldRenderer.java"))
 wr=world_renderer.read_text(encoding="utf-8")
 wr=add_import(wr,"com.plutana.client.PlutanaSettings")
+wr=add_import(wr,"com.plutana.client.PlutanaHooks")
 wr=add_import(wr,"com.mojang.blaze3d.systems.RenderSystem")
+render_candidates=[]
+for candidate in re.finditer(r"(?:(?:public|protected|private)\\s+)?void\\s+[A-Za-z_$][\\w$]*\\s*\\(([^)]*)\\)",wr,re.S):
+    params=candidate.group(1)
+    if "MatrixStack" in params and "ActiveRenderInfo" in params:
+        pieces=[p.strip() for p in params.split(",")]
+        matrix_name=next((p.split()[-1] for p in pieces if "MatrixStack" in p),None)
+        camera_name=next((p.split()[-1] for p in pieces if "ActiveRenderInfo" in p),None)
+        if matrix_name and camera_name:
+            render_candidates.append((candidate,matrix_name,camera_name))
+if len(render_candidates)!=1:
+    raise SystemExit("ESP world render hook: expected exactly one WorldRenderer method with MatrixStack and ActiveRenderInfo; found "+str(len(render_candidates)))
+render_match,matrix_name,camera_name=render_candidates[0]
+rop,rcl=method_bounds(wr,render_match)
+render_body=wr[rop+1:rcl]
+esp_call="PlutanaHooks.renderEntityEsp("+matrix_name+", "+camera_name+");"
+if esp_call not in render_body:
+    render_body=render_body.rstrip()+"\\n        "+esp_call+"\\n    "
+    wr=wr[:rop+1]+render_body+wr[rcl:]
 # Find the mapped render method from its actual argument types; MCP can
 # rename the method independently of its signature.
 render_methods=[]
@@ -686,4 +705,4 @@ else:
         body=body.rstrip()+"\n        if (PlutanaSettings.noLight) RenderSystem.enableLighting();\n        if (PlutanaSettings.caveViewer) RenderSystem.enableDepthTest();\n    "
         wr=wr[:op+1]+body+wr[cl:]
 world_renderer.write_text(wr,encoding="utf-8")
-print("Installed native Player/Mob, Chest, Sign and Item ESP plus No Fog, No Light, No GUI Background; Cave Viewer hook is best-effort.")
+print("Installed active world-pass rendering for 3D entity boxes, chest/ore/block ESP and projectile trajectories; retained No Fog, No Light and Cave Viewer.")

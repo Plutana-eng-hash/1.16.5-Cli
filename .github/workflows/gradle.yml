@@ -111,7 +111,7 @@ jobs:
           from pathlib import Path
           import re
           hooks = Path("src/main/java/com/plutana/client/PlutanaHooks.java").read_text(encoding="utf-8")
-          match = re.search(r"public\\s+static\\s+void\\s+renderEntityEsp\\s*\\([^)]*\\)\\s*\\{", hooks)
+          match = re.search(r"public\s+static\s+void\s+renderEntityEsp\s*\([^)]*\)\s*\{", hooks)
           assert match, "Entity ESP render method is missing"
           depth = 0
           end = None

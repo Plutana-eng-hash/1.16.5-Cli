@@ -1,4 +1,5 @@
 name: Client
+# Rebuild after nested-menu patch compatibility repair.
 
 on:
   push:

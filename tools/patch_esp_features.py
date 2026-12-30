@@ -56,6 +56,7 @@ s=once(s,"public static boolean entityEsp = false, espPlayers = true, espMobs = 
     public static boolean espEntityTracers = false, espItemTracers = false, espPlayerTracers = true, espMobTracers = true;
     public static boolean espOres = false, espSpawners = false, espPortals = false;
     public static int espBlockRange = 16;
+    public static boolean antiXrayEnabled = false;
     public static boolean noFog = false, noLight = false, noGuiBackground = false, caveViewer = false;
     public static boolean renderAntiBlind=false, renderBaseFinder=false, renderCameraNoClip=false, renderFreecam=false;
     public static boolean renderHealthTags=false, renderNameProtect=false, renderNameTags=false, renderNoHurtcam=false;
@@ -72,6 +73,7 @@ s=once(s,'espItems = Boolean.parseBoolean(p.getProperty("entity.items", "true"))
             espOtherContainers = Boolean.parseBoolean(p.getProperty("entity.otherContainers", "false"));
             espChestTracers = Boolean.parseBoolean(p.getProperty("entity.chestTracers", "false"));
             espBlockRange = Math.max(8, Math.min(32, Integer.parseInt(p.getProperty("entity.blockRange", "16"))));
+            antiXrayEnabled = Boolean.parseBoolean(p.getProperty("seed.antiXray", "false"));
             espEntityTracers = Boolean.parseBoolean(p.getProperty("entity.tracers", "false"));
             espItemTracers = Boolean.parseBoolean(p.getProperty("entity.itemTracers", "false"));
             espPlayerTracers = Boolean.parseBoolean(p.getProperty("entity.playerTracers", "true"));
@@ -110,6 +112,7 @@ s=once(s,'p.setProperty("entity.items", Boolean.toString(espItems));',
         p.setProperty("entity.otherContainers", Boolean.toString(espOtherContainers));
         p.setProperty("entity.chestTracers", Boolean.toString(espChestTracers));
         p.setProperty("entity.blockRange", Integer.toString(espBlockRange));
+        p.setProperty("seed.antiXray", Boolean.toString(antiXrayEnabled));
         p.setProperty("entity.tracers", Boolean.toString(espEntityTracers));
         p.setProperty("entity.itemTracers", Boolean.toString(espItemTracers));
         p.setProperty("entity.playerTracers", Boolean.toString(espPlayerTracers));
@@ -141,6 +144,115 @@ s=once(s,'p.setProperty("entity.items", Boolean.toString(espItems));',
 s=s.replace("entityEsp=false; espPlayers=true; espMobs=true; save();",
             "entityEsp=false; espPlayers=true; espMobs=true; espChests=false; espSigns=false; espItems=false; noFog=false; noLight=false; noGuiBackground=false; caveViewer=false; save();")
 settings_path.write_text(s,encoding="utf-8")
+
+(pkg / "PlutanaSeedManager.java").write_text(r'''package com.plutana.client;
+
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import net.minecraft.client.Minecraft;
+import net.minecraft.server.integrated.IntegratedServer;
+import net.minecraft.world.World;
+import net.minecraft.world.server.ServerWorld;
+
+/**
+ * Reads the seed directly from an integrated world. On multiplayer, the
+ * protocol does not include the seed, so it requests /seed once and only
+ * accepts a numeric seed from a system response.
+ */
+public final class PlutanaSeedManager {
+    private static long worldSeed;
+    private static boolean hasSeed;
+    private static boolean awaitingReply;
+    private static boolean requestAttempted;
+    private static String source = "Unavailable";
+
+    private static final Pattern SEED_PATTERN = Pattern.compile(
+        "(?i)\\bseed\\b\\s*(?:is\\s*)?(?::|=)?\\s*[\\[(]?(-?\\d{1,20})"
+    );
+
+    private PlutanaSeedManager() {}
+
+    public static synchronized void update(Minecraft minecraft) {
+        if (!PlutanaSettings.antiXrayEnabled || minecraft == null || minecraft.player == null) return;
+
+        IntegratedServer server = minecraft.getSingleplayerServer();
+        if (server != null) {
+            ServerWorld overworld = server.getLevel(World.OVERWORLD);
+            if (overworld != null) {
+                worldSeed = overworld.getSeed();
+                hasSeed = true;
+                awaitingReply = false;
+                requestAttempted = false;
+                source = "Singleplayer";
+            }
+            return;
+        }
+
+        if (!hasSeed && !requestAttempted) requestServerSeed(minecraft);
+    }
+
+    public static synchronized void requestServerSeed(Minecraft minecraft) {
+        if (minecraft == null || minecraft.player == null) {
+            source = "No active world";
+            return;
+        }
+        IntegratedServer integrated = minecraft.getSingleplayerServer();
+        if (integrated != null) {
+            update(minecraft);
+            return;
+        }
+
+        hasSeed = false;
+        worldSeed = 0L;
+        awaitingReply = true;
+        requestAttempted = true;
+        source = "Waiting for server /seed";
+        minecraft.player.sendChatMessage("/seed");
+    }
+
+    public static synchronized void acceptSystemMessage(String message) {
+        if (!awaitingReply || message == null) return;
+        Matcher matcher = SEED_PATTERN.matcher(message);
+        if (matcher.find()) {
+            try {
+                worldSeed = Long.parseLong(matcher.group(1));
+                hasSeed = true;
+                awaitingReply = false;
+                source = "Server response";
+                return;
+            } catch (NumberFormatException ignored) {
+                source = "Invalid server seed";
+                awaitingReply = false;
+            }
+        } else {
+            String lower = message.toLowerCase(java.util.Locale.ROOT);
+            if (lower.contains("unknown command") || lower.contains("permission") ||
+                lower.contains("not allowed") || lower.contains("no permission")) {
+                awaitingReply = false;
+                source = "Server denied /seed";
+            }
+        }
+    }
+
+    public static synchronized boolean hasSeed() { return hasSeed; }
+    public static synchronized long getSeed() { return worldSeed; }
+
+    public static synchronized String statusText() {
+        if (hasSeed) return "Seed: " + Long.toString(worldSeed) + " (" + source + ")";
+        if (awaitingReply) return source;
+        return source.equals("Unavailable") ? "Seed not available" : source;
+    }
+
+    public static synchronized void clear() {
+        worldSeed = 0L;
+        hasSeed = false;
+        awaitingReply = false;
+        requestAttempted = false;
+        source = "Unavailable";
+    }
+}
+''', encoding="utf-8")
+
 
 # Visible ESP tab: all entity/block/item ESP and rendering options are in this tab.
 u=screen_path.read_text(encoding="utf-8")
@@ -408,61 +520,91 @@ h=once(h,"public static void renderEntityEsp(MatrixStack matrices, net.minecraft
    originalGamma=-1.0D;
   }
  }
+ private static int espScanCursor=0;
+ private static int espScanCenterX=Integer.MIN_VALUE,espScanCenterZ=Integer.MIN_VALUE,espScanRadius=-1;
+ private static net.minecraft.world.World espScanWorld=null;
+ private static final java.util.List<BlockPos> ESP_BLOCK_CACHE=new java.util.ArrayList<BlockPos>();
+ private static final java.util.List<BlockPos> ESP_BLOCK_CACHE_NEXT=new java.util.ArrayList<BlockPos>();
+ private static boolean isOreBlock(net.minecraft.block.Block block){
+  return block instanceof net.minecraft.block.OreBlock||block==net.minecraft.block.Blocks.ANCIENT_DEBRIS;
+ }
+ private static int oreColor(net.minecraft.block.Block block){
+  net.minecraft.util.ResourceLocation key=net.minecraft.util.registry.Registry.BLOCK.getKey(block);
+  String id=key==null?"":key.getPath();
+  if(id.contains("diamond"))return 0x43E8FF;
+  if(id.contains("iron"))return 0xD8D5CF;
+  if(id.contains("gold"))return 0xFFD34E;
+  if(id.contains("coal"))return 0x9299A3;
+  if(id.contains("lapis"))return 0x477DFF;
+  if(id.contains("redstone"))return 0xFF4848;
+  if(id.contains("emerald"))return 0x39E99A;
+  if(id.contains("quartz"))return 0xF4E4CF;
+  if(id.contains("ancient_debris"))return 0xB97855;
+  return 0x62F28A;
+ }
  private static void scanEspBlocks(Minecraft mc){
   if(mc==null||mc.player==null||mc.world==null)return;
   long tick=mc.player.ticksExisted;
   if(lastBlockEspScan==tick)return;
   lastBlockEspScan=tick;
   boolean active=PlutanaSettings.espChests||PlutanaSettings.espSigns||PlutanaSettings.espOres||
-   PlutanaSettings.xrayEnabled||PlutanaSettings.espSpawners||PlutanaSettings.espPortals||
-   PlutanaSettings.renderSearch||PlutanaSettings.renderBaseFinder;
-  if(!active){ESP_BLOCK_CACHE.clear();espScanWorld=null;espScanNextZ=Integer.MIN_VALUE;return;}
-  int radius=PlutanaSettings.espBlockRange;
-  int centerX=mc.player.getPosition().getX(),centerY=mc.player.getPosition().getY(),centerZ=mc.player.getPosition().getZ();
-  if(espScanWorld!=mc.world||espScanRadius!=radius||espScanNextZ==Integer.MIN_VALUE||
-     Math.abs(centerX-espScanCenterX)>8||Math.abs(centerZ-espScanCenterZ)>8){
-   ESP_BLOCK_CACHE.clear();
-   espScanWorld=mc.world;espScanCenterX=centerX;espScanCenterZ=centerZ;
-   espScanRadius=radius;espScanNextZ=centerZ-radius;
+   PlutanaSettings.xrayEnabled||PlutanaSettings.antiXrayEnabled||PlutanaSettings.espSpawners||
+   PlutanaSettings.espPortals||PlutanaSettings.renderSearch||PlutanaSettings.renderBaseFinder;
+  if(!active){
+   ESP_BLOCK_CACHE.clear();ESP_BLOCK_CACHE_NEXT.clear();espScanWorld=null;espScanCursor=0;return;
   }
-  final int minX=espScanCenterX-radius,maxX=espScanCenterX+radius;
-  final int minZ=espScanCenterZ-radius,maxZ=espScanCenterZ+radius;
-  final int minY=Math.max(0,centerY-8),maxY=Math.min(255,centerY+8);
-  ESP_BLOCK_CACHE.removeIf(p->p.getX()<minX||p.getX()>maxX||p.getZ()<minZ||p.getZ()>maxZ||p.getY()<minY||p.getY()>maxY);
+  int radius=PlutanaSettings.espBlockRange;
+  int centerX=mc.player.getPosition().getX(),centerZ=mc.player.getPosition().getZ();
+  if(espScanWorld!=mc.world||espScanRadius!=radius||espScanCursor==0&&ESP_BLOCK_CACHE.isEmpty()||
+     Math.abs(centerX-espScanCenterX)>8||Math.abs(centerZ-espScanCenterZ)>8){
+   ESP_BLOCK_CACHE.clear();ESP_BLOCK_CACHE_NEXT.clear();espScanWorld=mc.world;
+   espScanCenterX=centerX;espScanCenterZ=centerZ;espScanRadius=radius;espScanCursor=0;
+  }
+  final int diameter=radius*2+1;
+  final int total=diameter*diameter*256;
+  final int minX=espScanCenterX-radius,minZ=espScanCenterZ-radius;
   BlockPos.Mutable pos=new BlockPos.Mutable();
-  // Two Z planes per tick amortize the old 18k-72k position sweep over time.
-  for(int plane=0;plane<2;plane++){
-   if(espScanNextZ>maxZ)espScanNextZ=minZ;
-   int z=espScanNextZ++;
-   ESP_BLOCK_CACHE.removeIf(p->p.getZ()==z);
-   for(int x=minX;x<=maxX;x++)for(int y=minY;y<=maxY;y++){
-    pos.setPos(x,y,z);
-    net.minecraft.block.Block block=mc.world.getBlockState(pos).getBlock();
-    boolean chest=block instanceof AbstractChestBlock;
-    boolean trapped=block instanceof TrappedChestBlock;
-    boolean ender=block instanceof EnderChestBlock;
-    boolean other=block instanceof BarrelBlock||block instanceof ShulkerBoxBlock;
-    boolean holiday=chest&&PlutanaSettings.espHolidayChests&&isHolidayChest(mc,pos);
-    boolean storage=PlutanaSettings.espChests&&((chest&&(!trapped||PlutanaSettings.espTrappedChests)&&(!holiday||PlutanaSettings.espHolidayChests))||
-     (ender&&PlutanaSettings.espEnderChests)||(other&&PlutanaSettings.espOtherContainers));
-    boolean sign=PlutanaSettings.espSigns&&block instanceof AbstractSignBlock;
-    boolean ore=(PlutanaSettings.espOres||PlutanaSettings.xrayEnabled)&&
-     (block instanceof net.minecraft.block.OreBlock||block==net.minecraft.block.Blocks.ANCIENT_DEBRIS);
-    boolean spawner=PlutanaSettings.espSpawners&&block==net.minecraft.block.Blocks.SPAWNER;
-    boolean portal=PlutanaSettings.espPortals&&(block==net.minecraft.block.Blocks.NETHER_PORTAL||
-     block==net.minecraft.block.Blocks.END_PORTAL||block==net.minecraft.block.Blocks.END_GATEWAY);
-    boolean search=PlutanaSettings.renderSearch&&(ore||spawner||chest||ender||other||block instanceof BarrelBlock);
-    boolean base=PlutanaSettings.renderBaseFinder&&(chest||ender||other||block instanceof BarrelBlock||
-     block instanceof net.minecraft.block.AbstractFurnaceBlock||block instanceof net.minecraft.block.CraftingTableBlock||
-     block instanceof AbstractSignBlock||block instanceof net.minecraft.block.DoorBlock||block instanceof net.minecraft.block.BedBlock||
-     block instanceof net.minecraft.block.RedstoneWireBlock||block instanceof net.minecraft.block.RepeaterBlock||
-     block instanceof net.minecraft.block.ComparatorBlock);
-    if(storage||sign||ore||spawner||portal||search||base)ESP_BLOCK_CACHE.add(pos.toImmutable());
-   }
+  // Keep the client tick bounded; scan the complete 1.16.5 build height
+  // over several ticks and never force-load an unloaded chunk.
+  int budget=4096;
+  while(budget-->0&&espScanCursor<total){
+   int y=espScanCursor&255;
+   int column=espScanCursor>>>8;
+   int xOffset=column%diameter;
+   int zOffset=column/diameter;
+   pos.setPos(minX+xOffset,y,minZ+zOffset);
+   espScanCursor++;
+   if(!mc.world.isLoaded(pos))continue;
+   net.minecraft.block.Block block=mc.world.getBlockState(pos).getBlock();
+   boolean chest=block instanceof AbstractChestBlock;
+   boolean trapped=block instanceof TrappedChestBlock;
+   boolean ender=block instanceof EnderChestBlock;
+   boolean other=block instanceof BarrelBlock||block instanceof ShulkerBoxBlock;
+   boolean holiday=chest&&PlutanaSettings.espHolidayChests&&isHolidayChest(mc,pos);
+   boolean storage=PlutanaSettings.espChests&&((chest&&(!trapped||PlutanaSettings.espTrappedChests)&&(!holiday||PlutanaSettings.espHolidayChests))||
+    (ender&&PlutanaSettings.espEnderChests)||(other&&PlutanaSettings.espOtherContainers));
+   boolean sign=PlutanaSettings.espSigns&&block instanceof AbstractSignBlock;
+   boolean ore=(PlutanaSettings.espOres||PlutanaSettings.xrayEnabled||PlutanaSettings.antiXrayEnabled)&&isOreBlock(block);
+   boolean spawner=PlutanaSettings.espSpawners&&block==net.minecraft.block.Blocks.SPAWNER;
+   boolean portal=PlutanaSettings.espPortals&&(block==net.minecraft.block.Blocks.NETHER_PORTAL||
+    block==net.minecraft.block.Blocks.END_PORTAL||block==net.minecraft.block.Blocks.END_GATEWAY);
+   boolean search=PlutanaSettings.renderSearch&&(ore||spawner||chest||ender||other||block instanceof BarrelBlock);
+   boolean base=PlutanaSettings.renderBaseFinder&&(chest||ender||other||block instanceof BarrelBlock||
+    block instanceof net.minecraft.block.AbstractFurnaceBlock||block instanceof net.minecraft.block.CraftingTableBlock||
+    block instanceof AbstractSignBlock||block instanceof net.minecraft.block.DoorBlock||block instanceof net.minecraft.block.BedBlock||
+    block instanceof net.minecraft.block.RedstoneWireBlock||block instanceof net.minecraft.block.RepeaterBlock||
+    block instanceof net.minecraft.block.ComparatorBlock);
+   if(storage||sign||ore||spawner||portal||search||base)ESP_BLOCK_CACHE_NEXT.add(pos.toImmutable());
+  }
+  if(espScanCursor>=total){
+   ESP_BLOCK_CACHE.clear();
+   ESP_BLOCK_CACHE.addAll(ESP_BLOCK_CACHE_NEXT);
+   ESP_BLOCK_CACHE_NEXT.clear();
+   espScanCursor=0;
   }
  }
  private static void renderXrayTerrain(Minecraft mc,MatrixStack matrices,net.minecraft.client.renderer.ActiveRenderInfo camera){
-  if(!PlutanaSettings.xrayEnabled||mc==null||mc.world==null||camera==null||ESP_BLOCK_CACHE.isEmpty())return;
+  if(!(PlutanaSettings.xrayEnabled||PlutanaSettings.antiXrayEnabled)||mc==null||mc.world==null||camera==null||ESP_BLOCK_CACHE.isEmpty())return;
   net.minecraft.util.math.vector.Vector3d view=camera.getProjectedView();
   net.minecraft.client.renderer.IRenderTypeBuffer.Impl buffers=mc.getRenderTypeBuffers().getBufferSource();
   net.minecraft.client.renderer.RenderType lines=PLUTANA_ESP_LINES;
@@ -472,12 +614,12 @@ h=once(h,"public static void renderEntityEsp(MatrixStack matrices, net.minecraft
   for(BlockPos pos:ESP_BLOCK_CACHE){
    net.minecraft.block.BlockState state=mc.world.getBlockState(pos);
    net.minecraft.block.Block block=state.getBlock();
-   if(!(block instanceof net.minecraft.block.OreBlock||block==net.minecraft.block.Blocks.ANCIENT_DEBRIS))continue;
+   if(!isOreBlock(block)||!mc.world.isLoaded(pos))continue;
    net.minecraft.util.math.shapes.VoxelShape shape=state.getShape(mc.world,pos);
    if(shape==null||shape.isEmpty())continue;
    net.minecraft.util.math.AxisAlignedBB local=shape.getBoundingBox();
    net.minecraft.util.math.AxisAlignedBB box=local.offset(pos.getX()-view.x,pos.getY()-view.y,pos.getZ()-view.z).grow(0.0125D);
-   drawBox(matrices,vb,box,0.42F,1.0F,0.62F);
+   int color=oreColor(block);drawBox(matrices,vb,box,((color>>16)&255)/255.0F,((color>>8)&255)/255.0F,(color&255)/255.0F);
   }
   buffers.finish(lines);
   RenderSystem.depthMask(true);RenderSystem.depthFunc(GL11.GL_LEQUAL);RenderSystem.enableDepthTest();RenderSystem.enableCull();RenderSystem.lineWidth(1.0F);
@@ -500,8 +642,9 @@ h=once(h,
   net.minecraft.client.renderer.IRenderTypeBuffer.Impl buffers=mc.getRenderTypeBuffers().getBufferSource();""",
 """  if(mc==null||mc.world==null||mc.player==null||camera==null)return;
   updateNoLight(mc);
+  PlutanaSeedManager.update(mc);
   boolean drawLiving=(PlutanaSettings.entityEsp&&PlutanaSettings.espMode!=0)||PlutanaSettings.renderProphuntEsp;
-  boolean drawObjects=PlutanaSettings.espItems||PlutanaSettings.espChests||PlutanaSettings.espSigns||PlutanaSettings.espOres||PlutanaSettings.xrayEnabled||PlutanaSettings.espSpawners||PlutanaSettings.espPortals||PlutanaSettings.renderSearch||PlutanaSettings.renderBaseFinder;
+  boolean drawObjects=PlutanaSettings.espItems||PlutanaSettings.espChests||PlutanaSettings.espSigns||PlutanaSettings.espOres||PlutanaSettings.xrayEnabled||PlutanaSettings.antiXrayEnabled||PlutanaSettings.espSpawners||PlutanaSettings.espPortals||PlutanaSettings.renderSearch||PlutanaSettings.renderBaseFinder;
   boolean drawTrajectory=PlutanaSettings.renderTrajectories;
   if(!drawLiving&&!drawObjects&&!drawTrajectory)return;
   scanEspBlocks(mc);
@@ -543,13 +686,13 @@ h=once(h,
    boolean ender=state.getBlock() instanceof EnderChestBlock;
    boolean container=state.getBlock() instanceof BarrelBlock||state.getBlock() instanceof ShulkerBoxBlock;
    net.minecraft.block.Block block=state.getBlock();
-   boolean ore=(PlutanaSettings.espOres||PlutanaSettings.xrayEnabled)&&(block instanceof net.minecraft.block.OreBlock||block==net.minecraft.block.Blocks.ANCIENT_DEBRIS);
+   boolean ore=(PlutanaSettings.espOres||PlutanaSettings.xrayEnabled||PlutanaSettings.antiXrayEnabled)&&isOreBlock(block);
    boolean spawner=PlutanaSettings.espSpawners&&block==net.minecraft.block.Blocks.SPAWNER;
    boolean portal=PlutanaSettings.espPortals&&(block==net.minecraft.block.Blocks.NETHER_PORTAL||block==net.minecraft.block.Blocks.END_PORTAL||block==net.minecraft.block.Blocks.END_GATEWAY);
    float cr=holiday?1.0F:(trapped?1.0F:(ender?0.55F:(container?0.25F:0.25F)));
    float cg=holiday?0.18F:(trapped?0.28F:(ender?0.25F:(container?0.78F:0.78F)));
    float cb=holiday?0.12F:(trapped?0.12F:(ender?1.0F:(container?1.0F:0.20F)));
-   if(ore){cr=0.20F;cg=0.95F;cb=0.35F;}
+   if(ore){int color=oreColor(block);cr=((color>>16)&255)/255.0F;cg=((color>>8)&255)/255.0F;cb=(color&255)/255.0F;}
    if(spawner){cr=0.75F;cg=0.30F;cb=1.0F;}
    if(portal){cr=0.25F;cg=0.55F;cb=1.0F;}
    drawBox(matrices,vb,box,cr,cg,cb);
@@ -870,4 +1013,19 @@ else:
         body=body.rstrip()+"\n        if (PlutanaSettings.noLight) RenderSystem.enableLighting();\n        if (PlutanaSettings.caveViewer) RenderSystem.enableDepthTest();\n    "
         wr=wr[:op+1]+body+wr[cl:]
 world_renderer.write_text(wr,encoding="utf-8")
+
+client_handler = next(root.rglob("ClientPlayNetHandler.java"))
+client_src = add_import(client_handler.read_text(encoding="utf-8"), "com.plutana.client.PlutanaSeedManager")
+chat_pattern = r"public\s+void\s+handleChat\s*\(\s*SChatPacket\s+(\w+)\s*\)"
+chat_match = re.search(chat_pattern, client_src, re.S)
+if not chat_match:
+    raise SystemExit("Could not locate ClientPlayNetHandler.handleChat(SChatPacket)")
+packet_name = chat_match.group(1)
+chat_open, chat_close = method_bounds(client_src, chat_match)
+chat_body = client_src[chat_open + 1:chat_close]
+if "PlutanaSeedManager.acceptSystemMessage" not in chat_body:
+    chat_body = "\n        if (" + packet_name + ".isSystem() && " + packet_name + ".getMessage() != null) { PlutanaSeedManager.acceptSystemMessage(" + packet_name + ".getMessage().getString()); }\n" + chat_body
+    client_src = client_src[:chat_open + 1] + chat_body + client_src[chat_close:]
+client_handler.write_text(client_src, encoding="utf-8")
+
 print("Installed active world-pass rendering for 3D entity boxes, chest/ore/block ESP and projectile trajectories; retained No Fog, No Light and Cave Viewer.")

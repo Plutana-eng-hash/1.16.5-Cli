@@ -1,4 +1,4 @@
-name: Deploy Plutana download site to GitHub Pages
+name: Pages
 
 on:
   push:

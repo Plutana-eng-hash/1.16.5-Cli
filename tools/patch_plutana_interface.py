@@ -84,30 +84,35 @@ init_body = t[init_open + 1:init_close]
 init_body = re.sub(r"\s*// PLUTANA_CLIENT_ENTRY:.*?\}\)\);\s*", "\n", init_body, flags=re.S)
 t = t[:init_open + 1] + init_body + t[init_close:]
 
-# Put the supplied 111-frame PNG animation in place of Minecraft's panorama.
-render_pattern = r"(?:public|protected)\s+void\s+render\s*\(\s*MatrixStack\s+(\w+)\s*,\s*int\s+\w+\s*,\s*int\s+\w+\s*,\s*float\s+\w+\s*\)"
+# Replace every vanilla panorama call and draw the supplied PNG-frame animation
+# at the start of MainMenuScreen.render(), before Minecraft draws the buttons.
+panorama_call = re.compile(r"this\\.panorama\\.render\\s*\\([^;]*?\\)\\s*;")
+t, removed = panorama_call.subn("/* PLUTANA_PANORAMA_REMOVED */", t)
+if removed < 1:
+    raise SystemExit("Could not find the vanilla panorama.render(...) call in MainMenuScreen")
+if "this.panorama.render(" in t:
+    raise SystemExit("A vanilla panorama.render(...) call remains in MainMenuScreen")
+
+render_pattern = r"(?:public|protected)\\s+void\\s+render\\s*\\(\\s*MatrixStack\\s+(\\w+)\\s*,\\s*int\\s+\\w+\\s*,\\s*int\\s+\\w+\\s*,\\s*float\\s+\\w+\\s*\\)"
 render_match = re.search(render_pattern, t, re.S)
 if not render_match:
     raise SystemExit("Could not locate MainMenuScreen MatrixStack render method")
 stack = render_match.group(1)
 _, render_open, render_close = method_span(t, render_pattern, "MainMenuScreen.render()")
 body = t[render_open + 1:render_close]
-panorama_call = re.compile(r"this\.panorama\.render\s*\([^;]*?\)\s*;")
-body, replaced = panorama_call.subn(
-    "PlutanaAnimatedBackground.render(this.minecraft, " + stack + ", this.width, this.height);",
-    body,
-    count=1,
-)
-if replaced != 1:
-    raise SystemExit("Could not replace the vanilla MainMenuScreen panorama with the PNG-frame background")
-if "PlutanaAnimatedBackground.render(this.minecraft," not in body or "this.panorama.render(" in body:
-    raise SystemExit("Main menu background verification failed: vanilla panorama is still active")
-if "PLUTANA_TITLE_IDENTITY" not in body:
-    identity = """
-        // PLUTANA_TITLE_IDENTITY: text-only identity; no panel or client/version subtitle.
+body = re.sub(r"\\s*// PLUTANA_TITLE_IDENTITY:.*?drawStringWithShadow\\([^;]+;\\s*",
+              "\\n", body, flags=re.S)
+background = "PlutanaAnimatedBackground.render(this.minecraft, " + stack + ", this.width, this.height);"
+if background not in body:
+    body = "\\n        " + background + "\\n" + body
+identity = """        // PLUTANA_TITLE_IDENTITY: text-only identity; no panel or version subtitle.
         this.font.drawStringWithShadow(MATRIX, "Plutana", 20, 20, 0xFFFFFFFF);
         this.font.drawStringWithShadow(MATRIX, this.minecraft.getSession().getUsername(), 20, 34, 0xFFB8B8B8);
         """.replace("MATRIX", stack)
-    t = t[:render_close] + identity + t[render_close:]
+if "PLUTANA_TITLE_IDENTITY" not in body:
+    body = body.replace(background, background + "\\n" + identity, 1)
+t = t[:render_open + 1] + body + t[render_close:]
+if "PlutanaAnimatedBackground.render(this.minecraft," not in t or "this.panorama.render(" in t:
+    raise SystemExit("Main menu background replacement verification failed")
 title.write_text(t, encoding="utf-8")
 print("Verified animated PNG title background and text-only Plutana/user identity; retained existing menu features.")

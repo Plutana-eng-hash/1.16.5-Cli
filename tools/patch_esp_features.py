@@ -147,17 +147,15 @@ settings_path.write_text(s,encoding="utf-8")
 
 (pkg / "PlutanaSeedManager.java").write_text(r'''package com.plutana.client;
 
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import net.minecraft.client.Minecraft;
-import net.minecraft.server.integrated.IntegratedServer;
-import net.minecraft.world.World;
-import net.minecraft.world.server.ServerWorld;
 
 /**
- * Reads the seed directly from an integrated world. On multiplayer, the
- * protocol does not include the seed, so it requests /seed once and only
- * accepts a numeric seed from a system response.
+ * Obtains the authoritative seed locally in integrated worlds. In multiplayer,
+ * the protocol only supplies a hash; the full seed is requested through /seed.
  */
 public final class PlutanaSeedManager {
     private static long worldSeed;
@@ -165,6 +163,7 @@ public final class PlutanaSeedManager {
     private static boolean awaitingReply;
     private static boolean requestAttempted;
     private static String source = "Unavailable";
+    private static Object observedWorld;
 
     private static final Pattern SEED_PATTERN = Pattern.compile(
         "(?i)\\bseed\\b\\s*(?:is\\s*)?(?::|=)?\\s*[\\[(]?(-?\\d{1,20})"
@@ -172,22 +171,104 @@ public final class PlutanaSeedManager {
 
     private PlutanaSeedManager() {}
 
-    public static synchronized void update(Minecraft minecraft) {
-        if (!PlutanaSettings.antiXrayEnabled || minecraft == null || minecraft.player == null) return;
+    private static void resetForWorld(Object world) {
+        worldSeed = 0L;
+        hasSeed = false;
+        awaitingReply = false;
+        requestAttempted = false;
+        source = "Unavailable";
+        observedWorld = world;
+    }
 
-        IntegratedServer server = minecraft.getSingleplayerServer();
-        if (server != null) {
-            ServerWorld overworld = server.getLevel(World.OVERWORLD);
-            if (overworld != null) {
-                worldSeed = overworld.getSeed();
+    private static Object integratedServer(Minecraft minecraft) {
+        // MCP mappings call this getIntegratedServer, while Mojang mappings
+        // call it getSingleplayerServer. Resolve by return type to stay
+        // compatible with the actual 1.16.5 MCP source set.
+        for (Method method : minecraft.getClass().getMethods()) {
+            if (method.getParameterTypes().length == 0 &&
+                method.getReturnType().getName().endsWith("IntegratedServer")) {
+                try {
+                    method.setAccessible(true);
+                    return method.invoke(minecraft);
+                } catch (Throwable ignored) {}
+            }
+        }
+        for (Class<?> type = minecraft.getClass(); type != null; type = type.getSuperclass()) {
+            for (Field field : type.getDeclaredFields()) {
+                if (!field.getType().getName().endsWith("IntegratedServer")) continue;
+                try {
+                    field.setAccessible(true);
+                    return field.get(minecraft);
+                } catch (Throwable ignored) {}
+            }
+        }
+        return null;
+    }
+
+    private static Long seedFromObject(Object object) {
+        if (object == null) return null;
+        for (Class<?> type = object.getClass(); type != null; type = type.getSuperclass()) {
+            for (Method method : type.getDeclaredMethods()) {
+                if (method.getParameterTypes().length != 0 ||
+                    method.getReturnType() != Long.TYPE ||
+                    !method.getName().toLowerCase(java.util.Locale.ROOT).contains("seed")) continue;
+                try {
+                    method.setAccessible(true);
+                    return (Long) method.invoke(object);
+                } catch (Throwable ignored) {}
+            }
+        }
+        return null;
+    }
+
+    private static Long integratedWorldSeed(Object server) {
+        if (server == null) return null;
+        // In 1.16.5 the integrated server exposes its overworld as a
+        // ServerWorld. Find that mapped method by return type rather than
+        // hard-coding a mapping name.
+        for (Class<?> type = server.getClass(); type != null; type = type.getSuperclass()) {
+            for (Method method : type.getDeclaredMethods()) {
+                if (method.getParameterTypes().length != 0 ||
+                    !method.getReturnType().getSimpleName().contains("ServerWorld")) continue;
+                try {
+                    method.setAccessible(true);
+                    Object world = method.invoke(server);
+                    Long seed = seedFromObject(world);
+                    if (seed != null) return seed;
+                } catch (Throwable ignored) {}
+            }
+        }
+        // Fall back to any directly-held ServerWorld instance.
+        for (Class<?> type = server.getClass(); type != null; type = type.getSuperclass()) {
+            for (Field field : type.getDeclaredFields()) {
+                if (!field.getType().getSimpleName().contains("ServerWorld")) continue;
+                try {
+                    field.setAccessible(true);
+                    Long seed = seedFromObject(field.get(server));
+                    if (seed != null) return seed;
+                } catch (Throwable ignored) {}
+            }
+        }
+        return null;
+    }
+
+    public static synchronized void update(Minecraft minecraft) {
+        if (minecraft == null || minecraft.player == null || minecraft.world == null) return;
+        if (minecraft.world != observedWorld) resetForWorld(minecraft.world);
+        if (!PlutanaSettings.antiXrayEnabled) return;
+
+        Object integrated = integratedServer(minecraft);
+        if (integrated != null) {
+            Long seed = integratedWorldSeed(integrated);
+            if (seed != null) {
+                worldSeed = seed;
                 hasSeed = true;
                 awaitingReply = false;
                 requestAttempted = false;
                 source = "Singleplayer";
+                return;
             }
-            return;
         }
-
         if (!hasSeed && !requestAttempted) requestServerSeed(minecraft);
     }
 
@@ -196,10 +277,17 @@ public final class PlutanaSeedManager {
             source = "No active world";
             return;
         }
-        IntegratedServer integrated = minecraft.getSingleplayerServer();
+        Object integrated = integratedServer(minecraft);
         if (integrated != null) {
-            update(minecraft);
-            return;
+            Long seed = integratedWorldSeed(integrated);
+            if (seed != null) {
+                worldSeed = seed;
+                hasSeed = true;
+                awaitingReply = false;
+                requestAttempted = false;
+                source = "Singleplayer";
+                return;
+            }
         }
 
         hasSeed = false;
@@ -570,7 +658,7 @@ h=once(h,"public static void renderEntityEsp(MatrixStack matrices, net.minecraft
    int zOffset=column/diameter;
    pos.setPos(minX+xOffset,y,minZ+zOffset);
    espScanCursor++;
-   if(!mc.world.isLoaded(pos))continue;
+   if(!mc.world.getChunkProvider().hasChunk(pos.getX() >> 4, pos.getZ() >> 4))continue;
    net.minecraft.block.Block block=mc.world.getBlockState(pos).getBlock();
    boolean chest=block instanceof AbstractChestBlock;
    boolean trapped=block instanceof TrappedChestBlock;
@@ -608,7 +696,7 @@ h=once(h,"public static void renderEntityEsp(MatrixStack matrices, net.minecraft
   RenderSystem.enableBlend();RenderSystem.defaultBlendFunc();
   RenderSystem.disableDepthTest();RenderSystem.depthFunc(GL11.GL_ALWAYS);RenderSystem.depthMask(false);RenderSystem.disableCull();RenderSystem.lineWidth(1.8F);
   for(BlockPos pos:ESP_BLOCK_CACHE){
-   if(!mc.world.isLoaded(pos))continue;
+   if(!mc.world.getChunkProvider().hasChunk(pos.getX() >> 4, pos.getZ() >> 4))continue;
    net.minecraft.block.BlockState state=mc.world.getBlockState(pos);
    net.minecraft.block.Block block=state.getBlock();
    if(!isOreBlock(block))continue;
@@ -672,7 +760,7 @@ h=once(h,
  }
  private static void espLine""",
 """  for(BlockPos pos:ESP_BLOCK_CACHE){
-   if(!mc.world.isLoaded(pos))continue;
+   if(!mc.world.getChunkProvider().hasChunk(pos.getX() >> 4, pos.getZ() >> 4))continue;
    net.minecraft.block.BlockState state=mc.world.getBlockState(pos);
    net.minecraft.util.math.shapes.VoxelShape voxel=state.getShape(mc.world,pos);
    if(voxel==null||voxel.isEmpty())continue;
@@ -1032,7 +1120,7 @@ packet_name = chat_match.group(1)
 chat_open, chat_close = method_bounds(client_src, chat_match)
 chat_body = client_src[chat_open + 1:chat_close]
 if "PlutanaSeedManager.acceptSystemMessage" not in chat_body:
-    chat_body = "\n        if (" + packet_name + ".isSystem() && " + packet_name + ".getMessage() != null) { PlutanaSeedManager.acceptSystemMessage(" + packet_name + ".getMessage().getString()); }\n" + chat_body
+    chat_body = "\n        if (" + packet_name + ".isSystem() && " + packet_name + ".getChatComponent() != null) { PlutanaSeedManager.acceptSystemMessage(" + packet_name + ".getChatComponent().getString()); }\n" + chat_body
     client_src = client_src[:chat_open + 1] + chat_body + client_src[chat_close:]
 client_handler.write_text(client_src, encoding="utf-8")
 

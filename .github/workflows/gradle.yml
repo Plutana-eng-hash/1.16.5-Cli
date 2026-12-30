@@ -220,7 +220,7 @@ jobs:
           retention-days: 30
 
       - name: Publish standalone client release
-        if: github.event_name != 'pull_request'
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: plutana-client-1.16.5-standalone

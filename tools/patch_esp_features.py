@@ -533,17 +533,15 @@ h=once(h,
   net.minecraft.client.renderer.IRenderTypeBuffer.Impl buffers=mc.getRenderTypeBuffers().getBufferSource();""","ESP render gate")
 anchor="  for(Entity e:nearbyEspEntities(mc)){"
 pos=h.find(anchor, h.find("boolean drawObjects="))
-if pos<0: raise SystemExit("dropped item ESP: renderer entity loop not found")
+if pos<0:
+  # The base Hooks source still has the original world iteration. Replace that
+  # loop header with the cached snapshot rather than failing before compilation.
+  anchor="  for(Entity e:mc.world.getAllEntities()){"
+  pos=h.find(anchor, h.find("boolean drawObjects="))
+if pos<0: raise SystemExit("dropped item ESP: renderer entity loop not found in either source form")
 insert="""  if(PlutanaSettings.renderTrajectories){
     updateTrajectoryCache(mc);
     renderTrajectoryCache(matrices,vb,view);
-   }
-
-  for(Entity e:nearbyEspEntities(mc)){
-   if(PlutanaSettings.espItems&&e instanceof ItemEntity&&mc.player.getDistanceSq(e)<=4096.0D){
-    net.minecraft.util.math.AxisAlignedBB itemBox=e.getBoundingBox().offset(-view.x,-view.y,-view.z).grow(0.04D);
-    drawBox(matrices,vb,itemBox,1.0F,0.78F,0.20F);
-    if(PlutanaSettings.espItemTracers)espLine(matrices,vb,0.0D,-0.35D,0.0D,(itemBox.minX+itemBox.maxX)*0.5D,(itemBox.minY+itemBox.maxY)*0.5D,(itemBox.minZ+itemBox.maxZ)*0.5D,1.0F,0.78F,0.20F);
    }
 """
 h=h[:pos]+insert+h[pos+len(anchor):]

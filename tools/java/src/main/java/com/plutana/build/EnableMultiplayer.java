@@ -40,13 +40,13 @@ public final class EnableMultiplayer {
                 if(esc){esc=false;continue;}
                 if(c=='\\'){esc=true;continue;}
                 if(str&&c=='"')str=false;
-                else if(chr&&c=='\\'')chr=false;
+                else if(chr&&c==39)chr=false;
                 continue;
             }
             if(c=='/'&&n=='/'){line=true;i++;continue;}
             if(c=='/'&&n=='*'){block=true;i++;continue;}
             if(c=='"'){str=true;continue;}
-            if(c=='\\''){chr=true;continue;}
+            if(c==39){chr=true;continue;}
             if(c=='{')depth++;
             else if(c=='}'&&--depth==0)return new int[]{open,i};
         }

@@ -102,7 +102,7 @@ jobs:
           assert re.search(r"\b(?:this\s*\.\s*)?" + re.escape(field_name) + r"\s*=\s*true\s*;", game), "Online-chat permission field is not forced true"
           print("Verified multiplayer button, server permission method, and online-chat permission field in Minecraft source.")
           PY
-          test -f src/main/java/com/plutana/client/PlutanaScreen.java
+          test -f src/main/java/com/plutana/client/PlutanaClient.java
           test -f src/main/java/com/plutana/client/PlutanaLoadingScreen.java
           test -f src/main/java/com/plutana/client/PlutanaAnimatedBackground.java
 

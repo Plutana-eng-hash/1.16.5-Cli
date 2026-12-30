@@ -93,11 +93,7 @@ pause.write_text(s, encoding="utf-8")
 
 pkg = ROOT / "com" / "plutana" / "client"
 pkg.mkdir(parents=True, exist_ok=True)
-# The build workflow copies the repository's existing PNG resource into the MCP
-# source tree before this patch runs. Never convert or regenerate the background here.
-forest_target = ROOT.parent / "resources" / "assets" / "plutana_client" / "textures" / "gui" / "loading_forest.png"
-if not forest_target.is_file():
-    raise SystemExit("Missing checked-in loading background PNG: " + str(forest_target))
+# Animated background frames are unpacked from assets/background_frames_png.zip by the build workflow.
 icon_target = ROOT.parent / "resources" / "assets" / "plutana_client" / "textures" / "gui" / "dragon_egg.png"
 if not icon_target.is_file():
     raise SystemExit("Missing checked-in Dragon Egg icon PNG: " + str(icon_target))

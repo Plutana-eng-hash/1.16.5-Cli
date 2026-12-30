@@ -60,6 +60,9 @@ public final class PlutanaAnimatedBackground {
             AbstractGui.fill(matrices, 0, 0, width, height, 0xFF050709);
             return;
         }
+        // Opaque dark backing prevents transparent pixels in a frame from
+        // exposing Minecraft's white framebuffer/title-screen clear color.
+        AbstractGui.fill(matrices, 0, 0, width, height, 0xFF080808);
         mc.getTextureManager().bindTexture(texture);
         AbstractGui.blit(matrices, 0, 0, width, height, 0.0F, 0.0F,
             TEXTURE_WIDTH, TEXTURE_HEIGHT, TEXTURE_WIDTH, TEXTURE_HEIGHT);

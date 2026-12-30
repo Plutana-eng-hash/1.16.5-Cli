@@ -84,7 +84,7 @@ body = t[render_open + 1:render_close]
 # Minecraft 1.16.5 MainMenuScreen does not call Screen.renderBackground().
 # It draws the panorama directly, so replace that actual render call with our
 # shared PNG-frame renderer. Keep the title/logo/buttons and vanilla overlay.
-panorama_call = re.compile(r"this\\.panorama\\.render\\s*\\([^;]*?\\)\\s*;")
+panorama_call = re.compile(r"this\.panorama\.render\s*\([^;]*?\)\s*;")
 body, replaced = panorama_call.subn(
     "PlutanaAnimatedBackground.render(this.minecraft, " + stack + ", this.width, this.height);",
     body,

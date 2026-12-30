@@ -660,7 +660,7 @@ wr=add_import(wr,"com.plutana.client.PlutanaSettings")
 wr=add_import(wr,"com.plutana.client.PlutanaHooks")
 wr=add_import(wr,"com.mojang.blaze3d.systems.RenderSystem")
 render_candidates=[]
-for candidate in re.finditer(r"(?:(?:public|protected|private)\\s+)?void\\s+[A-Za-z_$][\\w$]*\\s*\\(([^)]*)\\)",wr,re.S):
+for candidate in re.finditer(r"(?:(?:public|protected|private)\s+)?void\s+[A-Za-z_$][\w$]*\s*\(([^)]*)\)",wr,re.S):
     params=candidate.group(1)
     if "MatrixStack" in params and "ActiveRenderInfo" in params:
         pieces=[p.strip() for p in params.split(",")]
@@ -675,7 +675,7 @@ rop,rcl=method_bounds(wr,render_match)
 render_body=wr[rop+1:rcl]
 esp_call="PlutanaHooks.renderEntityEsp("+matrix_name+", "+camera_name+");"
 if esp_call not in render_body:
-    render_body=render_body.rstrip()+"\\n        "+esp_call+"\\n    "
+    render_body=render_body.rstrip()+"\n        "+esp_call+"\n    "
     wr=wr[:rop+1]+render_body+wr[rcl:]
 # Find the mapped render method from its actual argument types; MCP can
 # rename the method independently of its signature.

@@ -163,7 +163,7 @@ public final class PlutanaSettings {
             block == net.minecraft.block.Blocks.BEDROCK) return true;
         if (xrayGlass && (block == net.minecraft.block.Blocks.GLASS ||
             block == net.minecraft.block.Blocks.GLASS_PANE ||
-            block == net.minecraft.block.Blocks.TINTED_GLASS)) return true;
+            false)) return true;
         return state.getMaterial().isLiquid();
     }
     private PlutanaSettings() {}

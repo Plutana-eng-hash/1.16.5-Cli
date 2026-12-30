@@ -59,6 +59,7 @@ t = title.read_text(encoding="utf-8")
 t = add_import(t, "net.minecraft.client.gui.widget.button.Button")
 t = add_import(t, "net.minecraft.util.text.StringTextComponent")
 t = add_import(t, "com.plutana.client.PlutanaScreen")
+t = add_import(t, "com.plutana.client.PlutanaAnimatedBackground")
 
 init_pattern = r"(?:public|protected)\s+void\s+init\s*\(\s*\)"
 _, init_open, init_close = method_span(t, init_pattern, "MainMenuScreen.init()")
@@ -80,6 +81,12 @@ if not render_match:
 stack = render_match.group(1)
 _, render_open, render_close = method_span(t, render_pattern, "MainMenuScreen.render()")
 body = t[render_open + 1:render_close]
+# Replace the vanilla title background with the shared PNG-frame animation.
+background_call = re.compile(r"this\\.renderBackground\\(\\s*" + re.escape(stack) + r"\\s*\\)\\s*;")
+if background_call.search(body):
+    body = background_call.sub("PlutanaAnimatedBackground.render(this.minecraft, " + stack + ", this.width, this.height);", body, count=1)
+else:
+    raise SystemExit("Could not locate MainMenuScreen background call for animated frame insertion")
 if "PLUTANA_TITLE_GLASS" not in body:
     overlay = """
         // PLUTANA_TITLE_GLASS: restrained title-screen branding, preserving vanilla panorama and buttons.

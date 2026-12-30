@@ -2,9 +2,8 @@ package com.plutana.client;
 
 import com.mojang.blaze3d.matrix.MatrixStack;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.AbstractGui;
 
-/** Animated PNG loading background with a minimal white progress bar. */
+/** Animated PNG loading background shared with the title screen. */
 public final class PlutanaLoadingScreen {
     private PlutanaLoadingScreen() {}
 
@@ -34,6 +33,6 @@ public final class PlutanaLoadingScreen {
         int left = (width - barWidth) / 2;
         int top = Math.max(8, height - 28);
         int filled = Math.max(0, Math.min(barWidth, Math.round(barWidth * progress)));
-        if (filled > 0) AbstractGui.fill(matrices, left, top, left + filled, top + 3, 0xFFFFFFFF);
+        if (filled > 0) net.minecraft.client.gui.AbstractGui.fill(matrices, left, top, left + filled, top + 3, 0xFFFFFFFF);
     }
 }

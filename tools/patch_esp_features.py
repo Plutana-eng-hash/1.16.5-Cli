@@ -360,6 +360,7 @@ h=once(h,"private static boolean ownsNightVision=false;",
    name.contains("halloween")||name.contains("valentine");
  }
  private static final java.util.List<BlockPos> ESP_BLOCK_CACHE=new java.util.ArrayList<BlockPos>();
+ private static final java.util.List<BlockPos> ESP_BLOCK_CACHE_NEXT=new java.util.ArrayList<BlockPos>();
  private static final java.util.List<Entity> ESP_ENTITY_CACHE=new java.util.ArrayList<Entity>();
  private static long lastEspEntityScan=-1L;
  private static net.minecraft.world.World espEntityWorld=null;
@@ -686,6 +687,16 @@ h=once(h,
    boolean ore=(PlutanaSettings.espOres||PlutanaSettings.xrayEnabled||PlutanaSettings.antiXrayEnabled)&&isOreBlock(block);
    boolean spawner=PlutanaSettings.espSpawners&&block==net.minecraft.block.Blocks.SPAWNER;
    boolean portal=PlutanaSettings.espPortals&&(block==net.minecraft.block.Blocks.NETHER_PORTAL||block==net.minecraft.block.Blocks.END_PORTAL||block==net.minecraft.block.Blocks.END_GATEWAY);
+   boolean storage=PlutanaSettings.espChests&&((chest&&(!trapped||PlutanaSettings.espTrappedChests)&&(!holiday||PlutanaSettings.espHolidayChests))||
+    (ender&&PlutanaSettings.espEnderChests)||(container&&PlutanaSettings.espOtherContainers));
+   boolean sign=PlutanaSettings.espSigns&&block instanceof AbstractSignBlock;
+   boolean search=PlutanaSettings.renderSearch&&(ore||spawner||chest||ender||container);
+   boolean base=PlutanaSettings.renderBaseFinder&&(chest||ender||container||block instanceof BarrelBlock||
+    block instanceof net.minecraft.block.AbstractFurnaceBlock||block instanceof net.minecraft.block.CraftingTableBlock||
+    block instanceof AbstractSignBlock||block instanceof net.minecraft.block.DoorBlock||block instanceof net.minecraft.block.BedBlock||
+    block instanceof net.minecraft.block.RedstoneWireBlock||block instanceof net.minecraft.block.RepeaterBlock||
+    block instanceof net.minecraft.block.ComparatorBlock);
+   if(!(storage||sign||ore||spawner||portal||search||base))continue;
    float cr=holiday?1.0F:(trapped?1.0F:(ender?0.55F:(container?0.25F:0.25F)));
    float cg=holiday?0.18F:(trapped?0.28F:(ender?0.25F:(container?0.78F:0.78F)));
    float cb=holiday?0.12F:(trapped?0.12F:(ender?1.0F:(container?1.0F:0.20F)));

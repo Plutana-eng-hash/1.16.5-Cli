@@ -396,9 +396,8 @@ h=once(h,"public static void renderEntityEsp(MatrixStack matrices, net.minecraft
   buffer.begin(1,net.minecraft.client.renderer.vertex.DefaultVertexFormats.POSITION_COLOR);
   for(BlockPos pos:ESP_BLOCK_CACHE){
    net.minecraft.block.BlockState state=mc.world.getBlockState(pos);
-   net.minecraft.util.ResourceLocation id=net.minecraft.util.registry.Registry.BLOCK.getKey(state.getBlock());
-   String name=id==null?"":id.getPath();
-   if(!(name.endsWith("_ore")||name.equals("ancient_debris")))continue;
+   net.minecraft.block.Block oreBlock=state.getBlock();
+   if(!(oreBlock instanceof net.minecraft.block.OreBlock||oreBlock==net.minecraft.block.Blocks.ANCIENT_DEBRIS))continue;
    net.minecraft.util.math.shapes.VoxelShape shape=state.getShape(mc.world,pos);
    if(shape==null||shape.isEmpty())continue;
    net.minecraft.util.math.AxisAlignedBB bb=shape.getBoundingBox();

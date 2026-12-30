@@ -2,7 +2,7 @@ name: Client
 
 on:
   push:
-    branches: [main]
+    branches: [main, performance-java-migration]
   pull_request:
   workflow_dispatch:
 

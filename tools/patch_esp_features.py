@@ -209,7 +209,7 @@ for imp in ["net.minecraft.block.AbstractChestBlock","net.minecraft.block.Abstra
             "net.minecraft.block.TrappedChestBlock","net.minecraft.block.EnderChestBlock",
             "net.minecraft.block.BarrelBlock","net.minecraft.block.ShulkerBoxBlock",
             "net.minecraft.tileentity.ChestTileEntity",
-            "net.minecraft.entity.item.ItemEntity","net.minecraft.util.math.BlockPos",
+            "net.minecraft.entity.Entity","net.minecraft.entity.item.ItemEntity","net.minecraft.util.math.BlockPos",
             "net.minecraft.client.renderer.FogRenderer"]:
     h=add_import(h,imp)
 h=once(h,"private static boolean ownsNightVision=false;",
@@ -231,7 +231,21 @@ h=once(h,"private static boolean ownsNightVision=false;",
    name.contains("season")||name.contains("event")||name.contains("easter")||
    name.contains("halloween")||name.contains("valentine");
  }
- private static final java.util.List<BlockPos> ESP_BLOCK_CACHE=new java.util.ArrayList<BlockPos>();""","runtime state")
+ private static final java.util.List<BlockPos> ESP_BLOCK_CACHE=new java.util.ArrayList<BlockPos>();
+ private static final java.util.List<Entity> ESP_ENTITY_CACHE=new java.util.ArrayList<Entity>();
+ private static long lastEspEntityScan=-1L;
+ private static net.minecraft.world.World espEntityWorld=null;
+ private static java.util.List<Entity> nearbyEspEntities(Minecraft mc){
+  if(mc==null||mc.world==null||mc.player==null)return java.util.Collections.emptyList();
+  long tick=mc.player.ticksExisted;
+  if(espEntityWorld!=mc.world||lastEspEntityScan!=tick){
+   ESP_ENTITY_CACHE.clear();espEntityWorld=mc.world;lastEspEntityScan=tick;
+   for(Entity entity:mc.world.getAllEntities()){
+    if(entity!=null&&entity.isAlive()&&mc.player.getDistanceSq(entity)<=14400.0D)ESP_ENTITY_CACHE.add(entity);
+   }
+  }
+  return ESP_ENTITY_CACHE;
+ }""","runtime state")
 h=once(h,"if(PlutanaSettings.nightLighting){",
         "if(PlutanaSettings.nightLighting||PlutanaSettings.caveViewer){","Cave Viewer")
 h=once(h,"public static void renderEntityEsp(MatrixStack matrices, net.minecraft.client.renderer.ActiveRenderInfo camera){",
@@ -276,7 +290,7 @@ h=once(h,"public static void renderEntityEsp(MatrixStack matrices, net.minecraft
    }
    if(remoteViewTarget==null){
     double nearest=256.0D;
-    for(net.minecraft.entity.Entity candidate:mc.world.getAllEntities()){
+    for(net.minecraft.entity.Entity candidate:nearbyEspEntities(mc)){
      if(candidate==mc.player||!candidate.isAlive())continue;
      double distance=mc.player.getDistanceSq(candidate);
      if(distance<nearest){nearest=distance;remoteViewTarget=candidate;}
@@ -436,7 +450,7 @@ h=once(h,
   RenderSystem.enableBlend();RenderSystem.defaultBlendFunc();RenderSystem.lineWidth(2.5F);
   RenderSystem.disableDepthTest();RenderSystem.depthMask(false);
   net.minecraft.client.renderer.IRenderTypeBuffer.Impl buffers=mc.getRenderTypeBuffers().getBufferSource();""","ESP render gate")
-anchor="  for(Entity e:mc.world.getAllEntities()){"
+anchor="  for(Entity e:nearbyEspEntities(mc)){"
 pos=h.find(anchor, h.find("boolean drawObjects="))
 if pos<0: raise SystemExit("dropped item ESP: renderer entity loop not found")
 insert="""  if(PlutanaSettings.renderTrajectories){

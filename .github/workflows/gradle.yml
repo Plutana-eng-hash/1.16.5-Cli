@@ -107,6 +107,27 @@ jobs:
           python ../tools/patch_esp_combat.py src/main/java
           python ../tools/patch_lunar_features.py src/main/java
           python ../tools/patch_esp_features.py src/main/java
+          python - <<'PY'
+          from pathlib import Path
+          import re
+          hooks = Path("src/main/java/com/plutana/client/PlutanaHooks.java").read_text(encoding="utf-8")
+          match = re.search(r"public\\s+static\\s+void\\s+renderEntityEsp\\s*\\([^)]*\\)\\s*\\{", hooks)
+          assert match, "Entity ESP render method is missing"
+          depth = 0
+          end = None
+          for i in range(hooks.find("{", match.start()), len(hooks)):
+              if hooks[i] == "{": depth += 1
+              elif hooks[i] == "}":
+                  depth -= 1
+                  if depth == 0:
+                      end = i
+                      break
+          body = hooks[match.start():end]
+          assert "RenderType lines=PLUTANA_ESP_LINES;" in body, "Entity ESP is not using the GL_ALWAYS through-wall render type"
+          assert "RenderType.getLines()" not in body, "Depth-tested vanilla line renderer remains in entity ESP"
+          assert "depthTest(new RenderState.DepthTestState(\"always\",GL11.GL_ALWAYS))" in hooks, "GL_ALWAYS render state is missing"
+          print("Verified entity ESP uses the explicit GL_ALWAYS render type; wall depth testing is disabled for ESP.")
+          PY
           # Fail the build if the generated runtime ESP lost its explicit through-wall depth state.
           hooks=src/main/java/com/plutana/client/PlutanaHooks.java
           grep -Fq 'RenderSystem.depthFunc(GL11.GL_ALWAYS)' "$hooks"

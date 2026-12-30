@@ -201,8 +201,11 @@ h=once(h,
    net.minecraft.util.math.AxisAlignedBB bb=e.getBoundingBox().offset(-view.x,-view.y,-view.z).grow(0.025D);
    if(disguised){drawBox(matrices,vb,bb,1.0F,0.08F,0.08F);continue;}
    boolean playerEntity=e instanceof net.minecraft.entity.player.PlayerEntity;
-   if(PlutanaSettings.espEntityTracers&&(playerEntity?PlutanaSettings.espPlayerTracers:PlutanaSettings.espMobTracers))
-    espLine(matrices,vb,0.0D,-0.35D,0.0D,(bb.minX+bb.maxX)*0.5D,(bb.minY+bb.maxY)*0.5D,(bb.minZ+bb.maxZ)*0.5D,playerEntity?0.25F:1.0F,playerEntity?0.85F:0.45F,playerEntity?1.0F:0.20F);""",
+   boolean tracerEnabled=item?PlutanaSettings.espItemTracers:
+    (PlutanaSettings.espEntityTracers&&(playerEntity?PlutanaSettings.espPlayerTracers:PlutanaSettings.espMobTracers));
+   if(tracerEnabled)
+    espLine(matrices,vb,0.0D,-0.35D,0.0D,(bb.minX+bb.maxX)*0.5D,(bb.minY+bb.maxY)*0.5D,(bb.minZ+bb.maxZ)*0.5D,
+     item?0.95F:(playerEntity?0.25F:1.0F),item?0.85F:(playerEntity?0.85F:0.45F),item?0.20F:(playerEntity?1.0F:0.20F));""",
  "entity tracers")
 h=add_import(h,"com.mojang.blaze3d.systems.RenderSystem")
 for imp in ["net.minecraft.block.AbstractChestBlock","net.minecraft.block.AbstractSignBlock",
@@ -222,7 +225,7 @@ h=once(h,"private static boolean ownsNightVision=false;",
   RenderType.State.getBuilder()
    .line(new RenderState.LineState(java.util.OptionalDouble.of(2.5D)))
    .depthTest(new RenderState.DepthTestState("always",GL11.GL_ALWAYS))
-   .writeMask(new RenderState.WriteMaskState(false,true))
+   .writeMask(new RenderState.WriteMaskState(true,false))
    .build(false));
  private static boolean ownsNightVision=false;
 """private static boolean ownsNightVision=false;

@@ -1,5 +1,5 @@
 name: Client
-# Rebuild after nested-menu patch compatibility repair.
+# Rebuild after nested-menu Java syntax repair.
 
 on:
   push:

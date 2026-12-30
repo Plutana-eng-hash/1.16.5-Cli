@@ -85,7 +85,8 @@ jobs:
           frames = sorted(target.glob("frame_*.png"))
           assert len(frames) == 111, f"Installed {len(frames)} PNG frames instead of 111"
           assert frames[0].name == "frame_000.png" and frames[-1].name == "frame_110.png"
-          assert all(frame.read_bytes()[:8] == b"\\x89PNG\\r\\n\\x1a\\n" for frame in frames), "A frame is not PNG data"
+          png_signature = bytes((137, 80, 78, 71, 13, 10, 26, 10))
+          assert all(frame.read_bytes()[:8] == png_signature for frame in frames), "A frame is not PNG data"
           print("Installed all 111 frames as PNG textures for both title and loading screens.")
           PY
           mkdir -p src/main/resources/assets/plutana_client/textures/gui

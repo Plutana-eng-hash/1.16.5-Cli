@@ -345,8 +345,8 @@ h=once(h,"private static boolean ownsNightVision=false;",
  private static double originalGamma=-1.0D;
  // Block ESP is scanned incrementally on the client tick, never in a render-frame loop.
  private static long lastBlockEspScan=-1L;
- private static int espScanCenterX=Integer.MIN_VALUE,espScanCenterZ=Integer.MIN_VALUE;
- private static int espScanNextZ=Integer.MIN_VALUE,espScanRadius=-1;
+ private static int espScanCursor=0;
+ private static int espScanCenterX=Integer.MIN_VALUE,espScanCenterZ=Integer.MIN_VALUE,espScanRadius=-1;
  private static net.minecraft.world.World espScanWorld=null;
  private static boolean isHolidayChest(Minecraft mc,BlockPos pos){
   net.minecraft.tileentity.TileEntity tile=mc.world.getTileEntity(pos);
@@ -520,11 +520,6 @@ h=once(h,"public static void renderEntityEsp(MatrixStack matrices, net.minecraft
    originalGamma=-1.0D;
   }
  }
- private static int espScanCursor=0;
- private static int espScanCenterX=Integer.MIN_VALUE,espScanCenterZ=Integer.MIN_VALUE,espScanRadius=-1;
- private static net.minecraft.world.World espScanWorld=null;
- private static final java.util.List<BlockPos> ESP_BLOCK_CACHE=new java.util.ArrayList<BlockPos>();
- private static final java.util.List<BlockPos> ESP_BLOCK_CACHE_NEXT=new java.util.ArrayList<BlockPos>();
  private static boolean isOreBlock(net.minecraft.block.Block block){
   return block instanceof net.minecraft.block.OreBlock||block==net.minecraft.block.Blocks.ANCIENT_DEBRIS;
  }
@@ -612,9 +607,10 @@ h=once(h,"public static void renderEntityEsp(MatrixStack matrices, net.minecraft
   RenderSystem.enableBlend();RenderSystem.defaultBlendFunc();
   RenderSystem.disableDepthTest();RenderSystem.depthFunc(GL11.GL_ALWAYS);RenderSystem.depthMask(false);RenderSystem.disableCull();RenderSystem.lineWidth(1.8F);
   for(BlockPos pos:ESP_BLOCK_CACHE){
+   if(!mc.world.isLoaded(pos))continue;
    net.minecraft.block.BlockState state=mc.world.getBlockState(pos);
    net.minecraft.block.Block block=state.getBlock();
-   if(!isOreBlock(block)||!mc.world.isLoaded(pos))continue;
+   if(!isOreBlock(block))continue;
    net.minecraft.util.math.shapes.VoxelShape shape=state.getShape(mc.world,pos);
    if(shape==null||shape.isEmpty())continue;
    net.minecraft.util.math.AxisAlignedBB local=shape.getBoundingBox();
@@ -675,6 +671,7 @@ h=once(h,
  }
  private static void espLine""",
 """  for(BlockPos pos:ESP_BLOCK_CACHE){
+   if(!mc.world.isLoaded(pos))continue;
    net.minecraft.block.BlockState state=mc.world.getBlockState(pos);
    net.minecraft.util.math.shapes.VoxelShape voxel=state.getShape(mc.world,pos);
    if(voxel==null||voxel.isEmpty())continue;

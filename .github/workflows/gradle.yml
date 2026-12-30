@@ -97,6 +97,23 @@ jobs:
         run: |
           python ../tools/patch_minecraft_source.py src/main/java
           python ../tools/patch_plutana_interface.py src/main/java
+          python - <<'PY'
+          from pathlib import Path
+          import re
+          root = Path("src/main/java")
+          menus = list(root.rglob("MainMenuScreen.java"))
+          assert len(menus) == 1, f"Expected one title screen source, found {len(menus)}"
+          menu = menus[0].read_text(encoding="utf-8")
+          assert "this.panorama.render(" not in menu, "Vanilla 1.16.5 panorama is still called"
+          assert menu.count("PlutanaAnimatedBackground.render(this.minecraft,") == 1, "Main menu must draw the supplied PNG animation exactly once"
+          assert "PLUTANA_TITLE_IDENTITY" in menu and '"Plutana"' in menu, "Plutana title identity is missing"
+          frames = sorted(Path("src/main/resources/assets/plutana_client/textures/gui/background_frames").glob("frame_*.png"))
+          assert len(frames) == 111, f"Expected 111 PNG frames, found {len(frames)}"
+          from PIL import Image
+          dimensions = {Image.open(p).size for p in frames}
+          assert len(dimensions) == 1, f"Background frames have inconsistent dimensions: {dimensions}"
+          print(f"Verified title-screen animation hook, no vanilla panorama, and 111 matching PNG frames at {next(iter(dimensions))}.")
+          PY
           python ../tools/patch_esp_combat.py src/main/java
           python ../tools/patch_lunar_features.py src/main/java
           python ../tools/patch_esp_features.py src/main/java

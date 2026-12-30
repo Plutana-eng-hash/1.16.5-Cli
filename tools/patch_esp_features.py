@@ -372,9 +372,8 @@ h=once(h,"public static void renderEntityEsp(MatrixStack matrices, net.minecraft
   buffer.begin(7,net.minecraft.client.renderer.vertex.DefaultVertexFormats.POSITION_COLOR);
   for(BlockPos pos:ESP_BLOCK_CACHE){
    net.minecraft.block.BlockState state=mc.world.getBlockState(pos);
-   net.minecraft.util.ResourceLocation id=net.minecraft.util.registry.Registry.BLOCK.getKey(state.getBlock());
-   String name=id==null?"":id.getPath();
-   if(!(name.endsWith("_ore")||name.equals("ancient_debris")))continue;
+   net.minecraft.block.Block oreBlock=state.getBlock();
+   if(!(oreBlock instanceof net.minecraft.block.OreBlock||oreBlock==net.minecraft.block.Blocks.ANCIENT_DEBRIS))continue;
    net.minecraft.util.math.shapes.VoxelShape shape=state.getShape(mc.world,pos);
    if(shape==null||shape.isEmpty())continue;
    net.minecraft.util.math.AxisAlignedBB bb=shape.getBoundingBox();
@@ -481,7 +480,7 @@ insert="""  if(PlutanaSettings.renderTrajectories){
        mc.player.getPosX(),mc.player.getPosY()+mc.player.getEyeHeight()-0.10D,mc.player.getPosZ());
       net.minecraft.util.math.vector.Vector3d velocity=direction.scale(speed);
       java.util.List<Entity> collisionTargets=new java.util.ArrayList<Entity>();
-      for(Entity candidate:mc.world.getAllEntities()){
+      for(Entity candidate:nearbyEspEntities(mc)){
        if(candidate!=mc.player&&candidate.isAlive()&&!candidate.isSpectator()&&candidate.canBeCollidedWith()&&
           mc.player.getDistanceSq(candidate)<14400.0D)collisionTargets.add(candidate);
       }
@@ -565,11 +564,10 @@ h=once(h,
    boolean trapped=state.getBlock() instanceof TrappedChestBlock;
    boolean ender=state.getBlock() instanceof EnderChestBlock;
    boolean container=state.getBlock() instanceof BarrelBlock||state.getBlock() instanceof ShulkerBoxBlock;
-   net.minecraft.util.ResourceLocation blockId=net.minecraft.util.registry.Registry.BLOCK.getKey(state.getBlock());
-   String blockName=blockId==null?"":blockId.getPath();
-   boolean ore=(PlutanaSettings.espOres||PlutanaSettings.xrayEnabled)&&(blockName.endsWith("_ore")||blockName.equals("ancient_debris"));
-   boolean spawner=PlutanaSettings.espSpawners&&blockName.equals("spawner");
-   boolean portal=PlutanaSettings.espPortals&&(blockName.equals("nether_portal")||blockName.equals("end_portal")||blockName.equals("end_gateway"));
+   net.minecraft.block.Block block=state.getBlock();
+   boolean ore=(PlutanaSettings.espOres||PlutanaSettings.xrayEnabled)&&(block instanceof net.minecraft.block.OreBlock||block==net.minecraft.block.Blocks.ANCIENT_DEBRIS);
+   boolean spawner=PlutanaSettings.espSpawners&&block==net.minecraft.block.Blocks.SPAWNER;
+   boolean portal=PlutanaSettings.espPortals&&(block==net.minecraft.block.Blocks.NETHER_PORTAL||block==net.minecraft.block.Blocks.END_PORTAL||block==net.minecraft.block.Blocks.END_GATEWAY);
    float cr=holiday?1.0F:(trapped?1.0F:(ender?0.55F:(container?0.25F:0.25F)));
    float cg=holiday?0.18F:(trapped?0.28F:(ender?0.25F:(container?0.78F:0.78F)));
    float cb=holiday?0.12F:(trapped?0.12F:(ender?1.0F:(container?1.0F:0.20F)));

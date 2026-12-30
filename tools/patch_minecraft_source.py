@@ -114,7 +114,7 @@ public final class PlutanaSettings {
     public static int customAccentColor = 0;
     public static boolean entityEsp = false, espPlayers = true, espMobs = true, espItems = true;
     public static boolean xrayEnabled = false, xrayGlass = false;
-    public static int espMode = 0; // 0 glow, 1 boxes, 2 skeleton overlay
+    public static int espMode = 1; // 0 glow, 1 boxes, 2 skeleton overlay
     public static boolean watermark = false, keystrokes = false, cpsCounter = false;
     public static boolean sessionTimer = false, armorDisplay = false, targetInfo = false;
     public static boolean waypointHud = false, waypointSet = false, lowUpdateRate = false;
@@ -147,8 +147,13 @@ public final class PlutanaSettings {
         net.minecraft.util.ResourceLocation key = net.minecraft.util.registry.Registry.BLOCK.getKey(state.getBlock());
         if (key == null) return false;
         String id = key.getPath();
+        // Keep every ore visible, including deepslate/nether variants, and retain
+        // naturally see-through blocks so X-ray does not turn the world into a
+        // completely empty void around the ore.
+        if (id.endsWith("_ore") || id.equals("ancient_debris")) return true;
         if (xrayGlass && (id.equals("glass") || id.endsWith("_stained_glass") || id.endsWith("_glass_pane"))) return true;
-        return id.endsWith("_ore") || id.equals("ancient_debris");
+        return id.endsWith("_leaves") || id.equals("ice") || id.equals("packed_ice") ||
+               id.equals("blue_ice") || id.equals("tinted_glass") || id.equals("barrier");
     }
     private PlutanaSettings() {}
     public static void load() {
@@ -179,7 +184,7 @@ public final class PlutanaSettings {
             espOnlyTarget = Boolean.parseBoolean(p.getProperty("entity.onlyTarget", "false"));
             customAccentColor = Integer.parseInt(p.getProperty("visuals.customAccent", "0"));
             entityEsp = Boolean.parseBoolean(p.getProperty("entity.esp", "false"));
-            espMode = Math.max(0, Math.min(2, Integer.parseInt(p.getProperty("entity.mode", "0"))));
+            espMode = Math.max(0, Math.min(2, Integer.parseInt(p.getProperty("entity.mode", "1"))));
             espPlayers = Boolean.parseBoolean(p.getProperty("entity.players", "true"));
             espMobs = Boolean.parseBoolean(p.getProperty("entity.mobs", "true"));
             espItems = Boolean.parseBoolean(p.getProperty("entity.items", "true"));

@@ -67,7 +67,7 @@ public final class EnableMultiplayer {
         int[] match=matches.get(0), b=bodyBounds(s,match[1],labels.get(0));
         String body=s.substring(b[0]+1,b[1]);
         if(!Pattern.compile("\\breturn\\s+true\\s*;").matcher(body).find()){
-            s=s.substring(0,b[0]+1)+"\\n        return true;\\n    "+s.substring(b[1]);write(path,s);
+            s=s.substring(0,b[0]+1)+"\n        return true;\n    "+s.substring(b[1]);write(path,s);
         }
         return s;
     }

@@ -351,7 +351,43 @@ h=once(h,"public static void renderEntityEsp(MatrixStack matrices, net.minecraft
    xrayFace(buffer,matrix,x0,y0,z1,x1,y0,z1,x1,y0,z0,x0,y0,z0,red,green,blue,alpha);
   }
   net.minecraft.client.renderer.Tessellator.getInstance().draw();
-  RenderSystem.depthMask(true);RenderSystem.enableDepthTest();RenderSystem.enableTexture();RenderSystem.disableBlend();
+
+  // A second, independent line pass gives each discovered ore a crisp silhouette.
+  // It uses the same depth-independent state but its own buffer and vertex format,
+  // so it cannot interfere with the normal entity/chest ESP buffer.
+  RenderSystem.lineWidth(1.65F);
+  buffer.begin(1,com.mojang.blaze3d.vertex.DefaultVertexFormats.POSITION_COLOR);
+  for(BlockPos pos:ESP_BLOCK_CACHE){
+   net.minecraft.block.BlockState state=mc.world.getBlockState(pos);
+   net.minecraft.util.ResourceLocation id=net.minecraft.util.registry.Registry.BLOCK.getKey(state.getBlock());
+   String name=id==null?"":id.getPath();
+   if(!(name.endsWith("_ore")||name.equals("ancient_debris")))continue;
+   net.minecraft.util.math.shapes.VoxelShape shape=state.getShape(mc.world,pos);
+   if(shape==null||shape.isEmpty())continue;
+   net.minecraft.util.math.AxisAlignedBB bb=shape.getBoundingBox();
+   double x0=pos.getX()+bb.minX-view.x,y0=pos.getY()+bb.minY-view.y,z0=pos.getZ()+bb.minZ-view.z;
+   double x1=pos.getX()+bb.maxX-view.x,y1=pos.getY()+bb.maxY-view.y,z1=pos.getZ()+bb.maxZ-view.z;
+   float r=0.48F,g=1.0F,b=0.64F,a=0.92F;
+   xrayEdge(buffer,matrix,x0,y0,z0,x1,y0,z0,r,g,b,a);
+   xrayEdge(buffer,matrix,x0,y0,z0,x0,y1,z0,r,g,b,a);
+   xrayEdge(buffer,matrix,x0,y0,z0,x0,y0,z1,r,g,b,a);
+   xrayEdge(buffer,matrix,x1,y1,z1,x0,y1,z1,r,g,b,a);
+   xrayEdge(buffer,matrix,x1,y1,z1,x1,y0,z1,r,g,b,a);
+   xrayEdge(buffer,matrix,x1,y1,z1,x1,y1,z0,r,g,b,a);
+   xrayEdge(buffer,matrix,x1,y0,z0,x1,y1,z0,r,g,b,a);
+   xrayEdge(buffer,matrix,x1,y0,z0,x1,y0,z1,r,g,b,a);
+   xrayEdge(buffer,matrix,x0,y1,z0,x1,y1,z0,r,g,b,a);
+   xrayEdge(buffer,matrix,x0,y1,z0,x0,y1,z1,r,g,b,a);
+   xrayEdge(buffer,matrix,x0,y0,z1,x1,y0,z1,r,g,b,a);
+   xrayEdge(buffer,matrix,x0,y0,z1,x0,y1,z1,r,g,b,a);
+  }
+  net.minecraft.client.renderer.Tessellator.getInstance().draw();
+  RenderSystem.depthMask(true);RenderSystem.enableDepthTest();RenderSystem.enableTexture();RenderSystem.disableBlend();RenderSystem.lineWidth(1.0F);
+ }
+ private static void xrayEdge(com.mojang.blaze3d.vertex.BufferBuilder b,net.minecraft.util.math.vector.Matrix4f m,
+  double ax,double ay,double az,double bx,double by,double bz,float r,float g,float bl,float a){
+  b.pos(m,(float)ax,(float)ay,(float)az).color(r,g,bl,a).endVertex();
+  b.pos(m,(float)bx,(float)by,(float)bz).color(r,g,bl,a).endVertex();
  }
  private static void xrayFace(com.mojang.blaze3d.vertex.BufferBuilder b,net.minecraft.util.math.vector.Matrix4f m,
   float ax,float ay,float az,float bx,float by,float bz,float cx,float cy,float cz,float dx,float dy,float dz,

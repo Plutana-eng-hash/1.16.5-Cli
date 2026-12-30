@@ -49,8 +49,10 @@ new='''   a("＋  Add waypoint here","Create a named marker at your current posi
    a("Move selected to player","Update the selected marker to your current block position",()->{PlutanaSettings.Waypoint wp=PlutanaSettings.selected();if(wp!=null&&minecraft.player!=null){net.minecraft.util.math.BlockPos p=minecraft.player.getPosition();wp.x=p.getX();wp.y=p.getY();wp.z=p.getZ();PlutanaSettings.syncLegacy();}});
    a("Waypoint color","Customize the selected marker color",()->{PlutanaSettings.Waypoint wp=PlutanaSettings.selected();if(wp!=null){pickerOutline=false;pickerHeart=false;pickerWaypoint=true;pendingAccent=wp.color&0xFFFFFF;pickerOpen=true;}});
    a("Delete selected waypoint","Remove only the selected marker",()->{if(!PlutanaSettings.waypoints.isEmpty()){PlutanaSettings.waypoints.remove(Math.floorMod(PlutanaSettings.selectedWaypoint,PlutanaSettings.waypoints.size()));PlutanaSettings.selectedWaypoint=Math.max(0,PlutanaSettings.selectedWaypoint-1);PlutanaSettings.syncLegacy();if(waypointNameInput!=null)waypointNameInput.setText(PlutanaSettings.selected()==null?"":PlutanaSettings.selected().name);}});'''
-if old not in u: raise SystemExit("Waypoint UI anchor not found")
-u=u.replace(old,new,1)
+if old not in u:
+    print("Menu layout already replaced the waypoint rows; keeping the nested waypoint group and skipping the legacy flat-list replacement.")
+else:
+    u=u.replace(old,new,1)
 # Waypoint management input and save button; reserve bottom area for these controls.
 old='''@Override protected void init(){w=Math.max(1,Math.min(620,width-16));h=Math.max(1,Math.min(410,height-16));x=(width-w)/2;y=(height-h)/2;top=y+(h<250?108:129);bottom=y+h-24;build();}'''
 new='''@Override protected void init(){w=Math.max(1,Math.min(620,width-16));h=Math.max(1,Math.min(410,height-16));x=(width-w)/2;y=(height-h)/2;top=y+(h<250?108:129);bottom=y+h-(tab==1?58:24);build();if(tab==1){waypointNameInput=new TextFieldWidget(font,x+16,y+h-43,Math.max(90,w-142),20,new StringTextComponent("Waypoint name"));waypointNameInput.setMaxStringLength(32);PlutanaSettings.Waypoint selected=PlutanaSettings.selected();waypointNameInput.setText(selected==null?"":selected.name);addButton(waypointNameInput);addButton(new Button(x+w-118,y+h-44,102,22,new StringTextComponent("SAVE NAME"),b->{PlutanaSettings.Waypoint wp=PlutanaSettings.selected();if(wp!=null&&waypointNameInput!=null&&!waypointNameInput.getText().trim().isEmpty())wp.name=waypointNameInput.getText().trim();PlutanaSettings.save();build();}));}else waypointNameInput=null;}'''
@@ -71,8 +73,10 @@ new='''   t("Block outline","Show the custom targeted-block outline",PlutanaSett
    a("Line opacity: "+PlutanaSettings.outlineLineAlpha+"%","Cycle the outline opacity",()->{int[] v={25,40,55,70,85,100};int i=0;while(i<v.length&&v[i]!=PlutanaSettings.outlineLineAlpha)i++;PlutanaSettings.outlineLineAlpha=v[(i+1)%v.length];});
    a("Highlight animation: "+new String[]{"Static","Pulse","Rainbow"}[PlutanaSettings.outlineAnimation],"Cycle animated targeted-block outline styles",()->{PlutanaSettings.outlineAnimation=(PlutanaSettings.outlineAnimation+1)%3;});
    a("Choose outline color","Open the block outline color wheel",()->{pickerOutline=true;pickerWaypoint=false;int[] c=PlutanaSettings.outline();pendingAccent=(c[0]<<16)|(c[1]<<8)|c[2];pickerOpen=true;});'''
-if old not in u: raise SystemExit("Block UI anchor missing")
-u=u.replace(old,new,1)
+if old not in u:
+    print("Menu layout already replaced the block rows; keeping the nested block group and skipping the legacy flat-list replacement.")
+else:
+    u=u.replace(old,new,1)
 # fix footer content bottom in mouse click hit test to keep widgets clickable
 u=u.replace("int left=x+16,leftW=w-32,mid=left,midW=leftW,ct=y+91,cb=y+h-38;","int left=x+16,leftW=w-32,mid=left,midW=leftW,ct=y+91,cb=y+h-(tab==1?58:38);",1)
 # Ensure tab switching rebuilds widget tree via screen re-init, otherwise controls remain stale

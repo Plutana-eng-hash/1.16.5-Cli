@@ -448,60 +448,24 @@ h=once(h,"public static void renderEntityEsp(MatrixStack matrices, net.minecraft
  private static void renderXrayTerrain(Minecraft mc,MatrixStack matrices,net.minecraft.client.renderer.ActiveRenderInfo camera){
   if(!PlutanaSettings.xrayEnabled||mc==null||mc.world==null||camera==null||ESP_BLOCK_CACHE.isEmpty())return;
   net.minecraft.util.math.vector.Vector3d view=camera.getProjectedView();
-  net.minecraft.client.renderer.BufferBuilder buffer=net.minecraft.client.renderer.Tessellator.getInstance().getBuffer();
-  net.minecraft.util.math.vector.Matrix4f matrix=matrices.getLast().getMatrix();
-  RenderSystem.enableBlend();RenderSystem.defaultBlendFunc();RenderSystem.disableTexture();
-  RenderSystem.disableDepthTest();RenderSystem.depthMask(false);
-  buffer.begin(7,net.minecraft.client.renderer.vertex.DefaultVertexFormats.POSITION_COLOR);
+  net.minecraft.client.renderer.IRenderTypeBuffer.Impl buffers=mc.getRenderTypeBuffers().getBufferSource();
+  net.minecraft.client.renderer.RenderType lines=net.minecraft.client.renderer.RenderType.getLines();
+  com.mojang.blaze3d.vertex.IVertexBuilder vb=buffers.getBuffer(lines);
+  RenderSystem.enableBlend();RenderSystem.defaultBlendFunc();
+  RenderSystem.disableDepthTest();RenderSystem.depthMask(false);RenderSystem.lineWidth(1.8F);
   for(BlockPos pos:ESP_BLOCK_CACHE){
    net.minecraft.block.BlockState state=mc.world.getBlockState(pos);
-   net.minecraft.block.Block oreBlock=state.getBlock();
-   if(!(oreBlock instanceof net.minecraft.block.OreBlock||oreBlock==net.minecraft.block.Blocks.ANCIENT_DEBRIS))continue;
+   net.minecraft.block.Block block=state.getBlock();
+   if(!(block instanceof net.minecraft.block.OreBlock||block==net.minecraft.block.Blocks.ANCIENT_DEBRIS))continue;
    net.minecraft.util.math.shapes.VoxelShape shape=state.getShape(mc.world,pos);
    if(shape==null||shape.isEmpty())continue;
-   net.minecraft.util.math.AxisAlignedBB bb=shape.getBoundingBox();
-   float x0=(float)(pos.getX()+bb.minX-view.x),y0=(float)(pos.getY()+bb.minY-view.y),z0=(float)(pos.getZ()+bb.minZ-view.z);
-   float x1=(float)(pos.getX()+bb.maxX-view.x),y1=(float)(pos.getY()+bb.maxY-view.y),z1=(float)(pos.getZ()+bb.maxZ-view.z);
-   float red=0.22F,green=0.95F,blue=0.42F,alpha=0.30F;
-   xrayFace(buffer,matrix,x0,y0,z0,x1,y0,z0,x1,y1,z0,x0,y1,z0,red,green,blue,alpha);
-   xrayFace(buffer,matrix,x1,y0,z1,x0,y0,z1,x0,y1,z1,x1,y1,z1,red,green,blue,alpha);
-   xrayFace(buffer,matrix,x0,y0,z1,x0,y0,z0,x0,y1,z0,x0,y1,z1,red,green,blue,alpha);
-   xrayFace(buffer,matrix,x1,y0,z0,x1,y0,z1,x1,y1,z1,x1,y1,z0,red,green,blue,alpha);
-   xrayFace(buffer,matrix,x0,y1,z0,x1,y1,z0,x1,y1,z1,x0,y1,z1,red,green,blue,alpha);
-   xrayFace(buffer,matrix,x0,y0,z1,x1,y0,z1,x1,y0,z0,x0,y0,z0,red,green,blue,alpha);
+   net.minecraft.util.math.AxisAlignedBB local=shape.getBoundingBox();
+   net.minecraft.util.math.AxisAlignedBB box=local.offset(pos.getX()-view.x,pos.getY()-view.y,pos.getZ()-view.z).grow(0.0125D);
+   drawBox(matrices,vb,box,0.42F,1.0F,0.62F);
   }
-  net.minecraft.client.renderer.Tessellator.getInstance().draw();
-
-  // A second, independent line pass gives each discovered ore a crisp silhouette.
-  // It uses the same depth-independent state but its own buffer and vertex format,
-  // so it cannot interfere with the normal entity/chest ESP buffer.
-  RenderSystem.lineWidth(1.65F);
-  buffer.begin(1,net.minecraft.client.renderer.vertex.DefaultVertexFormats.POSITION_COLOR);
-  for(BlockPos pos:ESP_BLOCK_CACHE){
-   net.minecraft.block.BlockState state=mc.world.getBlockState(pos);
-   net.minecraft.block.Block oreBlock=state.getBlock();
-   if(!(oreBlock instanceof net.minecraft.block.OreBlock||oreBlock==net.minecraft.block.Blocks.ANCIENT_DEBRIS))continue;
-   net.minecraft.util.math.shapes.VoxelShape shape=state.getShape(mc.world,pos);
-   if(shape==null||shape.isEmpty())continue;
-   net.minecraft.util.math.AxisAlignedBB bb=shape.getBoundingBox();
-   double x0=pos.getX()+bb.minX-view.x,y0=pos.getY()+bb.minY-view.y,z0=pos.getZ()+bb.minZ-view.z;
-   double x1=pos.getX()+bb.maxX-view.x,y1=pos.getY()+bb.maxY-view.y,z1=pos.getZ()+bb.maxZ-view.z;
-   float r=0.48F,g=1.0F,b=0.64F,a=0.92F;
-   xrayEdge(buffer,matrix,x0,y0,z0,x1,y0,z0,r,g,b,a);
-   xrayEdge(buffer,matrix,x0,y0,z0,x0,y1,z0,r,g,b,a);
-   xrayEdge(buffer,matrix,x0,y0,z0,x0,y0,z1,r,g,b,a);
-   xrayEdge(buffer,matrix,x1,y1,z1,x0,y1,z1,r,g,b,a);
-   xrayEdge(buffer,matrix,x1,y1,z1,x1,y0,z1,r,g,b,a);
-   xrayEdge(buffer,matrix,x1,y1,z1,x1,y1,z0,r,g,b,a);
-   xrayEdge(buffer,matrix,x1,y0,z0,x1,y1,z0,r,g,b,a);
-   xrayEdge(buffer,matrix,x1,y0,z0,x1,y0,z1,r,g,b,a);
-   xrayEdge(buffer,matrix,x0,y1,z0,x1,y1,z0,r,g,b,a);
-   xrayEdge(buffer,matrix,x0,y1,z0,x0,y1,z1,r,g,b,a);
-   xrayEdge(buffer,matrix,x0,y0,z1,x1,y0,z1,r,g,b,a);
-   xrayEdge(buffer,matrix,x0,y0,z1,x0,y1,z1,r,g,b,a);
-  }
-  net.minecraft.client.renderer.Tessellator.getInstance().draw();
-  RenderSystem.depthMask(true);RenderSystem.enableDepthTest();RenderSystem.enableTexture();RenderSystem.disableBlend();RenderSystem.lineWidth(1.0F);
+  buffers.finish(lines);
+  RenderSystem.depthMask(true);RenderSystem.enableDepthTest();RenderSystem.lineWidth(1.0F);
+  RenderSystem.disableBlend();RenderSystem.enableTexture();RenderSystem.enableLighting();
  }
  private static void xrayEdge(net.minecraft.client.renderer.BufferBuilder b,net.minecraft.util.math.vector.Matrix4f m,
   double ax,double ay,double az,double bx,double by,double bz,float r,float g,float bl,float a){

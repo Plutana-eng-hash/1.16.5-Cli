@@ -41,7 +41,12 @@ jobs:
           old = """        maven { url = 'http://files.minecraftforge.net/maven' }
                   jcenter()
                   mavenCentral()"""
-          new = """        maven { url = 'https://maven.minecraftforge.net/' }
+          new = """        maven {
+                      url = 'https://maven.minecraftforge.net/'
+                      // Forge Maven hosts ForgeGradle metadata but not every transitive artifact.
+                      // Fall back to Maven Central for artifacts such as lzma-java.
+                      artifactUrls 'https://repo.maven.apache.org/maven2/'
+                  }
                   jcenter()
                   mavenCentral()"""
           if old in source:
@@ -53,7 +58,7 @@ jobs:
           p.write_text(source, encoding="utf-8")
           assert "http://files.minecraftforge.net/maven" not in source
           assert "https://maven.minecraftforge.net/" in source
-          print("ForgeGradle now uses the official HTTPS Forge Maven endpoint first, preserving the upstream repository order.")
+          print("Forge Maven is first for ForgeGradle and falls back to Maven Central for missing transitive artifacts.")
           PY
 
       - name: Set up Java 8

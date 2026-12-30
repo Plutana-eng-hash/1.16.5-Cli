@@ -36,6 +36,7 @@ public final class InstallBackgroundFrames {
         if (!Files.isRegularFile(archive) || Files.size(archive) < 1000000L) throw new IOException("Missing/invalid frame archive: " + archive);
         Files.createDirectories(output);
         List<Entry> entries = new ArrayList<Entry>();
+        int width = -1, height = -1;
         try (ZipFile zip = new ZipFile(archive.toFile())) {
             Enumeration<? extends ZipEntry> all = zip.entries();
             while (all.hasMoreElements()) {
@@ -45,7 +46,6 @@ public final class InstallBackgroundFrames {
             }
             entries.sort(Comparator.comparingInt(e -> e.index));
             if (entries.size() != 111) throw new IOException("Expected 111 frame images, found " + entries.size());
-            int width = -1, height = -1;
             for (int i = 0; i < entries.size(); i++) {
                 Entry entry = entries.get(i);
                 if (entry.index != i) throw new IOException("Frame sequence must be 000 through 110; missing index " + i);

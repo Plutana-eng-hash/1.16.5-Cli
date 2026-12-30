@@ -60,11 +60,14 @@ hooks = hooks.replace(old_reset, new_reset, 1)
 hooks = hooks.replace("  int budget=4096;", "  int budget=16384;", 1)
 
 old_guard = "if(!(PlutanaSettings.xrayEnabled||PlutanaSettings.antiXrayEnabled)||mc==null||mc.world==null||camera==null||ESP_BLOCK_CACHE.isEmpty())return;"
+seed_guard = "if(!(PlutanaSettings.xrayEnabled||PlutanaSettings.antiXrayEnabled)||mc==null||mc.world==null||camera==null||(ESP_BLOCK_CACHE.isEmpty()&&PlutanaSeedOrePredictor.predictedCount()==0))return;"
 new_guard = "if(!(PlutanaSettings.xrayEnabled||PlutanaSettings.antiXrayEnabled)||mc==null||mc.world==null||mc.player==null||camera==null||(ESP_BLOCK_CACHE.isEmpty()&&PlutanaSeedOrePredictor.predictedCount()==0))return;"
 if old_guard in hooks:
     hooks = hooks.replace(old_guard, new_guard, 1)
+elif seed_guard in hooks:
+    hooks = hooks.replace(seed_guard, new_guard, 1)
 elif new_guard not in hooks:
-    raise SystemExit("Could not find X-ray render guard in either pre- or post-prediction form")
+    raise SystemExit("Could not find X-ray render guard in pre- or post-prediction form")
 
 # Old cached positions outside the current scan radius are not drawn while a
 # replacement scan is being built.

@@ -76,6 +76,11 @@ jobs:
           python ../tools/patch_esp_combat.py src/main/java
           python ../tools/patch_lunar_features.py src/main/java
           python ../tools/patch_esp_features.py src/main/java
+          # Fail the build if the generated runtime ESP lost its explicit through-wall depth state.
+          hooks=src/main/java/com/plutana/client/PlutanaHooks.java
+          grep -Fq 'RenderSystem.depthFunc(GL11.GL_ALWAYS)' "$hooks"
+          grep -Fq 'RenderSystem.disableCull()' "$hooks"
+          grep -Fq 'PlutanaHooks.renderEntityEsp(' "$(find src/main/java -name WorldRenderer.java -print -quit)"
           python ../tools/patch_enable_lan_multiplayer.py src/main/java
           # Verify the unlock is in the decompiled Minecraft source that gets compiled.
           python - <<'PY'

@@ -331,7 +331,7 @@ h=once(h,"public static void renderEntityEsp(MatrixStack matrices, net.minecraft
   net.minecraft.util.math.vector.Matrix4f matrix=matrices.getLast().getMatrix();
   RenderSystem.enableBlend();RenderSystem.defaultBlendFunc();RenderSystem.disableTexture();
   RenderSystem.disableDepthTest();RenderSystem.depthMask(false);
-  buffer.begin(7,com.mojang.blaze3d.vertex.DefaultVertexFormats.POSITION_COLOR);
+  buffer.begin(7,net.minecraft.client.renderer.vertex.DefaultVertexFormats.POSITION_COLOR);
   for(BlockPos pos:ESP_BLOCK_CACHE){
    net.minecraft.block.BlockState state=mc.world.getBlockState(pos);
    net.minecraft.util.ResourceLocation id=net.minecraft.util.registry.Registry.BLOCK.getKey(state.getBlock());
@@ -356,7 +356,7 @@ h=once(h,"public static void renderEntityEsp(MatrixStack matrices, net.minecraft
   // It uses the same depth-independent state but its own buffer and vertex format,
   // so it cannot interfere with the normal entity/chest ESP buffer.
   RenderSystem.lineWidth(1.65F);
-  buffer.begin(1,com.mojang.blaze3d.vertex.DefaultVertexFormats.POSITION_COLOR);
+  buffer.begin(1,net.minecraft.client.renderer.vertex.DefaultVertexFormats.POSITION_COLOR);
   for(BlockPos pos:ESP_BLOCK_CACHE){
    net.minecraft.block.BlockState state=mc.world.getBlockState(pos);
    net.minecraft.util.ResourceLocation id=net.minecraft.util.registry.Registry.BLOCK.getKey(state.getBlock());

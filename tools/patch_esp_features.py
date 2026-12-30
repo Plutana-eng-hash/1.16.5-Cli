@@ -210,9 +210,21 @@ for imp in ["net.minecraft.block.AbstractChestBlock","net.minecraft.block.Abstra
             "net.minecraft.block.BarrelBlock","net.minecraft.block.ShulkerBoxBlock",
             "net.minecraft.tileentity.ChestTileEntity",
             "net.minecraft.entity.Entity","net.minecraft.entity.item.ItemEntity","net.minecraft.util.math.BlockPos",
-            "net.minecraft.client.renderer.FogRenderer"]:
+            "net.minecraft.client.renderer.FogRenderer",
+            "net.minecraft.client.renderer.RenderType",
+            "net.minecraft.client.renderer.RenderState",
+            "net.minecraft.client.renderer.vertex.DefaultVertexFormats",
+            "org.lwjgl.opengl.GL11"]:
     h=add_import(h,imp)
 h=once(h,"private static boolean ownsNightVision=false;",
+"""private static final RenderType PLUTANA_ESP_LINES=RenderType.makeType(
+  "plutana_esp_through_walls",DefaultVertexFormats.POSITION_COLOR,GL11.GL_LINES,256,false,false,
+  RenderType.State.getBuilder()
+   .line(new RenderState.LineState(java.util.OptionalDouble.of(2.5D)))
+   .depthTest(new RenderState.DepthTestState("always",GL11.GL_ALWAYS))
+   .writeMask(new RenderState.WriteMaskState(false,true))
+   .build(false));
+ private static boolean ownsNightVision=false;
 """private static boolean ownsNightVision=false;
  private static double originalGamma=-1.0D;
  // Block ESP is scanned incrementally on the client tick, never in a render-frame loop.
@@ -449,7 +461,7 @@ h=once(h,"public static void renderEntityEsp(MatrixStack matrices, net.minecraft
   if(!PlutanaSettings.xrayEnabled||mc==null||mc.world==null||camera==null||ESP_BLOCK_CACHE.isEmpty())return;
   net.minecraft.util.math.vector.Vector3d view=camera.getProjectedView();
   net.minecraft.client.renderer.IRenderTypeBuffer.Impl buffers=mc.getRenderTypeBuffers().getBufferSource();
-  net.minecraft.client.renderer.RenderType lines=net.minecraft.client.renderer.RenderType.getLines();
+  net.minecraft.client.renderer.RenderType lines=PLUTANA_ESP_LINES;
   com.mojang.blaze3d.vertex.IVertexBuilder vb=buffers.getBuffer(lines);
   RenderSystem.enableBlend();RenderSystem.defaultBlendFunc();
   RenderSystem.disableDepthTest();RenderSystem.depthMask(false);RenderSystem.lineWidth(1.8F);

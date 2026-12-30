@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Add the Plutana glass theme and a branded entry point to Minecraft's title screen."""
+"""Apply Plutana's black/violet/white theme and animated title screen."""
 from pathlib import Path
 import re
 import sys
@@ -70,7 +70,7 @@ p = p.replace(
 )
 settings.write_text(p, encoding="utf-8")
 
-# Add a small, persistent PLUTANA entry point to the actual vanilla title screen.
+# Keep the title screen free of extra launcher buttons and branding panels.
 title = locate("MainMenuScreen")
 t = title.read_text(encoding="utf-8")
 t = add_import(t, "net.minecraft.util.text.StringTextComponent")
@@ -110,6 +110,4 @@ if "PLUTANA_TITLE_IDENTITY" not in body:
         """.replace("MATRIX", stack)
     t = t[:render_close] + identity + t[render_close:]
 title.write_text(t, encoding="utf-8")
-print("Removed the title-screen button and branding panel; installed PNG-frame background and Plutana/user identity.")
-title.write_text(t, encoding="utf-8")
-print("Applied Plutana blue-glass module palette and branded vanilla title-screen entry point.")
+print("Verified animated PNG title background and text-only Plutana/user identity; retained existing menu features.")

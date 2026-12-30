@@ -109,6 +109,9 @@ jobs:
           python ../tools/patch_esp_combat.py src/main/java
           python ../tools/patch_lunar_features.py src/main/java
           python ../tools/patch_esp_features.py src/main/java
+          python ../tools/patch_seed_ore_prediction.py src/main/java
+          test -f src/main/java/com/plutana/client/PlutanaSeedOrePredictor.java
+          grep -Fq "PlutanaSeedOrePredictor.tick(mc)" src/main/java/com/plutana/client/PlutanaHooks.java
           python - <<'PY'
           from pathlib import Path
           import re

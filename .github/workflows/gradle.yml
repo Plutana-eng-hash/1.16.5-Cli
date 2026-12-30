@@ -61,7 +61,7 @@ jobs:
           target = Path("src/main/resources/assets/plutana_client/textures/gui/background_frames")
           target.mkdir(parents=True, exist_ok=True)
           with ZipFile(archive) as z:
-              members = [n for n in z.namelist() if re.fullmatch(r"background_frames/frame_\d{3}\.png", n)]
+              members = [n for n in z.namelist() if re.fullmatch(r".*/?frame_\d{3}\.png", n)]
               assert len(members) == 111, f"Expected 111 PNG frames, found {len(members)}"
               for name in sorted(members):
                   data = z.read(name)

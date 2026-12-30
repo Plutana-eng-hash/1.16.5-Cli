@@ -227,7 +227,7 @@ h=once(h,"private static boolean ownsNightVision=false;",
    .depthTest(new RenderState.DepthTestState("always",GL11.GL_ALWAYS))
    .writeMask(new RenderState.WriteMaskState(true,false))
    .build(false));
- private static boolean ownsNightVision=false;
+ private static boolean ownsNightVision=false;""",
 """private static boolean ownsNightVision=false;
  private static double originalGamma=-1.0D;
  // Block ESP is scanned incrementally on the client tick, never in a render-frame loop.

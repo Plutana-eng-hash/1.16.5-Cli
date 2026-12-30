@@ -73,7 +73,7 @@ build = ''' private void build(){
    child("xray","Include glass","Also reveal glass and glass panes",PlutanaSettings.xrayGlass,()->{PlutanaSettings.xrayGlass=!PlutanaSettings.xrayGlass;if(minecraft.worldRenderer!=null)minecraft.worldRenderer.loadRenderers();});
   } else if(tab==2){
    t("Entity ESP","Master switch for entity highlighting",PlutanaSettings.entityEsp,()->PlutanaSettings.entityEsp=!PlutanaSettings.entityEsp);
-   actionChild("entityEsp","ESP style: "+new String[]{"Glow","3D boxes","Skeleton"}[PlutanaSettings.espMode],"Cycle entity highlight styles",()->{PlutanaSettings.espMode=(PlutanaSettings.espMode+1)%3;});
+   a("ESP style: "+new String[]{"Glow","3D boxes","Skeleton"}[PlutanaSettings.espMode],"Cycle entity highlight styles",()->{PlutanaSettings.espMode=(PlutanaSettings.espMode+1)%3;});
    group("playerEsp","Player ESP","Highlight player entities",PlutanaSettings.espPlayers,()->PlutanaSettings.espPlayers=!PlutanaSettings.espPlayers);
    child("playerEsp","Player tracers","Draw lines to players",PlutanaSettings.espPlayerTracers,()->PlutanaSettings.espPlayerTracers=!PlutanaSettings.espPlayerTracers);
    child("playerEsp","Player name tags","Show enhanced player name labels",PlutanaSettings.renderNameTags,()->PlutanaSettings.renderNameTags=!PlutanaSettings.renderNameTags);

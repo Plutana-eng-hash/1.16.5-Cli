@@ -335,7 +335,10 @@ h=once(h,
   boolean drawTrajectory=PlutanaSettings.renderTrajectories;
   if(!drawLiving&&!drawObjects&&!drawTrajectory)return;
   scanEspBlocks(mc);
-  RenderSystem.enableBlend();RenderSystem.defaultBlendFunc();RenderSystem.lineWidth(3.0F);
+  // ESP is intentionally rendered in a depth-independent pass so boxes,
+  // skeleton overlays, and block markers remain visible behind world geometry.
+  RenderSystem.enableBlend();RenderSystem.defaultBlendFunc();RenderSystem.lineWidth(2.5F);
+  RenderSystem.disableDepthTest();RenderSystem.depthMask(false);
   net.minecraft.client.renderer.IRenderTypeBuffer.Impl buffers=mc.getRenderTypeBuffers().getBufferSource();""","ESP render gate")
 anchor="  for(Entity e:mc.world.getAllEntities()){"
 pos=h.find(anchor, h.find("boolean drawObjects="))
@@ -470,7 +473,8 @@ h=once(h,
    }
   }
   buffers.finish(lines);
-  RenderSystem.lineWidth(1.0F);RenderSystem.enableDepthTest();RenderSystem.disableBlend();RenderSystem.enableTexture();RenderSystem.enableLighting();
+  RenderSystem.depthMask(true);RenderSystem.enableDepthTest();
+  RenderSystem.lineWidth(1.0F);RenderSystem.disableBlend();RenderSystem.enableTexture();RenderSystem.enableLighting();
  }
  private static void drawBox(MatrixStack m,com.mojang.blaze3d.vertex.IVertexBuilder b,net.minecraft.util.math.AxisAlignedBB bb,float r,float g,float bl){
   double x0=bb.minX,y0=bb.minY,z0=bb.minZ,x1=bb.maxX,y1=bb.maxY,z1=bb.maxZ;

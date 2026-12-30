@@ -52,31 +52,45 @@ jobs:
       - name: Install all animated PNG background frames
         working-directory: mcp
         run: |
+          python -m pip install --disable-pip-version-check Pillow
           python - <<'PY'
           from pathlib import Path
           from zipfile import ZipFile
+          from PIL import Image
           import re
           archive = Path("../assets/background_frames_png.zip")
           assert archive.is_file() and archive.stat().st_size > 1000000, "Missing assets/background_frames_png.zip"
           target = Path("src/main/resources/assets/plutana_client/textures/gui/background_frames")
           target.mkdir(parents=True, exist_ok=True)
           with ZipFile(archive) as z:
-              members = [n for n in z.namelist() if re.fullmatch(r"frame_\d{3}\.png", Path(n).name)]
-              assert len(members) == 111, f"Expected 111 PNG frames, found {len(members)}"
-              for name in sorted(members):
-                  data = z.read(name)
-                  out = target / Path(name).name
-                  out.write_bytes(data)
+              # Accept the PNG archive layout and the original split-frame archive layout.
+              # GIFs are decoded here and written as real PNG files; the game never loads GIFs.
+              members = []
+              for name in z.namelist():
+                  match = re.search(r"frame_(\d+)\.(png|gif)$", Path(name).name, re.IGNORECASE)
+                  if match:
+                      members.append((int(match.group(1)), name, match.group(2).lower()))
+              members.sort(key=lambda item: item[0])
+              assert len(members) == 111, (
+                  f"Expected 111 frame images, found {len(members)}. "
+                  f"Archive entries: {z.namelist()[:20]}"
+              )
+              assert [item[0] for item in members] == list(range(111)), "Frame sequence must be 000 through 110"
+              for index, name, kind in members:
+                  out = target / f"frame_{index:03d}.png"
+                  with z.open(name) as source, Image.open(source) as frame:
+                      frame.seek(0)
+                      frame.convert("RGBA").save(out, format="PNG")
                   assert out.stat().st_size > 1000, f"Empty frame: {out}"
           frames = sorted(target.glob("frame_*.png"))
-          assert len(frames) == 111, f"Installed {len(frames)} frames instead of 111"
+          assert len(frames) == 111, f"Installed {len(frames)} PNG frames instead of 111"
           assert frames[0].name == "frame_000.png" and frames[-1].name == "frame_110.png"
-          print("Installed all 111 PNG frames for both title and loading screens.")
+          assert all(frame.read_bytes()[:8] == b"\\x89PNG\\r\\n\\x1a\\n" for frame in frames), "A frame is not PNG data"
+          print("Installed all 111 frames as PNG textures for both title and loading screens.")
           PY
           mkdir -p src/main/resources/assets/plutana_client/textures/gui
           cp ../src/main/resources/assets/plutana_client/textures/gui/dragon_egg.png src/main/resources/assets/plutana_client/textures/gui/dragon_egg.png
           test -s src/main/resources/assets/plutana_client/textures/gui/dragon_egg.png
-
       - name: Apply Plutana changes directly to Minecraft source
         working-directory: mcp
         run: |
